@@ -1,6 +1,6 @@
 # D02 — Use Case Specifications | VietGo
 
-**Phạm vi:** MVP P0 · **Actor chính:** Người gửi hàng · **Hệ thống tích hợp:** GHN/GHTK  
+**Phạm vi:** MVP P0 và mở rộng P1 · **Actor chính:** Người gửi hàng · **Hệ thống tích hợp:** GHN/GHTK  
 **Sơ đồ đi kèm:** `usecase-overview.puml`  
 **Lưu ý:** UC-01 đến UC-04 thuộc MVP P0; UC-05 (RepeatBox) và UC-06 (Tiếp nhận và xử lý khiếu nại vận chuyển) thuộc P1. Các chức năng hủy vận đơn, quản trị và webhook được phân biệt trên sơ đồ tổng thể theo phạm vi đã thống nhất.
 
@@ -15,7 +15,7 @@
 | **Preconditions** | Mở được biểu mẫu báo giá; VietGo có cấu hình kết nối carrier; người gửi có thể cung cấp dữ liệu đơn hàng hợp lệ. Chưa cần có vận đơn. |
 | **Trigger** | Người gửi chọn **Tra cứu cước** sau khi nhập dữ liệu. |
 | **Postconditions** | Nếu thành công: có ít nhất một phương án hợp lệ để lựa chọn; chưa phát sinh vận đơn. Nếu thất bại: có thông báo phù hợp, không tạo vận đơn. |
-| **FR/AC liên quan** | BR-01, BR-02, BR-03, BR-06, BR-08; UR-02–UR-05, UR-13; FR-02–FR-08, FR-17; AC-01–AC-04, AC-08. |
+| **Truy vết yêu cầu D01** | SI-02–SI-05; BR-01, BR-02, BR-03, BR-06; UR-02, UR-03, UR-04, UR-09; FR-01, FR-02, FR-03, FR-08; NFR-01, NFR-03, NFR-04, NFR-05; AC-01–AC-04, AC-08. |
 
 ### Main Flow
 1. Người gửi mở biểu mẫu tra cứu cước.
@@ -38,7 +38,7 @@
 - **E2 — Hai API đều lỗi hoặc timeout:** Thông báo chưa lấy được báo giá, ghi nhận lỗi và cho phép thử lại; không tự sinh giá giả.
 - **E3 — Phản hồi sai định dạng:** Bỏ phương án không thể chuẩn hóa và ghi lỗi tích hợp.
 
-**Business Rules / NFR:** Giá lấy từ carrier; timeout từng API tối đa 10 giây theo yêu cầu thiết kế; lỗi một hãng không làm hỏng kết quả hãng khác; dữ liệu mock phải ghi nhãn rõ. NFR-02/03/07/08/10/13/14.
+**Business Rules / NFR:** Giá lấy từ carrier; timeout từng API tối đa 10 giây theo yêu cầu thiết kế; lỗi một hãng không làm hỏng kết quả hãng khác; dữ liệu mock phải ghi nhãn rõ. NFR-01, NFR-03, NFR-04, NFR-05; AC-02.
 
 ---
 
@@ -52,7 +52,7 @@
 | **Preconditions** | Người gửi đã đăng nhập, có phương án báo giá hợp lệ từ UC-01 và đã chọn được dịch vụ phù hợp trước khi xác nhận. |
 | **Trigger** | Người gửi chọn **Xác nhận/Tạo vận đơn**. |
 | **Postconditions** | Thành công: một vận đơn được lưu với mã VietGo và thông tin carrier được xác nhận. Thất bại/chưa rõ: không báo thành công giả; giao dịch được lưu vết để xác minh. |
-| **FR/AC liên quan** | BR-03, BR-08; UR-06–UR-08, UR-13; FR-03, FR-09–FR-12, FR-17; AC-05, AC-09. |
+| **Truy vết yêu cầu D01** | SI-01, SI-06; BR-03; UR-02, UR-05, UR-09; FR-01, FR-04, FR-08; NFR-01–NFR-05; AC-01, AC-05, AC-09. |
 
 ### Main Flow
 1. Người gửi chọn dịch vụ hợp lệ từ kết quả báo giá UC-01.
@@ -89,7 +89,7 @@
 | **Preconditions** | Người gửi đã đăng nhập; vận đơn tồn tại và thuộc quyền truy cập của tài khoản. |
 | **Trigger** | Người gửi chọn xem trạng thái của một vận đơn. |
 | **Postconditions** | Hiển thị trạng thái được xác minh và thời điểm cập nhật; khi chọn xem lịch sử mới hiển thị timeline. Lỗi cập nhật không làm hệ thống tự đổi trạng thái. |
-| **FR/AC liên quan** | BR-04, BR-05, BR-08; UR-09–UR-11; FR-13–FR-15; AC-06, AC-09. |
+| **Truy vết yêu cầu D01** | SI-07, SI-09; BR-01, BR-04; UR-06, UR-07; FR-05, FR-06; NFR-01, NFR-02, NFR-04, NFR-05; AC-06, AC-09. |
 
 ### Main Flow
 1. Người gửi mở **Vận đơn của tôi**; VietGo kiểm tra phiên và quyền truy cập.
@@ -125,7 +125,7 @@
 | **Preconditions** | Người gửi đăng nhập, có quyền xem vận đơn và VietGo đã lưu dữ liệu vận đơn. |
 | **Trigger** | Người gửi mở **Thông tin COD** trong chi tiết vận đơn. |
 | **Postconditions** | Chỉ hiển thị thông tin COD có căn cứ; không thu/chuyển tiền hoặc đối soát tài chính từ thao tác xem. |
-| **FR/AC liên quan** | BR-07, BR-08; UR-12; FR-16; AC-07, AC-09. |
+| **Truy vết yêu cầu D01** | SI-08; BR-05; UR-08; FR-07; NFR-02, NFR-04; AC-07, AC-09. |
 
 ### Main Flow
 1. Người gửi mở chi tiết vận đơn và chọn **Thông tin COD**.
@@ -149,29 +149,17 @@
 
 ---
 
-## Ghi chú về phạm vi và sơ đồ
+## UC-05 — Lập lịch gửi hàng định kỳ và tạo bản nháp RepeatBox (P1)
 
-- **Use Case tổng thể:** Tài khoản, báo giá, lựa chọn dịch vụ, tạo/quản lý vận đơn, theo dõi trạng thái và lịch sử, thông tin COD.
-- **Xem lịch sử vận chuyển:** Quan hệ `History ..> UC03 : <<extend>>`, không phải `include`; người gửi chủ động mở lịch sử.
-- **P1:** UC-05 RepeatBox (lập lịch, tạo bản nháp); yêu cầu hủy vận đơn; quản trị/lỗi API; webhook. Không đưa các phần này vào luồng bắt buộc P0.
-- **RepeatBox:** Đến lịch chỉ tạo bản nháp; người gửi vẫn lấy báo giá mới và xác nhận trước khi tạo vận đơn.
-- **Giới hạn MVP:** VietGo tích hợp GHN/GHTK, không trực tiếp giao hàng; không tự dự đoán ETA hoặc tự đối soát/chuyển tiền COD.
-
-*Nguồn nội dung: bốn bảng Use Case Specifications đã hoàn thành tại tab Nhi trong Google Docs nhóm VietGo; được chuyển sang Markdown để nộp D02 trên GitHub.*
-
----
-
-## UC-05 – Lập lịch gửi hàng định kỳ và tạo bản nháp RepeatBox (P1)
-
-| Mục | Nội dung |
+| Trường | Nội dung |
 |---|---|
 | **Use Case ID** | UC-05 · RepeatBox · P1 |
 | **Use Case Name** | Lập lịch gửi hàng định kỳ và tạo bản nháp RepeatBox |
 | **Actors** | Người gửi hàng (chính); Scheduler nội bộ của VietGo (thành phần kích hoạt theo lịch, không phải carrier). |
-| **Pre-conditions** | Người gửi đã đăng nhập, có quyền quản lý mẫu/kế hoạch; dữ liệu mẫu và chu kỳ gửi hợp lệ. |
+| **Preconditions** | Người gửi đã đăng nhập, có quyền quản lý mẫu/kế hoạch; dữ liệu mẫu và chu kỳ gửi hợp lệ. |
 | **Trigger** | Người gửi tạo kế hoạch hoặc đến lịch xử lý kỳ gửi của một kế hoạch đang hoạt động. |
-| **Post-conditions** | Có kế hoạch và tối đa một bản nháp nội bộ cho mỗi kỳ hợp lệ; chỉ tạo vận đơn hãng khi người gửi chủ động xác nhận UC-02. |
-| **FR / AC liên quan** | P1: SI-13; BR-08; UR-11–UR-14; FR-19–FR-24; NFR-15/NFR-16; AC-10–AC-16 (đối chiếu tab CUSTOMIZE). |
+| **Postconditions** | Có kế hoạch và tối đa một bản nháp nội bộ cho mỗi kỳ hợp lệ; chỉ tạo vận đơn hãng khi người gửi chủ động xác nhận UC-02. |
+| **Truy vết yêu cầu D01** | SI-13; BR-08; UR-11–UR-14; FR-09, FR-10; NFR-02, NFR-03, NFR-04; AC-10–AC-16. |
 
 ### Main Flow
 1. Người gửi nhập hoặc chọn mẫu gồm người gửi, người nhận, kiện hàng và COD (nếu có).
@@ -212,7 +200,7 @@
 | **Preconditions** | Người gửi đã đăng nhập; vận đơn tồn tại trên VietGo và thuộc quyền sở hữu của người gửi. CSKH có quyền xử lý ticket theo vai trò được cấp. |
 | **Trigger** | Người gửi chọn **Tạo khiếu nại** tại một vận đơn thuộc quyền sở hữu. |
 | **Postconditions** | Ticket VietGo được tạo và lưu lịch sử với trạng thái phù hợp. Kết quả xử lý được cập nhật khi có căn cứ; không tự thay đổi trạng thái vận đơn hoặc COD. |
-| **FR/AC liên quan** | SI-14; BR-09; UR-15–UR-17; FR-25–FR-28; NFR-17–NFR-19; AC-17–AC-23. |
+| **Truy vết yêu cầu D01** | SI-14; BR-09; UR-15–UR-17; FR-11–FR-14; NFR-06–NFR-08; AC-17–AC-23. |
 
 ### Main Flow
 
@@ -247,6 +235,18 @@
 - **E8 — Callback hoặc phản hồi lặp:** VietGo xử lý chống trùng, không ghi nhiều lịch sử cho cùng một sự kiện.
 - **E9 — Không lưu được ticket hoặc lịch sử:** VietGo thông báo thao tác chưa hoàn tất, ghi nhận lỗi và không trả kết quả tạo thành công khi dữ liệu chưa được lưu hợp lệ.
 
-**Business Rules / NFR:** Chỉ cho phép khiếu nại vận đơn thuộc quyền sở hữu; mỗi lần gửi yêu cầu hợp lệ tạo tối đa một ticket VietGo nhưng một vận đơn có thể có nhiều khiếu nại khác nhau. Ticket carrier ID có thể để trống. Trạng thái `ComplaintStatus` gồm `OPEN`, `IN_REVIEW`, `WAITING_CUSTOMER`, `WAITING_CARRIER`, `RESOLVED`, `REJECTED`, `CLOSED`, độc lập với `ShipmentStatus`, `BookingStatus` và COD. Không tự đóng ticket khi vận đơn `DELIVERED`, không tự bồi thường hoặc cam kết kết quả từ hãng. Mọi thao tác phải được phân quyền, bảo vệ chứng từ và lưu lịch sử có nguồn, người thực hiện, thời gian. NFR-17/18/19.
+**Business Rules / NFR:** Chỉ cho phép khiếu nại vận đơn thuộc quyền sở hữu; mỗi lần gửi yêu cầu hợp lệ tạo tối đa một ticket VietGo nhưng một vận đơn có thể có nhiều khiếu nại khác nhau. Ticket carrier ID có thể để trống. Trạng thái `ComplaintStatus` gồm `OPEN`, `IN_REVIEW`, `WAITING_CUSTOMER`, `WAITING_CARRIER`, `RESOLVED`, `REJECTED`, `CLOSED`, độc lập với `ShipmentStatus`, `BookingStatus` và COD. Không tự đóng ticket khi vận đơn `DELIVERED`, không tự bồi thường hoặc cam kết kết quả từ hãng. Mọi thao tác phải được phân quyền, bảo vệ chứng từ và lưu lịch sử có nguồn, người thực hiện, thời gian. NFR-06, NFR-07, NFR-08.
 
-**Traceability:** SI-14 → BR-09 → UR-15–UR-17 → FR-25–FR-28 → AC-17–AC-23 → UC-06; BPMN WF-06; Sequence SEQ-03.
+**Traceability:** SI-14 → BR-09 → UR-15–UR-17 → FR-11–FR-14 → NFR-06–NFR-08 → AC-17–AC-23 → UC-06; BPMN WF-06; Sequence SEQ-03.
+
+---
+
+## Ghi chú về phạm vi và sơ đồ
+
+- **Use Case tổng thể:** Tài khoản, báo giá, lựa chọn dịch vụ, tạo/quản lý vận đơn, theo dõi trạng thái và lịch sử, thông tin COD.
+- **Xem lịch sử vận chuyển:** Quan hệ `History ..> UC03 : <<extend>>`, không phải `include`; người gửi chủ động mở lịch sử.
+- **P1:** UC-05 RepeatBox (lập lịch, tạo bản nháp); yêu cầu hủy vận đơn; quản trị/lỗi API; webhook. Không đưa các phần này vào luồng bắt buộc P0.
+- **RepeatBox:** Đến lịch chỉ tạo bản nháp; người gửi vẫn lấy báo giá mới và xác nhận trước khi tạo vận đơn.
+- **Giới hạn MVP:** VietGo tích hợp GHN/GHTK, không trực tiếp giao hàng; không tự dự đoán ETA hoặc tự đối soát/chuyển tiền COD.
+
+*Nguồn truy vết chính thức: [scope.md](../D01-requirements/scope.md), [requirements.md](../D01-requirements/requirements.md) và [traceability.xlsx](../D01-requirements/traceability.xlsx).*
