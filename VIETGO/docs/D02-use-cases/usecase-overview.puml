@@ -117,13 +117,14 @@ U33 ..> U32 : <<extend>>
 U34 ..> U32 : <<extend>>
 U37 ..> U35 : <<extend>>
 U44 ..> U40 : <<extend>>
-U40 ..> U43 : <<include>>
+' Tạo bản nháp là tác vụ nội bộ theo lịch, không bắt buộc khi lập kế hoạch.
 
 ' UC-06 - Các chức năng bắt buộc
 U48 ..> U51 : <<include>>
-U48 ..> U52 : <<include>>
 U48 ..> U53 : <<include>>
 
 ' UC-06 - Các chức năng phát sinh theo điều kiện
+U52 ..> U48 : <<extend>>
 U54 ..> U51 : <<extend>>
+
 @enduml
