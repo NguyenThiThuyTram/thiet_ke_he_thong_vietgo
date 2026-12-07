@@ -1,0 +1,834 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_VietGo_WF06" targetNamespace="https://vietgo.example/bpmn" exporter="Camunda Modeler" exporterVersion="5.46.1">
+  <signal id="Signal_AdminResume" name="ADMIN tiếp tục xử lý" />
+  <collaboration id="Collaboration_Complaint">
+    <participant id="Participant_Shop" name="USER – Người gửi hàng" />
+    <participant id="Participant_VietGo" name="VIETGO" processRef="Process_VietGo_Complaint" />
+    <participant id="Participant_GHN" name="GHN" />
+    <participant id="Participant_GHTK" name="GHTK" />
+    <messageFlow id="Message_M01" name="Gửi khiếu nại" sourceRef="Participant_Shop" targetRef="Start_Complaint" />
+    <messageFlow id="Message_M02" sourceRef="Task_Invalid" targetRef="Participant_Shop" />
+    <messageFlow id="Message_M04" name="Gửi bổ sung" sourceRef="Participant_Shop" targetRef="Task_ReceiveEvidence" />
+    <messageFlow id="Message_M05" name="Tạo ticket qua API" sourceRef="Task_GHN" targetRef="Participant_GHN" />
+    <messageFlow id="Message_M06" name="Phản hồi GHN" sourceRef="Participant_GHN" targetRef="Task_Follow" />
+    <messageFlow id="Message_M07" name="Chuyển tiếp thủ công" sourceRef="Task_GHTK" targetRef="Participant_GHTK" />
+    <messageFlow id="Message_M08" name="Phản hồi GHTK" sourceRef="Participant_GHTK" targetRef="Task_Follow" />
+    <messageFlow id="Message_M09" name="Kết quả" sourceRef="Task_Notify" targetRef="Participant_Shop" />
+    <messageFlow id="M_Dup" sourceRef="Task_Return" targetRef="Participant_Shop" />
+    <messageFlow id="M_Manual" name="Liên hệ thủ công" sourceRef="Task_GHNManual" targetRef="Participant_GHN" />
+    <messageFlow id="M_Fail" name="Thông báo lỗi" sourceRef="Task_FailNotify" targetRef="Participant_Shop" />
+    <messageFlow id="Flow_1h21w34" sourceRef="Task_RequestEvidence" targetRef="Participant_Shop" />
+    <messageFlow id="Flow_0nubxcz" sourceRef="Activity_1jqmc13" targetRef="Participant_Shop" />
+    <textAnnotation id="Note_ErrorHandling">
+      <text>Không tự retry khi chưa xác minh. Không đóng ticket do lỗi chuyển tiếp. GHTK xử lý thủ công.</text>
+    </textAnnotation>
+    <association id="Association_Err" sourceRef="Participant_VietGo" targetRef="Note_ErrorHandling" />
+  </collaboration>
+  <process id="Process_VietGo_Complaint" name="WF-03 – Tiếp nhận và xử lý khiếu nại (UC-06, P1)" isExecutable="false">
+    <documentation>UC-06 P1; SI-14; BR-09; UR-15–17; FR-11–14; NFR-06–08; AC-17–23; SEQ-03. Kiểm tra quyền sở hữu, file, chống trùng theo lần gửi; lưu complaint_tickets và complaint_history có nguồn, người thực hiện, thời gian. Không tự đổi Shipment/COD. Không retry GHN khi chưa xác minh; không đóng ticket khi chuyển tiếp lỗi. GHN POST /shiip/public-api/ticket/create chỉ khi đủ quyền; GHTK thủ công.</documentation>
+    <laneSet id="LaneSet_VietGo">
+      <lane id="Lane_CSKH" name="ADMIN – Phụ trách CSKH">
+        <flowNodeRef>Gateway_Merge</flowNodeRef>
+        <flowNodeRef>Task_Notify</flowNodeRef>
+        <flowNodeRef>End_Close</flowNodeRef>
+        <flowNodeRef>Task_Result</flowNodeRef>
+        <flowNodeRef>Task_Close</flowNodeRef>
+        <flowNodeRef>Task_GHTK</flowNodeRef>
+        <flowNodeRef>Task_GHNManual</flowNodeRef>
+        <flowNodeRef>Task_Escalate</flowNodeRef>
+        <flowNodeRef>Activity_06r3hla</flowNodeRef>
+        <flowNodeRef>Task_WaitCarrier</flowNodeRef>
+        <flowNodeRef>Gateway_0gu66rn</flowNodeRef>
+        <flowNodeRef>Activity_075pdzr</flowNodeRef>
+        <flowNodeRef>Task_FailNotify</flowNodeRef>
+        <flowNodeRef>Gateway_Result</flowNodeRef>
+        <flowNodeRef>Event_Wait</flowNodeRef>
+        <flowNodeRef>Gateway_Transfer</flowNodeRef>
+        <flowNodeRef>Gateway_Carrier</flowNodeRef>
+        <flowNodeRef>Task_RequestEvidence</flowNodeRef>
+        <flowNodeRef>Gateway_Evidence</flowNodeRef>
+        <flowNodeRef>Task_ReceiveEvidence</flowNodeRef>
+        <flowNodeRef>Task_Review</flowNodeRef>
+        <flowNodeRef>Task_Follow</flowNodeRef>
+        <flowNodeRef>Event_Retry</flowNodeRef>
+      </lane>
+      <lane id="Lane_System" name="Hệ thống VietGo">
+        <flowNodeRef>Start_Complaint</flowNodeRef>
+        <flowNodeRef>Gateway_Valid</flowNodeRef>
+        <flowNodeRef>Task_Validate</flowNodeRef>
+        <flowNodeRef>Task_Invalid</flowNodeRef>
+        <flowNodeRef>End_Invalid</flowNodeRef>
+        <flowNodeRef>Task_Create</flowNodeRef>
+        <flowNodeRef>Task_Dup</flowNodeRef>
+        <flowNodeRef>Gateway_Dup</flowNodeRef>
+        <flowNodeRef>Task_Return</flowNodeRef>
+        <flowNodeRef>End_Dup</flowNodeRef>
+        <flowNodeRef>Gateway_Permission</flowNodeRef>
+        <flowNodeRef>Task_GHN</flowNodeRef>
+        <flowNodeRef>Task_History</flowNodeRef>
+        <flowNodeRef>Gateway_Response</flowNodeRef>
+        <flowNodeRef>Task_Permission</flowNodeRef>
+        <flowNodeRef>Activity_1jqmc13</flowNodeRef>
+        <flowNodeRef>Task_CheckResponse</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="Start_Complaint" name="Nhận khiếu nại">
+      <outgoing>Flow_S01</outgoing>
+      <messageEventDefinition id="MessageDef_Start" />
+    </startEvent>
+    <exclusiveGateway id="Gateway_Valid" name="Hợp lệ?">
+      <incoming>Flow_S02</incoming>
+      <outgoing>Flow_S03</outgoing>
+      <outgoing>Flow_S04</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Validate" name="Kiểm tra quyền sở hữu, dữ liệu và file">
+      <incoming>Flow_S01</incoming>
+      <outgoing>Flow_S02</outgoing>
+    </serviceTask>
+    <sendTask id="Task_Invalid" name="Thông báo yêu cầu sửa">
+      <incoming>Flow_S04</incoming>
+      <outgoing>Flow_S05</outgoing>
+    </sendTask>
+    <endEvent id="End_Invalid" name="Kết thúc yêu cầu lỗi">
+      <incoming>Flow_S05</incoming>
+    </endEvent>
+    <sequenceFlow id="Flow_S10" sourceRef="Task_ReceiveEvidence" targetRef="Task_Review" />
+    <sequenceFlow id="Flow_S07" sourceRef="Task_Review" targetRef="Gateway_Evidence" />
+    <sequenceFlow id="Flow_S08" name="Có" sourceRef="Gateway_Evidence" targetRef="Task_RequestEvidence" />
+    <sequenceFlow id="Flow_S11" name="Không" sourceRef="Gateway_Evidence" targetRef="Gateway_Carrier" />
+    <sequenceFlow id="Flow_S09" sourceRef="Task_RequestEvidence" targetRef="Task_ReceiveEvidence" />
+    <sequenceFlow id="Flow_S12" name="GHN" sourceRef="Gateway_Carrier" targetRef="Task_Permission" />
+    <sequenceFlow id="Flow_S13" name="GHTK" sourceRef="Gateway_Carrier" targetRef="Task_GHTK" />
+    <sequenceFlow id="Flow_S14" sourceRef="Task_GHN" targetRef="Gateway_Merge" />
+    <sequenceFlow id="Flow_S15" sourceRef="Task_GHTK" targetRef="Gateway_Merge" />
+    <sequenceFlow id="Flow_S16" sourceRef="Gateway_Merge" targetRef="Gateway_Transfer" />
+    <sequenceFlow id="Flow_S17" name="Có" sourceRef="Gateway_Transfer" targetRef="Task_WaitCarrier" />
+    <sequenceFlow id="Flow_S25" sourceRef="Event_Wait" targetRef="Task_Follow" />
+    <sequenceFlow id="Flow_S22" sourceRef="Task_Follow" targetRef="Task_CheckResponse" />
+    <sequenceFlow id="Flow_S23" name="Có" sourceRef="Gateway_Result" targetRef="Task_Result" />
+    <sequenceFlow id="Flow_S18" sourceRef="Task_Result" targetRef="Task_Close" />
+    <sequenceFlow id="Flow_S19" sourceRef="Task_Notify" targetRef="End_Close" />
+    <sequenceFlow id="Flow_S20" name="Không / chưa rõ" sourceRef="Gateway_Transfer" targetRef="Task_Escalate" />
+    <sequenceFlow id="Flow_S24" name="Chưa" sourceRef="Gateway_Result" targetRef="Event_Wait" />
+    <sequenceFlow id="Flow_S01" sourceRef="Start_Complaint" targetRef="Task_Validate" />
+    <sequenceFlow id="Flow_S02" sourceRef="Task_Validate" targetRef="Gateway_Valid" />
+    <sequenceFlow id="Flow_S03" name="Có" sourceRef="Gateway_Valid" targetRef="Task_Dup" />
+    <sequenceFlow id="Flow_S04" name="Không" sourceRef="Gateway_Valid" targetRef="Task_Invalid" />
+    <sequenceFlow id="Flow_S05" sourceRef="Task_Invalid" targetRef="End_Invalid" />
+    <exclusiveGateway id="Gateway_Merge" name="">
+      <incoming>Flow_S14</incoming>
+      <incoming>Flow_S15</incoming>
+      <incoming>F_P4</incoming>
+      <outgoing>Flow_S16</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Create" name="Tạo ticket OPEN và lưu lịch sử">
+      <incoming>F_Dup3</incoming>
+      <outgoing>Flow_0j74ohv</outgoing>
+    </serviceTask>
+    <sequenceFlow id="Flow_12m4fjn" name="Có" sourceRef="Gateway_0gu66rn" targetRef="Task_WaitCarrier" />
+    <sequenceFlow id="Flow_1cup17j" name="Không" sourceRef="Gateway_0gu66rn" targetRef="Activity_075pdzr" />
+    <sequenceFlow id="Flow_0bv7gle" sourceRef="Activity_075pdzr" targetRef="Task_FailNotify" />
+    <sequenceFlow id="Flow_1xcod6y" sourceRef="Task_Escalate" targetRef="Activity_06r3hla" />
+    <sequenceFlow id="Flow_12icq5g" sourceRef="Activity_06r3hla" targetRef="Gateway_0gu66rn" />
+    <sendTask id="Task_Notify" name="Thông báo kết quả cho USER">
+      <incoming>F_Close</incoming>
+      <outgoing>Flow_S19</outgoing>
+    </sendTask>
+    <endEvent id="End_Close" name="Khiếu nại đã đóng">
+      <incoming>Flow_S19</incoming>
+    </endEvent>
+    <userTask id="Task_Result" name="Cập nhật RESOLVED / REJECTED và lịch sử">
+      <incoming>Flow_S23</incoming>
+      <outgoing>Flow_S18</outgoing>
+    </userTask>
+    <serviceTask id="Task_Dup" name="Kiểm tra yêu cầu gửi trùng">
+      <incoming>Flow_S03</incoming>
+      <outgoing>F_Dup1</outgoing>
+    </serviceTask>
+    <exclusiveGateway id="Gateway_Dup" name="Ticket đã tồn tại?">
+      <incoming>F_Dup1</incoming>
+      <outgoing>F_Dup2</outgoing>
+      <outgoing>F_Dup3</outgoing>
+    </exclusiveGateway>
+    <sendTask id="Task_Return" name="Trả ticket hiện có">
+      <incoming>F_Dup2</incoming>
+      <outgoing>F_Dup4</outgoing>
+    </sendTask>
+    <endEvent id="End_Dup" name="Không tạo mới">
+      <incoming>F_Dup4</incoming>
+    </endEvent>
+    <exclusiveGateway id="Gateway_Permission" name="Có quyền API?">
+      <incoming>F_P1</incoming>
+      <outgoing>F_P2</outgoing>
+      <outgoing>F_P3</outgoing>
+    </exclusiveGateway>
+    <userTask id="Task_Close" name="Xác nhận hoàn tất, đóng ticket (CLOSED) và lưu lịch sử">
+      <incoming>Flow_S18</incoming>
+      <outgoing>F_Close</outgoing>
+    </userTask>
+    <sequenceFlow id="F_Dup1" sourceRef="Task_Dup" targetRef="Gateway_Dup" />
+    <sequenceFlow id="F_Dup2" name="Có" sourceRef="Gateway_Dup" targetRef="Task_Return" />
+    <sequenceFlow id="F_Dup3" name="Không" sourceRef="Gateway_Dup" targetRef="Task_Create" />
+    <sequenceFlow id="F_Dup4" sourceRef="Task_Return" targetRef="End_Dup" />
+    <sequenceFlow id="F_P1" sourceRef="Task_Permission" targetRef="Gateway_Permission" />
+    <sequenceFlow id="F_P2" name="Có" sourceRef="Gateway_Permission" targetRef="Task_GHN" />
+    <sequenceFlow id="F_P3" name="Không" sourceRef="Gateway_Permission" targetRef="Task_GHNManual" />
+    <sequenceFlow id="F_P4" sourceRef="Task_GHNManual" targetRef="Gateway_Merge" />
+    <sequenceFlow id="F_Wait" sourceRef="Task_WaitCarrier" targetRef="Task_Follow" />
+    <sequenceFlow id="F_Fail" sourceRef="Task_FailNotify" targetRef="Event_Retry" />
+    <sequenceFlow id="F_R1" sourceRef="Task_CheckResponse" targetRef="Gateway_Response" />
+    <sequenceFlow id="F_R2" name="Có" sourceRef="Gateway_Response" targetRef="Event_Wait" />
+    <sequenceFlow id="F_R3" name="Không" sourceRef="Gateway_Response" targetRef="Task_History" />
+    <sequenceFlow id="F_R4" sourceRef="Task_History" targetRef="Gateway_Result" />
+    <sequenceFlow id="F_Close" sourceRef="Task_Close" targetRef="Task_Notify" />
+    <userTask id="Task_GHTK" name="ADMIN liên hệ GHTK thủ công">
+      <incoming>Flow_S13</incoming>
+      <outgoing>Flow_S15</outgoing>
+    </userTask>
+    <serviceTask id="Task_GHN" name="Gửi ticket GHN qua API">
+      <incoming>F_P2</incoming>
+      <outgoing>Flow_S14</outgoing>
+    </serviceTask>
+    <userTask id="Task_GHNManual" name="ADMIN liên hệ GHN thủ công">
+      <incoming>F_P3</incoming>
+      <outgoing>F_P4</outgoing>
+    </userTask>
+    <userTask id="Task_Escalate" name="ADMIN xác minh chuyển tiếp">
+      <documentation>GHN: khi timeout/chưa rõ kết quả, kiểm tra trước retry, không tự gửi lại mù. GHTK: ghi nhận lỗi liên hệ và kiểm tra kênh hỗ trợ phù hợp.</documentation>
+      <incoming>Flow_S20</incoming>
+      <incoming>Flow_0eicn52</incoming>
+      <outgoing>Flow_1xcod6y</outgoing>
+    </userTask>
+    <userTask id="Activity_06r3hla" name="Xử lý lỗi chuyển tiếp">
+      <incoming>Flow_1xcod6y</incoming>
+      <outgoing>Flow_12icq5g</outgoing>
+    </userTask>
+    <userTask id="Task_WaitCarrier" name="Lưu kết quả chuyển tiếp, mã hãng nếu có và cập nhật WAITING_CARRIER">
+      <incoming>Flow_S17</incoming>
+      <incoming>Flow_12m4fjn</incoming>
+      <outgoing>F_Wait</outgoing>
+    </userTask>
+    <exclusiveGateway id="Gateway_0gu66rn" name="Chuyển tiếp được sau xử lý?">
+      <incoming>Flow_12icq5g</incoming>
+      <outgoing>Flow_12m4fjn</outgoing>
+      <outgoing>Flow_1cup17j</outgoing>
+    </exclusiveGateway>
+    <userTask id="Activity_075pdzr" name="Lưu lỗi, giữ IN_REVIEW">
+      <incoming>Flow_1cup17j</incoming>
+      <outgoing>Flow_0bv7gle</outgoing>
+    </userTask>
+    <sendTask id="Task_FailNotify" name="Thông báo lỗi chuyển tiếp">
+      <incoming>Flow_0bv7gle</incoming>
+      <outgoing>F_Fail</outgoing>
+    </sendTask>
+    <exclusiveGateway id="Gateway_Result" name="Đã có kết quả?">
+      <incoming>F_R4</incoming>
+      <outgoing>Flow_S23</outgoing>
+      <outgoing>Flow_S24</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_History" name="Lưu complaint_history">
+      <incoming>F_R3</incoming>
+      <outgoing>F_R4</outgoing>
+    </serviceTask>
+    <exclusiveGateway id="Gateway_Response" name="Phản hồi trùng?">
+      <incoming>F_R1</incoming>
+      <outgoing>F_R2</outgoing>
+      <outgoing>F_R3</outgoing>
+    </exclusiveGateway>
+    <intermediateCatchEvent id="Event_Wait" name="Chờ cập nhật tiếp theo">
+      <incoming>Flow_S24</incoming>
+      <incoming>F_R2</incoming>
+      <outgoing>Flow_S25</outgoing>
+      <timerEventDefinition id="Timer_Wait_Result">
+        <timeDuration xsi:type="tFormalExpression">PT24H</timeDuration>
+      </timerEventDefinition>
+    </intermediateCatchEvent>
+    <sequenceFlow id="Flow_0eicn52" sourceRef="Event_Retry" targetRef="Task_Escalate" />
+    <exclusiveGateway id="Gateway_Transfer" name="Chuyển hãng thành công?">
+      <incoming>Flow_S16</incoming>
+      <outgoing>Flow_S17</outgoing>
+      <outgoing>Flow_S20</outgoing>
+    </exclusiveGateway>
+    <sequenceFlow id="Flow_0j74ohv" sourceRef="Task_Create" targetRef="Activity_1jqmc13" />
+    <exclusiveGateway id="Gateway_Carrier" name="Hãng nào?">
+      <incoming>Flow_S11</incoming>
+      <outgoing>Flow_S12</outgoing>
+      <outgoing>Flow_S13</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="Task_Permission" name="Kiểm tra quyền GHN Ticket API">
+      <incoming>Flow_S12</incoming>
+      <outgoing>F_P1</outgoing>
+    </serviceTask>
+    <sendTask id="Task_RequestEvidence" name="Yêu cầu bổ sung (WAITING_CUSTOMER)">
+      <incoming>Flow_S08</incoming>
+      <outgoing>Flow_S09</outgoing>
+    </sendTask>
+    <exclusiveGateway id="Gateway_Evidence" name="Cần bổ sung?">
+      <incoming>Flow_S07</incoming>
+      <outgoing>Flow_S08</outgoing>
+      <outgoing>Flow_S11</outgoing>
+    </exclusiveGateway>
+    <receiveTask id="Task_ReceiveEvidence" name="Nhận, kiểm tra và lưu chứng từ">
+      <incoming>Flow_S09</incoming>
+      <outgoing>Flow_S10</outgoing>
+    </receiveTask>
+    <userTask id="Task_Review" name="ADMIN tiếp nhận (IN_REVIEW)">
+      <incoming>Flow_S10</incoming>
+      <incoming>Flow_0z3qg6e</incoming>
+      <outgoing>Flow_S07</outgoing>
+    </userTask>
+    <serviceTask id="Activity_1jqmc13" name="Trả mã ticket cho USER">
+      <incoming>Flow_0j74ohv</incoming>
+      <outgoing>Flow_0z3qg6e</outgoing>
+    </serviceTask>
+    <sequenceFlow id="Flow_0z3qg6e" sourceRef="Activity_1jqmc13" targetRef="Task_Review" />
+    <userTask id="Task_Follow" name="Theo dõi tiếp nhận và phản hồi từ hãng">
+      <incoming>Flow_S25</incoming>
+      <incoming>F_Wait</incoming>
+      <outgoing>Flow_S22</outgoing>
+    </userTask>
+    <serviceTask id="Task_CheckResponse" name="Kiểm tra phản hồi trùng">
+      <incoming>Flow_S22</incoming>
+      <outgoing>F_R1</outgoing>
+    </serviceTask>
+    <intermediateCatchEvent id="Event_Retry" name="Chờ ADMIN xử lý tiếp">
+      <incoming>F_Fail</incoming>
+      <outgoing>Flow_0eicn52</outgoing>
+      <signalEventDefinition id="SignalDef_Retry" signalRef="Signal_AdminResume" />
+    </intermediateCatchEvent>
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_WF06">
+    <bpmndi:BPMNPlane id="BPMNPlane_WF06" bpmnElement="Collaboration_Complaint">
+      <bpmndi:BPMNShape id="Shape_Participant_Shop" bpmnElement="Participant_Shop" isHorizontal="true">
+        <dc:Bounds x="155" y="80" width="5200" height="95" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Participant_VietGo" bpmnElement="Participant_VietGo" isHorizontal="true">
+        <dc:Bounds x="155" y="220" width="5200" height="980" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_System" bpmnElement="Lane_System" isHorizontal="true">
+        <dc:Bounds x="185" y="220" width="5170" height="310" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_CSKH" bpmnElement="Lane_CSKH" isHorizontal="true">
+        <dc:Bounds x="185" y="530" width="5170" height="670" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Start_Complaint" bpmnElement="Start_Complaint">
+        <dc:Bounds x="282" y="402" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="225" y="443" width="150" height="32" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Valid" bpmnElement="Gateway_Valid" isMarkerVisible="true">
+        <dc:Bounds x="635" y="395" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="585" y="450" width="150" height="32" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Validate" bpmnElement="Task_Validate">
+        <dc:Bounds x="405" y="380" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Invalid" bpmnElement="Task_Invalid">
+        <dc:Bounds x="585" y="245" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Invalid" bpmnElement="End_Invalid">
+        <dc:Bounds x="802" y="267" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="745" y="308" width="150" height="32" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Merge" bpmnElement="Gateway_Merge" isMarkerVisible="true">
+        <dc:Bounds x="2795" y="625" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Create" bpmnElement="Task_Create">
+        <dc:Bounds x="1145" y="380" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Notify" bpmnElement="Task_Notify">
+        <dc:Bounds x="4945" y="610" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Close" bpmnElement="End_Close">
+        <dc:Bounds x="5202" y="632" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5145" y="673" width="150" height="32" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Result" bpmnElement="Task_Result">
+        <dc:Bounds x="4545" y="610" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Dup" bpmnElement="Task_Dup">
+        <dc:Bounds x="745" y="380" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Dup" bpmnElement="Gateway_Dup" isMarkerVisible="true">
+        <dc:Bounds x="995" y="395" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="450" width="150" height="32" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Return" bpmnElement="Task_Return">
+        <dc:Bounds x="945" y="245" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Dup" bpmnElement="End_Dup">
+        <dc:Bounds x="1202" y="267" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1145" y="308" width="150" height="32" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Permission" bpmnElement="Gateway_Permission" isMarkerVisible="true">
+        <dc:Bounds x="2395" y="395" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2383" y="371" width="74" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Close" bpmnElement="Task_Close">
+        <dc:Bounds x="4745" y="610" width="150" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_GHTK" bpmnElement="Task_GHTK">
+        <dc:Bounds x="2175" y="610" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_GHN" bpmnElement="Task_GHN">
+        <dc:Bounds x="2615" y="380" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_GHNManual" bpmnElement="Task_GHNManual">
+        <dc:Bounds x="2485" y="720" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Escalate" bpmnElement="Task_Escalate">
+        <dc:Bounds x="3045" y="920" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Activity_06r3hla" bpmnElement="Activity_06r3hla">
+        <dc:Bounds x="3275" y="920" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_WaitCarrier" bpmnElement="Task_WaitCarrier">
+        <dc:Bounds x="3475" y="610" width="150" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_0gu66rn" bpmnElement="Gateway_0gu66rn" isMarkerVisible="true">
+        <dc:Bounds x="3525" y="935" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3564.5" y="905.5" width="89" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Activity_075pdzr" bpmnElement="Activity_075pdzr">
+        <dc:Bounds x="3475" y="1050" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_FailNotify" bpmnElement="Task_FailNotify">
+        <dc:Bounds x="3745" y="1050" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Result" bpmnElement="Gateway_Result" isMarkerVisible="true">
+        <dc:Bounds x="4435" y="625" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4351" y="643" width="74" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_History" bpmnElement="Task_History">
+        <dc:Bounds x="4385" y="380" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Response" bpmnElement="Gateway_Response" isMarkerVisible="true">
+        <dc:Bounds x="4205" y="395" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4191" y="371" width="78" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Event_Wait" bpmnElement="Event_Wait">
+        <dc:Bounds x="4212" y="782" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4186" y="823" width="88" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Transfer" bpmnElement="Gateway_Transfer" isMarkerVisible="true">
+        <dc:Bounds x="3095" y="625" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3087" y="587.5" width="66" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Carrier" bpmnElement="Gateway_Carrier" isMarkerVisible="true">
+        <dc:Bounds x="2005" y="625" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2003" y="680" width="54" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Permission" bpmnElement="Task_Permission">
+        <dc:Bounds x="1955" y="380" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_RequestEvidence" bpmnElement="Task_RequestEvidence">
+        <dc:Bounds x="1765" y="810" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_Evidence" bpmnElement="Gateway_Evidence" isMarkerVisible="true">
+        <dc:Bounds x="1815" y="625" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1805" y="601" width="69" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_ReceiveEvidence" bpmnElement="Task_ReceiveEvidence">
+        <dc:Bounds x="1555" y="810" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Review" bpmnElement="Task_Review">
+        <dc:Bounds x="1385" y="610" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_1c6c1xd" bpmnElement="Activity_1jqmc13">
+        <dc:Bounds x="1385" y="380" width="150" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Follow" bpmnElement="Task_Follow">
+        <dc:Bounds x="4015" y="610" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_CheckResponse" bpmnElement="Task_CheckResponse">
+        <dc:Bounds x="4015" y="380" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Event_Retry" bpmnElement="Event_Retry">
+        <dc:Bounds x="3972" y="1072" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3926.5" y="1026" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Flow_S10" bpmnElement="Flow_S10">
+        <di:waypoint x="1555" y="850" />
+        <di:waypoint x="1460" y="850" />
+        <di:waypoint x="1460" y="690" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S07" bpmnElement="Flow_S07">
+        <di:waypoint x="1535" y="650" />
+        <di:waypoint x="1815" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S08" bpmnElement="Flow_S08">
+        <di:waypoint x="1840" y="675" />
+        <di:waypoint x="1840" y="810" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1852" y="722" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S11" bpmnElement="Flow_S11">
+        <di:waypoint x="1865" y="650" />
+        <di:waypoint x="2005" y="650" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1928" y="630" width="32" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S09" bpmnElement="Flow_S09">
+        <di:waypoint x="1765" y="850" />
+        <di:waypoint x="1705" y="850" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S12" bpmnElement="Flow_S12">
+        <di:waypoint x="2030" y="625" />
+        <di:waypoint x="2030" y="460" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2004" y="523" width="25" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S13" bpmnElement="Flow_S13">
+        <di:waypoint x="2055" y="650" />
+        <di:waypoint x="2175" y="650" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2102" y="630" width="31" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S14" bpmnElement="Flow_S14">
+        <di:waypoint x="2765" y="420" />
+        <di:waypoint x="2820" y="420" />
+        <di:waypoint x="2820" y="625" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S15" bpmnElement="Flow_S15">
+        <di:waypoint x="2325" y="650" />
+        <di:waypoint x="2795" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S16" bpmnElement="Flow_S16">
+        <di:waypoint x="2845" y="650" />
+        <di:waypoint x="3095" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S17" bpmnElement="Flow_S17">
+        <di:waypoint x="3145" y="650" />
+        <di:waypoint x="3475" y="650" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3339" y="630" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S25" bpmnElement="Flow_S25">
+        <di:waypoint x="4212" y="800" />
+        <di:waypoint x="4130" y="800" />
+        <di:waypoint x="4130" y="690" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S22" bpmnElement="Flow_S22">
+        <di:waypoint x="4090" y="610" />
+        <di:waypoint x="4090" y="460" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S23" bpmnElement="Flow_S23">
+        <di:waypoint x="4485" y="650" />
+        <di:waypoint x="4545" y="650" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4514" y="630" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S18" bpmnElement="Flow_S18">
+        <di:waypoint x="4695" y="650" />
+        <di:waypoint x="4745" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S19" bpmnElement="Flow_S19">
+        <di:waypoint x="5095" y="650" />
+        <di:waypoint x="5202" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S20" bpmnElement="Flow_S20">
+        <di:waypoint x="3120" y="675" />
+        <di:waypoint x="3120" y="920" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3130" y="724" width="79" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S24" bpmnElement="Flow_S24">
+        <di:waypoint x="4461" y="674" />
+        <di:waypoint x="4461" y="800" />
+        <di:waypoint x="4248" y="800" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4460" y="714" width="28" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S01" bpmnElement="Flow_S01">
+        <di:waypoint x="318" y="420" />
+        <di:waypoint x="405" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S02" bpmnElement="Flow_S02">
+        <di:waypoint x="555" y="420" />
+        <di:waypoint x="635" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S03" bpmnElement="Flow_S03">
+        <di:waypoint x="685" y="420" />
+        <di:waypoint x="745" y="420" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="685" y="400" width="80" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S04" bpmnElement="Flow_S04">
+        <di:waypoint x="660" y="395" />
+        <di:waypoint x="660" y="325" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="664" y="353" width="32" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_S05" bpmnElement="Flow_S05">
+        <di:waypoint x="735" y="285" />
+        <di:waypoint x="802" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_12m4fjn" bpmnElement="Flow_12m4fjn">
+        <di:waypoint x="3550" y="935" />
+        <di:waypoint x="3550" y="690" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3529" y="824" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_1cup17j" bpmnElement="Flow_1cup17j">
+        <di:waypoint x="3550" y="985" />
+        <di:waypoint x="3550" y="1050" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3504" y="1003" width="32" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_0bv7gle" bpmnElement="Flow_0bv7gle">
+        <di:waypoint x="3625" y="1090" />
+        <di:waypoint x="3745" y="1090" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_1xcod6y" bpmnElement="Flow_1xcod6y">
+        <di:waypoint x="3195" y="960" />
+        <di:waypoint x="3275" y="960" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_12icq5g" bpmnElement="Flow_12icq5g">
+        <di:waypoint x="3425" y="960" />
+        <di:waypoint x="3525" y="960" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Dup1" bpmnElement="F_Dup1">
+        <di:waypoint x="895" y="420" />
+        <di:waypoint x="995" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Dup2" bpmnElement="F_Dup2">
+        <di:waypoint x="1020" y="395" />
+        <di:waypoint x="1020" y="325" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="990" y="375" width="80" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Dup3" bpmnElement="F_Dup3">
+        <di:waypoint x="1045" y="420" />
+        <di:waypoint x="1145" y="420" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1065" y="400" width="80" height="18" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Dup4" bpmnElement="F_Dup4">
+        <di:waypoint x="1095" y="285" />
+        <di:waypoint x="1202" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_P1" bpmnElement="F_P1">
+        <di:waypoint x="2105" y="420" />
+        <di:waypoint x="2395" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_P2" bpmnElement="F_P2">
+        <di:waypoint x="2445" y="420" />
+        <di:waypoint x="2615" y="420" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2541" y="400" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_P3" bpmnElement="F_P3">
+        <di:waypoint x="2420" y="445" />
+        <di:waypoint x="2420" y="760" />
+        <di:waypoint x="2485" y="760" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2424" y="483" width="32" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_P4" bpmnElement="F_P4">
+        <di:waypoint x="2635" y="760" />
+        <di:waypoint x="2820" y="760" />
+        <di:waypoint x="2820" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Wait" bpmnElement="F_Wait">
+        <di:waypoint x="3625" y="650" />
+        <di:waypoint x="4015" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Fail" bpmnElement="F_Fail">
+        <di:waypoint x="3895" y="1090" />
+        <di:waypoint x="3972" y="1090" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_R1" bpmnElement="F_R1">
+        <di:waypoint x="4165" y="420" />
+        <di:waypoint x="4205" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_R2" bpmnElement="F_R2">
+        <di:waypoint x="4230" y="445" />
+        <di:waypoint x="4230" y="782" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4235" y="652" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_R3" bpmnElement="F_R3">
+        <di:waypoint x="4255" y="420" />
+        <di:waypoint x="4385" y="420" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4317" y="400" width="32" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_R4" bpmnElement="F_R4">
+        <di:waypoint x="4460" y="460" />
+        <di:waypoint x="4460" y="625" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_F_Close" bpmnElement="F_Close">
+        <di:waypoint x="4895" y="650" />
+        <di:waypoint x="4945" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0eicn52_di" bpmnElement="Flow_0eicn52">
+        <di:waypoint x="3990" y="1108" />
+        <di:waypoint x="3990" y="1150" />
+        <di:waypoint x="3120" y="1150" />
+        <di:waypoint x="3120" y="1000" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0j74ohv_di" bpmnElement="Flow_0j74ohv">
+        <di:waypoint x="1295" y="420" />
+        <di:waypoint x="1385" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0z3qg6e_di" bpmnElement="Flow_0z3qg6e">
+        <di:waypoint x="1460" y="460" />
+        <di:waypoint x="1460" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Shape_Participant_GHN" bpmnElement="Participant_GHN" isHorizontal="true">
+        <dc:Bounds x="155" y="1270" width="5200" height="95" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Participant_GHTK" bpmnElement="Participant_GHTK" isHorizontal="true">
+        <dc:Bounds x="155" y="1430" width="5200" height="95" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Association_Err" bpmnElement="Association_Err">
+        <di:waypoint x="3050" y="910" />
+        <di:waypoint x="3041" y="890" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_M01" bpmnElement="Message_M01">
+        <di:waypoint x="300" y="175" />
+        <di:waypoint x="300" y="288.5" />
+        <di:waypoint x="300" y="288.5" />
+        <di:waypoint x="300" y="402" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="307" y="293" width="66" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_M02" bpmnElement="Message_M02">
+        <di:waypoint x="660" y="245" />
+        <di:waypoint x="660" y="210" />
+        <di:waypoint x="660" y="210" />
+        <di:waypoint x="660" y="175" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="669" y="223" width="62" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_M04" bpmnElement="Message_M04">
+        <di:waypoint x="1630" y="175" />
+        <di:waypoint x="1630" y="810" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1639" y="598" width="61" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_M05" bpmnElement="Message_M05">
+        <di:waypoint x="2690" y="460" />
+        <di:waypoint x="2690" y="1270" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2710" y="1133" width="90" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_M06" bpmnElement="Message_M06">
+        <di:waypoint x="4060" y="1270" />
+        <di:waypoint x="4060" y="690" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3974" y="1223" width="71" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_M07" bpmnElement="Message_M07">
+        <di:waypoint x="2250" y="690" />
+        <di:waypoint x="2250" y="1430" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2261" y="886" width="78" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_M08" bpmnElement="Message_M08">
+        <di:waypoint x="4090" y="1430" />
+        <di:waypoint x="4090" y="690" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4111" y="1403" width="78" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Message_M09" bpmnElement="Message_M09">
+        <di:waypoint x="5020" y="610" />
+        <di:waypoint x="5020" y="392.5" />
+        <di:waypoint x="5020" y="392.5" />
+        <di:waypoint x="5020" y="175" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="5033" y="386" width="38" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_M_Dup" bpmnElement="M_Dup">
+        <di:waypoint x="1020" y="245" />
+        <di:waypoint x="1020" y="210" />
+        <di:waypoint x="1020" y="210" />
+        <di:waypoint x="1020" y="175" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_M_Manual" bpmnElement="M_Manual">
+        <di:waypoint x="2560" y="800" />
+        <di:waypoint x="2560" y="1270" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2469" y="1153" width="82" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_M_Fail" bpmnElement="M_Fail">
+        <di:waypoint x="3820" y="1050" />
+        <di:waypoint x="3820" y="175" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3826" y="824" width="67" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1h21w34_di" bpmnElement="Flow_1h21w34">
+        <di:waypoint x="1890" y="810" />
+        <di:waypoint x="1890" y="175" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Shape_Note_ErrorHandling" bpmnElement="Note_ErrorHandling">
+        <dc:Bounds x="2880" y="830" width="210" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_0nubxcz_di" bpmnElement="Flow_0nubxcz">
+        <di:waypoint x="1460" y="380" />
+        <di:waypoint x="1460" y="175" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
