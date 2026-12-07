@@ -196,7 +196,7 @@ Các trạng thái nghiệp vụ đề xuất gồm:
 - RESOLVED: Đã có kết quả xử lý.
 - CLOSED: Khiếu nại đã đóng.
 
-Đây là bộ trạng thái đề xuất cho VietGo, cần đồng bộ với D03 và quy trình BPMN WF-06 trước khi triển khai.
+Đây là bộ trạng thái đề xuất cho VietGo, cần đồng bộ với D03 và quy trình BPMN WF-03 trước khi triển khai.
 
 **BR-34 — Lịch sử xử lý**
 
@@ -463,4 +463,4 @@ Class Diagram D04 của VietGo mô tả các thành phần nghiệp vụ, dịch
 
 Việc bổ sung Complaint Module cho UC-06 giúp VietGo quản lý vòng đời khiếu nại, lưu bằng chứng và lịch sử xử lý, hỗ trợ chuyển tiếp đến GHN thông qua API chính thức hoặc GHTK qua CSKH.
 
-Thiết kế giữ nguyên các chức năng hiện có, mở rộng theo hướng phân tách trách nhiệm giữa Domain, Application Service, Repository và Gateway, đồng thời cần được đồng bộ với ERD D03, Use Case D02 và quy trình BPMN WF-06 trước khi triển khai.
+Thiết kế giữ nguyên các chức năng hiện có, mở rộng theo hướng phân tách trách nhiệm giữa Domain, Application Service, Repository và Gateway, đồng thời cần được đồng bộ với ERD D03, Use Case D02 và quy trình BPMN WF-03 trước khi triển khai.

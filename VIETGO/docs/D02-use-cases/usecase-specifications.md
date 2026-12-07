@@ -83,7 +83,7 @@
 
 | Trường | Nội dung |
 |---|---|
-| **Use Case ID** | UC-03 · WF-03 · P0 |
+| **Use Case ID** | UC-03 · P0 |
 | **Use Case Name** | Theo dõi trạng thái vận chuyển |
 | **Actors** | Chính: Người gửi hàng. Phụ: GHN API/GHTK API khi cung cấp trạng thái. |
 | **Preconditions** | Người gửi đã đăng nhập; vận đơn tồn tại và thuộc quyền truy cập của tài khoản. |
@@ -119,7 +119,7 @@
 
 | Trường | Nội dung |
 |---|---|
-| **Use Case ID** | UC-04 · WF-04 · P0 |
+| **Use Case ID** | UC-04 · P0 |
 | **Use Case Name** | Xem thông tin COD |
 | **Actors** | Chính: Người gửi hàng. Phụ: GHN/GHTK cung cấp dữ liệu COD khi có. |
 | **Preconditions** | Người gửi đăng nhập, có quyền xem vận đơn và VietGo đã lưu dữ liệu vận đơn. |
@@ -194,7 +194,7 @@
 
 | Trường | Nội dung |
 |---|---|
-| **Use Case ID** | UC-06 · WF-06 · P1 |
+| **Use Case ID** | UC-06 · WF-03 · P1 |
 | **Use Case Name** | Tiếp nhận và xử lý khiếu nại vận chuyển |
 | **Actors** | Chính: Người gửi hàng (Shop). Phụ: Nhân viên CSKH VietGo; GHN/GHTK (đối tác bên ngoài). |
 | **Preconditions** | Người gửi đã đăng nhập; vận đơn tồn tại trên VietGo và thuộc quyền sở hữu của người gửi. CSKH có quyền xử lý ticket theo vai trò được cấp. |
@@ -237,7 +237,7 @@
 
 **Business Rules / NFR:** Chỉ cho phép khiếu nại vận đơn thuộc quyền sở hữu; mỗi lần gửi yêu cầu hợp lệ tạo tối đa một ticket VietGo nhưng một vận đơn có thể có nhiều khiếu nại khác nhau. Ticket carrier ID có thể để trống. Trạng thái `ComplaintStatus` gồm `OPEN`, `IN_REVIEW`, `WAITING_CUSTOMER`, `WAITING_CARRIER`, `RESOLVED`, `REJECTED`, `CLOSED`, độc lập với `ShipmentStatus`, `BookingStatus` và COD. Không tự đóng ticket khi vận đơn `DELIVERED`, không tự bồi thường hoặc cam kết kết quả từ hãng. Mọi thao tác phải được phân quyền, bảo vệ chứng từ và lưu lịch sử có nguồn, người thực hiện, thời gian. NFR-06, NFR-07, NFR-08.
 
-**Traceability:** SI-14 → BR-09 → UR-15–UR-17 → FR-11–FR-14 → NFR-06–NFR-08 → AC-17–AC-23 → UC-06; BPMN WF-06; Sequence SEQ-03.
+**Traceability:** SI-14 → BR-09 → UR-15–UR-17 → FR-11–FR-14 → NFR-06–NFR-08 → AC-17–AC-23 → UC-06; BPMN WF-03; Sequence SEQ-03.
 
 ---
 
