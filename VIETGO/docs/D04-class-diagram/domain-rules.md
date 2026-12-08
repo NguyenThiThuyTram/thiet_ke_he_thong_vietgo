@@ -256,6 +256,11 @@ TrackingEvent phải lưu carrierStatus gốc.
 Không tự suy đoán trạng thái mới khi gặp mã
 trạng thái chưa được ánh xạ.
 
+TrackingEvent.eventTime: DateTime? có thể nhận null
+khi hãng không cung cấp thời điểm xảy ra sự kiện.
+receivedAt: DateTime là thời điểm hệ thống tiếp nhận,
+không được dùng để giả định eventTime bị thiếu.
+
 **D04-DR-15 — Chống trùng sự kiện tracking**
 
 Sự kiện tracking cần được nhận diện thông qua

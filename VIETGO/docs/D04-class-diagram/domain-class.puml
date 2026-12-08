@@ -141,7 +141,7 @@ package "01 DOMAIN P0 - THỰC THỂ NGHIỆP VỤ" {
     - eventFingerprint: String
     - carrierStatus: String
     - normalizedStatus: String?
-    - eventTime: DateTime
+    - eventTime: DateTime?
     - receivedAt: DateTime
     --
     + normalize(): String?
