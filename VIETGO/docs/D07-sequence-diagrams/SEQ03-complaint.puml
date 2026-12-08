@@ -1,175 +1,206 @@
 @startuml
-' Source: user's finalized SEQ03-complaint-VietGo(2).drawio
-' Output: D07 / SEQ03-complaint.puml
-title SEQ-03 | TIẾP NHẬN & XỬ LÝ KHIẾU NẠI VẬN CHUYỂN
-caption UC-06 • Complaint Module • GHN API / GHTK thủ công • Timeout & CSKH bất đồng bộ
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Times New Roman
+skinparam defaultFontSize 13
+skinparam backgroundColor white
 hide footbox
-skinparam backgroundColor #FFFFFF
-skinparam defaultFontName Arial
-skinparam sequenceParticipantBackgroundColor #FFFFFF
-skinparam sequenceParticipantBorderColor #000000
-skinparam sequenceParticipantFontColor #000000
-skinparam sequenceActorBackgroundColor #FFFFFF
-skinparam sequenceActorBorderColor #000000
-skinparam sequenceActorFontColor #000000
-skinparam sequenceLifeLineBorderColor #000000
-skinparam sequenceLifeLineBackgroundColor #FFFFFF
-skinparam sequenceArrowColor #000000
-skinparam sequenceMessageFontColor #000000
-skinparam sequenceGroupBorderColor #000000
-skinparam sequenceGroupBackgroundColor #FFFFFF
-skinparam sequenceGroupHeaderBackgroundColor #FFFFFF
-skinparam sequenceGroupFontColor #000000
-skinparam noteBackgroundColor #FFFFFF
-skinparam noteBorderColor #000000
-skinparam noteFontColor #000000
-skinparam sequenceDividerBackgroundColor #FFFFFF
-skinparam sequenceDividerBorderColor #000000
-skinparam sequenceDividerFontColor #000000
-actor "Người gửi\nCustomer" as U
-boundary "VietGo Web UI" as UI
-control "ComplaintController" as CC
-control "ComplaintService" as CS
-database "ShipmentRepository" as SR
-database "ComplaintRepository" as CR
-participant "CSKH VietGo" as STAFF
-participant "CarrierSupportGateway" as GW
-participant "GHN Ticket API" as GHN
-participant "GHTK Support\n(manual channel)" as GHTK
-
-== 01 / TIẾP NHẬN VÀ TẠO TICKET NỘI BỘ ==
-U -> UI: Nhập lý do, mô tả, tải bằng chứng
-UI -> CC: POST /api/complaints (shipmentId, data, files)
-CC -> CS: createComplaint(userId, request)
-CS -> SR: findAuthorizedShipment(userId, shipmentId)
-SR --> CS: Shipment / NOT_FOUND / FORBIDDEN
-break [Không sở hữu vận đơn / không tồn tại]
-CS --> CC: FORBIDDEN / NOT_FOUND
-CC --> UI: HTTP 403 / 404
-UI --> U: Hiển thị lỗi và dừng tạo ticket
-end
-CS -> CS: validateComplaint(reason, evidence)
-break [Thiếu thông tin / file không hợp lệ]
-CS --> CC: ValidationError
-CC --> UI: HTTP 400 + lỗi dữ liệu
-UI --> U: Yêu cầu bổ sung / sửa file
-end
-CS -> CR: insertTicket(shipmentId, status=NEW, carrierTicketId=NULL)
-CR --> CS: ticketId
-CS -> CR: appendHistory(ticketId, CREATED)
-CS ->> STAFF: notifyNewTicket(ticketId) [async]
-CS --> CC: ticketId, status=NEW
-CC --> UI: HTTP 201 + ticket VietGo
-UI --> U: Hiển thị mã ticket nội bộ
-note over U,STAFF: Chuyển tiếp hãng diễn ra SAU HTTP 201. Ticket VietGo không đồng nghĩa carrier đã tiếp nhận.
-
-== 02 / CSKH TIẾP NHẬN VÀ KIỂM TRA KHÔNG ĐỒNG BỘ ==
-STAFF -> CC: openComplaint(ticketId)
-CC -> CS: getComplaintForStaff(ticketId)
-CS -> CR: findTicketWithEvidence(ticketId)
-CR --> CS: Ticket + evidence + history
-CS --> CC: ComplaintDetail
-CC --> STAFF: Hiển thị nội dung để kiểm tra
-opt [CSKH cần thêm chứng từ]
-STAFF -> CC: requestMoreEvidence(ticketId, note)
-CC -> CS: markNeedEvidence(ticketId, note)
-CS -> CR: updateStatus(WAITING_EVIDENCE) + appendHistory
-CS --> CC: Đã ghi nhận yêu cầu
-CC --> STAFF: Xác nhận yêu cầu bổ sung
-U -> UI: Mở ticket và bổ sung bằng chứng
-UI -> CC: POST /api/complaints/{id}/evidence
-CC -> CS: addEvidence(ticketId, files)
-CS -> CR: saveEvidence() + status(READY_FOR_REVIEW) + history
-CS ->> STAFF: notifyEvidenceReady(ticketId) [async]
-CS --> CC: EvidenceUpdated
-CC --> UI: HTTP 200
-UI --> U: Hiển thị cập nhật thành công
-end
-
-== 03 / CHUYỂN YÊU CẦU THEO HÃNG ==
-STAFF -> CC: Xác nhận chuyển tiếp ticket
-CC -> CS: forwardComplaint(ticketId)
-CS -> CR: getTicketCarrierAndEvidence(ticketId)
-CR --> CS: carrier = GHN hoặc GHTK
-alt [Carrier = GHN / sử dụng API khiếu nại]
-CS -> GW: createGHNTicket(ticketPayload)
-GW -> GHN: GHN Create Ticket API
-alt [GHN xác nhận tạo thành công]
-GHN --> GW: carrierTicketId + accepted
-GW --> CS: normalizedTicketResult
-CS -> CR: saveCarrierTicketId() + status(FORWARDED)
-CS -> CR: appendHistory(GHN_ACCEPTED)
-else [GHN từ chối rõ ràng]
-GHN --> GW: reject + reason
-GW --> CS: REJECTED + reason
-CS -> CR: status(NEEDS_REVIEW) + appendHistory
-else [GHN timeout / kết quả chưa xác định]
-GW --> CS: TIMEOUT / UNKNOWN
-CS -> CR: status(UNKNOWN) + appendHistory(GHN_TIMEOUT)
-CS ->> STAFF: notifyManualVerification(ticketId) [async]
-note over CS,GHN: Timeout là UNKNOWN. Không tự động gửi lại Create Ticket khi chưa xác minh yêu cầu trước.
-end
-
-else [Carrier = GHTK / chuyển tiếp CSKH thủ công]
-CS -> CR: status(WAITING_MANUAL) + appendHistory
-CS ->> STAFF: assignManualForward(ticketId) [async]
-STAFF -> GW: getOfficialSupportChannel(GHTK)
-GW --> STAFF: Thông tin kênh CSKH chính thức
-STAFF ->> GHTK: Chuyển khiếu nại qua CSKH (KHÔNG phải API)
-STAFF -> CC: recordManualForward(ticketId, supportRef?)
-CC -> CS: saveManualTransfer(ticketId, supportRef?)
-CS -> CR: status(FORWARDED_MANUAL) + appendHistory
-CS --> CC: Kết quả chuyển tiếp / chờ xử lý
-CC --> STAFF: Hiển thị trạng thái xử lý
-end
-
-== 04 / XÁC MINH GHN VÀ NHẬN PHẢN HỒI BẤT ĐỒNG BỘ ==
-opt [Sau GHN timeout: CSKH cần đối chiếu]
-STAFF -> GW: reconcileGHN(ticketId, carrierTicketId?)
-alt [Có carrierTicketId để tra cứu]
-GW -> GHN: GHN Ticket Detail API(carrierTicketId)
-GHN --> GW: Trạng thái hãng / chưa rõ
-GW --> STAFF: Kết quả đối chiếu
-else [Không có carrierTicketId]
-GW --> STAFF: Liên hệ GHN để xác minh thủ công
+title SEQ-03 – Tiếp nhận và xử lý khiếu nại
+actor "USER" as U
+boundary "User Web UI" as UI
+actor "ADMIN (CSKH)" as AD
+boundary "Admin Web UI" as AU
+control "ComplaintController" as C
+participant "ComplaintService" as S
+participant "ComplaintRepository" as R
+database "PostgreSQL" as DB
+participant "CarrierSupportGateway" as G
+participant "GHN Ticket API" as GH
+participant "GHTK hỗ trợ" as GT
+U -> UI : Chọn vận đơn, nhập nội dung và chứng từ
+UI -> C : Gửi complaint + idempotency_key
+C -> C : Xác thực USER và dữ liệu đầu vào
+C -> S : createComplaint(complaint)
+S -> DB : Đọc Shipment, kiểm tra thuộc USER
+DB --> S : Shipment hoặc không có quyền
+alt Không có quyền / vận đơn không tồn tại
+S --> C : Từ chối, không lộ dữ liệu
+else Có quyền
+S -> S : Kiểm tra loại, mô tả, file (MIME, size, checksum)
+alt Dữ liệu hoặc chứng từ sai
+S --> C : Lỗi; không tạo ticket
+else Dữ liệu hợp lệ
+critical Transaction: idempotency_key UNIQUE
+S -> R : findByIdempotencyKey(key)
+R -> DB : Đọc theo key và quyền sở hữu
+DB --> R : Ticket hiện hữu / chưa có
+alt Đã có cùng yêu cầu
+R --> S : Ticket cũ (khác payload/chủ: từ chối)
+else Chưa có
+S -> R : save(complaint OPEN)
+S -> R : saveEvidence(evidence); saveHistory(history)
+R -> DB : Commit ticket + metadata file riêng tư + lịch sử
+DB --> R : Commit / rollback; unique conflict đọc lại ticket
+R --> S : Ticket hoặc lỗi lưu
 end
 end
-
-opt [GHN callback / kết quả tra cứu có thể đối chiếu]
-GHN ->> GW: GHN Ticket Callback (async)
-GW ->> CS: handleGHNCallback(payload)
-CS -> CR: matchTicket + kiểm tra trùng sự kiện
-CR --> CS: ticketId + previousStatus
-CS -> CR: updateCarrierStatus() + appendHistory
-CS ->> STAFF: notifyUpdatedStatus(ticketId) [async]
+S --> C : Ticket đã lưu hoặc lỗi
 end
-
-opt [GHTK phản hồi sau qua CSKH]
-GHTK ->> STAFF: Phản hồi qua kênh hỗ trợ [manual]
-STAFF -> CC: PATCH /api/admin/complaints/{id}
-CC -> CS: updateManualResult(ticketId, outcome)
-CS -> CR: updateStatus() + appendHistory
-CS --> CC: Updated
-CC --> STAFF: Đã lưu kết quả
 end
-
-opt [CSKH xác nhận kết quả cuối cùng: đóng ticket]
-STAFF -> CC: closeComplaint(ticketId, resolution)
-CC -> CS: finalizeComplaint(ticketId, resolution)
-CS -> CR: status(CLOSED) + appendHistory(CLOSED)
-CS --> CC: Closed
-CC --> STAFF: Đã đóng ticket
+C --> UI : Trả mã ticket hoặc lỗi phù hợp
+UI --> U : Hiển thị kết quả
+opt Ticket đã lưu; ADMIN mở phiên xử lý riêng
+AD -> AU : Mở danh sách/chi tiết khiếu nại
+AU -> C : Yêu cầu xem ticket
+C -> C : Kiểm tra JWT và role ADMIN
+C -> S : Đọc ticket nếu được cấp quyền
+S -> R : findById(id)
+R --> S : Ticket + chứng từ theo quyền
+S --> C : Chi tiết
+C --> AU : Hiển thị ticket
+AD -> AU : Tiếp nhận / phân công
+AU -> C : Cập nhật xử lý
+C -> S : updateComplaintStatus(id, IN_REVIEW)
+S -> R : save(complaint); saveHistory(history)
+loop Khi ADMIN yêu cầu bổ sung
+AD -> AU : Yêu cầu chứng từ
+AU -> C : Cập nhật yêu cầu (ADMIN)
+C -> S : updateComplaintStatus(id, WAITING_CUSTOMER)
+S -> R : save(complaint); saveHistory(history)
+U -> UI : Mở ticket của mình, bổ sung chứng từ
+UI -> C : Gửi chứng từ
+C -> S : addEvidence(evidence)
+S -> S : Kiểm tra USER, chủ ticket, trạng thái và file
+alt Hợp lệ
+S -> R : saveEvidence(evidence); saveHistory(history)
+S --> C : Đã lưu, chờ ADMIN kiểm tra
+else Không hợp lệ
+S --> C : Từ chối, giữ nguyên trạng thái
 end
-
-== 05 / NGƯỜI GỬI TRA CỨU TRẠNG THÁI VÀ LỊCH SỬ ==
-U -> UI: Mở chi tiết ticket
-UI -> CC: GET /api/complaints/{id}/history
-CC -> CS: getHistoryForOwner(userId, ticketId)
-CS -> CR: checkOwnerAndGetHistory(ticketId, userId)
-CR --> CS: Trạng thái hiện tại + lịch sử
-CS --> CC: Complaint + history
-CC --> UI: HTTP 200 + dữ liệu ticket
-UI --> U: Hiển thị tiến độ / kết quả / yêu cầu bổ sung
-note over U,GHTK: NEW, UNKNOWN, FORWARDED... là trạng thái minh họa nội bộ; đối chiếu D03 và D08 trước khi triển khai.
-
+C --> UI : Phản hồi
+opt ADMIN xác nhận đủ chứng từ
+AD -> AU : Tiếp tục xử lý
+AU -> C : Cập nhật (ADMIN)
+C -> S : updateComplaintStatus(id, IN_REVIEW)
+S -> R : save(complaint); saveHistory(history)
+end
+end
+end
+opt ADMIN xác nhận đủ thông tin, ticket IN_REVIEW
+AD -> AU : Chuyển tiếp khiếu nại
+AU -> C : Yêu cầu chuyển tiếp (ADMIN)
+C -> S : forwardComplaint(id)
+S -> R : findById(id)
+S -> R : Kiểm tra forwarding_status và giành quyền chuyển tiếp
+R -> DB : Claim nguyên tử; commit trước khi gửi
+alt Đang PENDING / SENT / UNKNOWN hoặc đã được tiến trình khác giữ
+S --> C : Không gửi lại; tiếp tục xác minh nếu UNKNOWN
+else Được quyền chuyển tiếp (NOT_SENT / FAILED đã xác minh)
+alt Hãng GHN và có quyền Ticket API + shop hợp lệ
+S -> R : save(PENDING); saveHistory(history)
+S -> G : submitGHNTicket(complaint)
+G -> GH : POST /shiip/public-api/ticket/create (form-data)
+GH --> G : ticket_id / từ chối / timeout
+G --> S : ID hoặc lỗi có phân loại
+alt Có ticket_id hợp lệ
+S -> R : save(SENT, WAITING_CARRIER, carrierTicketId); saveHistory(history)
+else Từ chối rõ ràng
+S -> R : save(FAILED, IN_REVIEW); saveHistory(history)
+else Timeout / chưa rõ
+S -> R : save(UNKNOWN, IN_REVIEW); saveHistory(history)
+end
+S -> R : Giải phóng quyền chuyển tiếp sau khi lưu kết quả
+else GHN thiếu quyền hoặc GHTK
+S -> R : Ghi phương án thủ công, giữ quyền chuyển tiếp
+S --> C : Chuyển ADMIN xử lý qua kênh chính thức; không gọi API
+end
+end
+C --> AU : Kết quả / yêu cầu xử lý thủ công
+end
+opt GHTK hoặc GHN thiếu quyền; ADMIN sở hữu quyền chuyển tiếp
+alt GHTK
+AD -> GT : Liên hệ kênh hỗ trợ chính thức
+GT --> AD : Xác nhận / chưa rõ / từ chối
+else GHN thiếu quyền API
+AD -> AD : Liên hệ kênh hỗ trợ GHN ngoài API; lưu căn cứ
+end
+AD -> AU : Ghi kênh, thời điểm, nội dung, mã tham chiếu nếu có
+AU -> C : Cập nhật thủ công (ADMIN)
+C -> S : forwardComplaint(id)
+S -> G : recordManualForward(complaint)
+S -> R : TX: lưu kết quả chuyển tiếp + lịch sử; giải phóng quyền
+note over S,R : Có xác nhận: SENT + WAITING_CARRIER;\nchưa rõ: UNKNOWN; từ chối rõ: FAILED.
+end
+opt GHN forwarding UNKNOWN: xác minh trước khi gửi lại
+AD -> AU : Yêu cầu xác minh
+AU -> C : Tra cứu / ghi kết quả đối soát (ADMIN)
+C -> S : forwardComplaint(id)
+alt Có ticket_id đáng tin cậy và có quyền API
+S -> G : getGHNTicketDetail(carrierTicketId)
+G -> GH : GET /shiip/public-api/ticket/detail?ticket_id=...
+GH --> G : Chi tiết hoặc lỗi
+G --> S : Kết quả xác minh
+else Không có ID / không đủ quyền
+S --> C : ADMIN đối soát qua kênh hỗ trợ; không gọi create
+end
+S -> R : save(SENT + WAITING_CARRIER nếu xác nhận; nếu chưa rõ giữ UNKNOWN); saveHistory(history)
+end
+opt Ticket đã chuyển tiếp hợp lệ hoặc đang được ADMIN xác minh
+loop Theo dõi bất đồng bộ cho đến khi có kết quả xử lý
+alt GHN: callback hợp lệ
+GH ->> C : Callback (nếu đã cấu hình)
+C -> C : Xác thực nguồn, tương quan ticket, chống trùng
+C -> S : Tiếp nhận sự kiện hợp lệ
+S -> G : syncSupportResult(id)
+S -> R : saveHistory(history) nếu sự kiện mới
+else GHN: ADMIN chủ động tra cứu nếu có ID và quyền
+AD -> AU : Làm mới kết quả
+AU -> C : Tra cứu (ADMIN)
+C -> S : Đọc kết quả
+S -> G : getGHNTicketDetail(carrierTicketId)
+G -> GH : GET ticket/detail theo ticket_id
+GH --> G : Kết quả hoặc lỗi
+G --> S : Chi tiết có căn cứ
+S -> R : saveHistory(history) nếu có cập nhật mới
+else GHTK / hỗ trợ thủ công
+GT -->> AD : Phản hồi qua kênh hỗ trợ
+AD -> AU : Nhập kết quả và nguồn
+AU -> C : Cập nhật (ADMIN)
+C -> S : Tiếp nhận kết quả thủ công hợp lệ
+S -> R : saveHistory(history)
+end
+alt Chưa có kết quả cuối / cần bổ sung
+S -> R : Giữ WAITING_CARRIER hoặc IN_REVIEW; WAITING_CUSTOMER nếu cần
+else ADMIN xác minh đã xử lý hoặc có kết quả từ chối
+AD -> AU : Xác nhận kết quả có căn cứ
+AU -> C : Cập nhật (ADMIN)
+C -> S : updateComplaintStatus(id, RESOLVED hoặc REJECTED)
+S -> R : save(complaint); saveHistory(history)
+end
+end
+end
+AD -> AU : Yêu cầu đóng ticket
+AU -> C : Đóng ticket (ADMIN)
+C -> C : Xác thực ADMIN; kiểm tra quyền xử lý
+C -> S : updateComplaintStatus(id, CLOSED)
+alt Đã RESOLVED/REJECTED và hoàn tất mọi việc
+S -> R : TX: save(CLOSED); saveHistory(history)
+else Chưa hoàn tất
+S --> C : Từ chối đóng; giữ trạng thái hiện tại
+end
+C --> AU : Kết quả cập nhật
+U -> UI : Xem ticket và lịch sử của mình
+UI -> C : Yêu cầu xem (USER)
+C -> S : getComplaintHistory(id)
+S -> R : findById(id) và kiểm tra chủ sở hữu
+alt Có quyền
+S -> R : findHistory(id)
+R --> S : Lịch sử theo quyền
+S --> C : Kết quả
+C --> UI : Trạng thái, kết quả, lịch sử
+UI --> U : Hiển thị
+else Không có quyền
+S --> C : Từ chối truy cập
+C --> UI : Lỗi quyền
+end
 @enduml

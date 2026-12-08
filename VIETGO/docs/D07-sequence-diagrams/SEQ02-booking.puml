@@ -1,95 +1,95 @@
 @startuml
-!theme plain
-skinparam backgroundColor #FFFFFF
-skinparam sequenceParticipantBorderColor #000000
-skinparam sequenceParticipantBackgroundColor #FFFFFF
-skinparam sequenceActorBorderColor #000000
-skinparam sequenceActorBackgroundColor #FFFFFF
-skinparam sequenceArrowColor #000000
-skinparam sequenceLifeLineBorderColor #000000
-skinparam sequenceLifeLineBackgroundColor #FFFFFF
-skinparam sequenceGroupBorderColor #000000
-skinparam sequenceGroupBackgroundColor #FFFFFF
-skinparam sequenceGroupHeaderBackgroundColor #FFFFFF
-skinparam sequenceMessageFontColor #000000
-skinparam sequenceMessageAlign center
-skinparam sequenceArrowThickness 1.3
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Times New Roman
+skinparam defaultFontSize 13
+skinparam backgroundColor white
 hide footbox
-
-title SEQ-02 | CHỌN DỊCH VỤ VÀ TẠO VẬN ĐƠN
-actor "Người gửi hàng" as U
-boundary "VietGo Web UI" as UI
-control "ShipmentController" as SC
-control "ShipmentService" as SS
-database "Database" as DB
-participant "CarrierAdapter" as AD
-participant "GHN / GHTK API" as API
-
-U -> UI : Chọn Rate hợp lệ
-UI --> U : Hiển thị thông tin để kiểm tra
-U -> UI : Xác nhận tạo vận đơn
-UI -> SC : POST /api/shipments
-activate SC
-SC -> SS : createShipment(rateId, payload, userId)
-activate SS
-SS -> SS : validateOwnerAndRate(); validatePayload()
-break Thiếu dữ liệu / Rate không hợp lệ: kết thúc
-  SS --> SC : INVALID / REQUOTE_REQUIRED
-  SC --> UI : Thông báo sửa thông tin / báo giá lại
-  UI --> U : Quay lại UC-01 (WF-01)
-end
-SS -> SS : getBookingKey(request)
-SS -> DB : findBooking(bookingKey)
-DB --> SS : existing status hoặc NOT_FOUND
-
-alt Booking key đã tồn tại và SUCCESS
-  SS --> SC : SUCCESS - trả vận đơn đã lưu
-  SC --> UI : Hiển thị vận đơn cũ
-else Đã tồn tại: PENDING / UNKNOWN
-  SS --> SC : Đang xử lý / cần xác minh
-  SC --> UI : Không gửi lại API tạo đơn
-else Đã tồn tại: FAILED
-  SS --> SC : Yêu cầu trước thất bại
-  SC --> UI : Thông báo thất bại
-else Chưa tồn tại: yêu cầu mới
-  ' Shipment PENDING là bản ghi nội bộ, chưa được carrier xác nhận.
-  SS -> DB : createPendingShipment(rateId, bookingKey)
-  DB --> SS : shipmentId
-  SS -> DB : insertBookingAttempt(shipmentId, PENDING)
-  DB --> SS : attemptId
-  SS -> AD : createShipment(payload, bookingKey)
-  activate AD
-  AD -> API : POST create order (GHN hoặc GHTK)
-  API --> AD : response / reject / timeout
-  AD --> SS : normalized bookingResult
-  deactivate AD
-
-  alt Carrier xác nhận tạo thành công
-    SS -> DB : updateShipment(shipmentId, carrierCode, SUCCESS)
-    DB --> SS : transaction COMMIT / FAILED
-    alt Lưu CSDL thành công
-      SS --> SC : VietGoId + carrierCode
-      SC --> UI : HTTP thành công + mã vận đơn
-      UI --> U : Hiển thị tạo vận đơn thành công
-    else Lưu CSDL thất bại
-      SS --> SC : Cần khôi phục / xác minh
-      SC --> UI : Không thông báo tạo thành công
+title SEQ-02 – Chọn dịch vụ và tạo vận đơn
+actor "USER" as U
+boundary "User Web UI" as UI
+control "ShipmentController" as C
+participant "ShipmentService" as S
+database "PostgreSQL" as DB
+participant "CarrierAdapter" as A
+participant "GHN/GHTK API" as API
+U -> UI : Chọn Rate, kiểm tra và xác nhận
+UI -> C : Gửi rateId, booking_key cố định
+C -> C : Xác thực USER và kiểm tra dữ liệu
+alt [Không hợp lệ / không có quyền]
+  C --> UI : Từ chối yêu cầu
+else [Hợp lệ]
+  C -> S : createShipment(rateId: Long, key: String)
+  critical [Transaction ngắn; UNIQUE booking_key và rate_id]
+    S -> DB : Kiểm tra chủ sở hữu, key, payload và Rate
+    DB --> S : Booking hiện hữu hoặc điều kiện tạo mới
+    alt [Cùng key, cùng yêu cầu]
+      S -> S : Không gửi lại; lấy trạng thái hiện hữu
+    else [Key xung đột hoặc Rate không hợp lệ/đã dùng]
+      S -> S : Từ chối; yêu cầu chọn lại nếu cần
+    else [Yêu cầu mới hợp lệ]
+      S -> DB : INSERT Shipment PENDING + BookingAttempt #1 PENDING; COMMIT
+      DB --> S : Quyền gửi duy nhất nếu commit thành công
     end
-  else Carrier từ chối
-    SS -> DB : updateBooking(FAILED)
-    SS --> SC : REJECTED + reason
-    SC --> UI : Hiển thị lý do từ chối
-  else Timeout / phản hồi chưa rõ
-    SS -> DB : updateBooking(UNKNOWN)
-    SS --> SC : UNKNOWN: pending verification
-    SC --> UI : Đang xác minh; không tự gửi lại
+  end
+  alt [Không có quyền gửi mới]
+    S --> C : Vận đơn hiện hữu / đang xử lý / lỗi
+  else [Được quyền gửi sau commit]
+    S -> A : createBooking(s: Shipment)
+    A -> API : Tạo đơn; cùng tham chiếu nếu hãng hỗ trợ
+    API --> A : Phản hồi hoặc timeout (10 giây)
+    A --> S : BookingResult hoặc kết quả chưa rõ
+    alt [Xác nhận đã tạo và có mã hãng]
+      S -> DB : TX: Shipment SUCCESS + BookingAttempt SUCCESS; lưu mã và snapshot
+    else [Từ chối rõ ràng, chưa tạo đơn]
+      S -> DB : TX: Shipment FAILED + BookingAttempt FAILED; lưu lỗi
+    else [Timeout / mất kết nối / chưa rõ]
+      S -> DB : TX: Shipment UNKNOWN + BookingAttempt UNKNOWN; lưu lỗi
+    end
+    DB --> S : Commit hoặc lỗi lưu
+    opt [Lỗi lưu / commit chưa rõ]
+      S -> DB : Đọc lại; phục hồi UNKNOWN nếu chưa xác nhận kết quả
+    end
+    S --> C : Shipment đã lưu hoặc thông báo đang xác minh
+  end
+  C --> UI : Trạng thái booking thực tế
+  UI --> U : Hiển thị kết quả; không báo thành công giả
+end
+opt [Xác minh bất đồng bộ: UNKNOWN hoặc PENDING quá hạn]
+  S -> DB : Claim nguyên tử theo booking_key; đọc lại trạng thái
+  DB --> S : Có quyền xác minh / tiến trình khác đang xử lý
+  opt [Có quyền và chưa kết thúc]
+    loop [Xác minh có kiểm soát; dừng khi kết thúc hoặc cần ADMIN]
+      S -> S : checkCarrierBeforeRetry()
+      S -> A : findBooking(reference: String)
+      alt [Hãng hỗ trợ tra cứu]
+        A -> API : Tra cứu theo tham chiếu được hỗ trợ
+        API --> A : Kết quả xác minh
+        A --> S : BookingResult?
+      else [Không hỗ trợ / không đủ căn cứ]
+        A --> S : Chưa xác minh được
+      end
+      alt [Đã tạo và có mã hãng]
+        S -> DB : TX: Shipment SUCCESS; cập nhật attempt được xác minh
+      else [Xác nhận chưa tạo + retry an toàn + còn giới hạn]
+        S -> DB : TX: cùng key, PENDING; thêm BookingAttempt #n; COMMIT
+        DB --> S : Quyền retry duy nhất sau commit
+        S -> A : createBooking(s: Shipment)
+        A -> API : Gửi lại cùng tham chiếu nếu hỗ trợ
+        API --> A : Kết quả hoặc timeout
+        A --> S : BookingResult hoặc kết quả chưa rõ
+        alt [Đã tạo và có mã hãng]
+          S -> DB : TX: Shipment SUCCESS + BookingAttempt #n SUCCESS
+        else [Từ chối rõ ràng, chưa tạo đơn]
+          S -> DB : TX: Shipment FAILED + BookingAttempt #n FAILED
+        else [Chưa rõ hoặc lỗi lưu]
+          S -> DB : Giữ / phục hồi UNKNOWN, ghi nhận BookingAttempt #n
+        end
+      else [Chưa xác minh / retry không an toàn / hết giới hạn]
+        S -> DB : Giữ UNKNOWN; ghi căn cứ; chuyển ADMIN đối soát
+      end
+    end
+    S -> DB : Giải phóng quyền xác minh; không tự đổi UNKNOWN thành FAILED
   end
 end
-note over SS, API
-  WF-02: Đối chiếu kết quả với hãng trước khi thử lại.
-  Chỉ retry khi đã xác minh chưa tạo và hãng hỗ trợ.
-end note
-
-deactivate SS
-deactivate SC
 @enduml
