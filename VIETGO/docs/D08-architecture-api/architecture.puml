@@ -1,0 +1,103 @@
+@startuml VietGo_System_Architecture
+top to bottom direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam defaultTextAlignment center
+skinparam nodesep 70
+skinparam ranksep 90
+skinparam padding 8
+
+actor "Shop / Người gửi\n<<USER>>" as USER
+actor "Quản trị viên kiêm CSKH\n<<ADMIN>>" as ADMIN
+
+rectangle "FRONTEND - Presentation Layer" as FE {
+  rectangle "VietGo Web App\nReact, TypeScript, Vite,\nTailwind CSS, shadcn/ui, TanStack Query" as WEB
+}
+
+rectangle "BACKEND - NestJS Modular Monolith" as BE {
+
+  rectangle "API Layer (/api/v1)" as API {
+    rectangle "Webhook Receiver\nXác thực, chống trùng" as HOOK
+    rectangle "REST Controllers\nJWT Guard, RBAC, Exception Filter, OpenAPI" as CTRL
+  }
+
+  rectangle "Application Layer (viền liền: P0, viền đứt: P1)" as APP {
+    rectangle "Auth & User" as AUTH
+    rectangle "COD" as COD
+    rectangle "Admin & Dashboard" as ADM #line.dashed
+    rectangle "Scheduler" as SCH #line.dashed
+    rectangle "RepeatBox\nMẫu, kế hoạch, bản nháp" as REP #line.dashed
+
+    rectangle "Complaint\nTicket, chứng từ, lịch sử" as CMP #line.dashed
+    rectangle "Webhook Sync" as SYNC #line.dashed
+    rectangle "Tracking" as TRK
+    rectangle "Cancellation" as CAN #line.dashed
+    rectangle "Shipment & Booking\n(booking_key)" as SHP
+    rectangle "Quote" as QUO
+  }
+
+  rectangle "Carrier Integration Layer (Carrier Adapter Pattern)" as INT {
+    rectangle "CarrierSupportGateway\nTicket GHN / xử lý thủ công" as SUP
+    rectangle "<<interface>>\nCarrierAdapter\n(timeout 10 giây)" as CA
+    rectangle "GHNAdapter" as GHN
+    rectangle "GHTKAdapter" as GHTK
+  }
+
+  rectangle "Persistence Layer" as PER {
+    rectangle "Prisma ORM / Repositories" as ORM
+  }
+}
+
+database "PostgreSQL\n18 bảng" as DB
+
+rectangle "External Systems" as EXT {
+  rectangle "GHN API\nĐơn hàng, Ticket, Callback" as XGHN
+  rectangle "GHTK API\nĐơn hàng, Webhook trạng thái" as XGHTK
+}
+
+rectangle "Kênh hỗ trợ chính thức (ngoài hệ thống)\nGHTK SOS / Hotline\nGHN khi không có quyền API" as MANUAL
+
+' ===== Người dùng -> Backend =====
+USER --> WEB
+ADMIN --> WEB
+WEB --> CTRL : HTTPS REST + JWT
+CTRL --> APP
+
+' ===== Bố cục 2 hàng module (liên kết ẩn) =====
+ADM -[hidden]down- CMP
+COD -[hidden]down- TRK
+REP -[hidden]down- CAN
+SCH -[hidden]down- SHP
+AUTH -[hidden]down- QUO
+SCH -left-> REP
+
+' ===== Webhook =====
+HOOK --> SYNC : sự kiện hợp lệ
+SYNC -left-> CMP
+SYNC -right-> TRK
+
+' ===== Outbound =====
+QUO --> CA
+SHP --> CA
+CAN --> CA
+TRK --> CA
+CMP --> SUP
+CA <|.. GHN
+CA <|.. GHTK
+SUP --> GHN : Ticket API
+GHN --> XGHN : HTTPS REST
+GHTK --> XGHTK : HTTPS REST
+
+' ===== Inbound =====
+XGHN ..> HOOK : trạng thái + ticket
+XGHTK ..> HOOK : trạng thái
+
+' ===== Xử lý thủ công =====
+ADMIN ..> MANUAL : liên hệ thủ công
+
+' ===== Dữ liệu =====
+APP --> ORM
+ORM --> DB
+@enduml
