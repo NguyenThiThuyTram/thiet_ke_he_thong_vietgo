@@ -1,0 +1,394 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Users {
+  user_id BigInt @id @default(autoincrement())
+  full_name String @db.VarChar(100)
+  email String @db.VarChar(255) @unique
+  password_hash String @db.VarChar(255)
+  phone String? @db.VarChar(20)
+  role String @db.VarChar(10) @default("USER")
+  created_at DateTime @db.Timestamp(6) @default(now())
+  rate_requests_user_id RateRequests[] @relation("rate_requests_user_id")
+  shipments_user_id Shipments[] @relation("shipments_user_id")
+  shipment_templates_user_id ShipmentTemplates[] @relation("shipment_templates_user_id")
+  repeat_plans_user_id RepeatPlans[] @relation("repeat_plans_user_id")
+  complaint_tickets_created_by_user_id ComplaintTickets[] @relation("complaint_tickets_created_by_user_id")
+  complaint_tickets_assigned_to_user_id ComplaintTickets[] @relation("complaint_tickets_assigned_to_user_id")
+  complaint_evidence_uploaded_by_user_id ComplaintEvidence[] @relation("complaint_evidence_uploaded_by_user_id")
+  complaint_history_actor_user_id ComplaintHistory[] @relation("complaint_history_actor_user_id")
+
+  @@map("users")
+}
+
+model RateRequests {
+  rate_request_id BigInt @id @default(autoincrement())
+  user_id BigInt
+  sender_name String @db.VarChar(100)
+  sender_phone String @db.VarChar(20)
+  sender_address String @db.Text
+  sender_province_code String @db.VarChar(40)
+  sender_ward_code String @db.VarChar(40)
+  receiver_name String @db.VarChar(100)
+  receiver_phone String @db.VarChar(20)
+  receiver_address String @db.Text
+  receiver_province_code String @db.VarChar(40)
+  receiver_ward_code String @db.VarChar(40)
+  payer String @db.VarChar(20) @default("SHOP")
+  cod_amount BigInt @default(0)
+  created_at DateTime @db.Timestamp(6) @default(now())
+  relation_user_id Users @relation("rate_requests_user_id", fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "rate_requests_user_id_fkey")
+  parcels_rate_request_id Parcels? @relation("parcels_rate_request_id")
+  quote_attempts_rate_request_id QuoteAttempts[] @relation("quote_attempts_rate_request_id")
+  repeat_occurrences_rate_request_id RepeatOccurrences[] @relation("repeat_occurrences_rate_request_id")
+
+  @@index([user_id, created_at], map: "rate_requests_user_id_created_at_idx")
+  @@map("rate_requests")
+}
+
+model Parcels {
+  parcel_id BigInt @id @default(autoincrement())
+  rate_request_id BigInt @unique
+  item_description String? @db.Text
+  weight_grams Int
+  length_cm Decimal? @db.Decimal(8, 2)
+  width_cm Decimal? @db.Decimal(8, 2)
+  height_cm Decimal? @db.Decimal(8, 2)
+  declared_value BigInt?
+  relation_rate_request_id RateRequests @relation("parcels_rate_request_id", fields: [rate_request_id], references: [rate_request_id], onDelete: NoAction, onUpdate: NoAction, map: "parcels_rate_request_id_fkey")
+  parcel_items_parcel_id ParcelItems[] @relation("parcel_items_parcel_id")
+
+  @@map("parcels")
+}
+
+model ParcelItems {
+  parcel_item_id BigInt @id @default(autoincrement())
+  parcel_id BigInt
+  item_name String @db.VarChar(255)
+  quantity Int
+  item_price BigInt?
+  item_code String? @db.VarChar(100)
+  relation_parcel_id Parcels @relation("parcel_items_parcel_id", fields: [parcel_id], references: [parcel_id], onDelete: NoAction, onUpdate: NoAction, map: "parcel_items_parcel_id_fkey")
+
+  @@index([parcel_id], map: "parcel_items_parcel_id_idx")
+  @@map("parcel_items")
+}
+
+model Carriers {
+  carrier_id BigInt @id @default(autoincrement())
+  carrier_code String @db.VarChar(20) @unique
+  carrier_name String @db.VarChar(100)
+  is_active Boolean @default(true)
+  carrier_services_carrier_id CarrierServices[] @relation("carrier_services_carrier_id")
+  quote_attempts_carrier_id QuoteAttempts[] @relation("quote_attempts_carrier_id")
+
+  @@map("carriers")
+}
+
+model CarrierServices {
+  service_id BigInt @id @default(autoincrement())
+  carrier_id BigInt
+  service_code String @db.VarChar(60)
+  service_name String @db.VarChar(100)
+  is_active Boolean @default(true)
+  relation_carrier_id Carriers @relation("carrier_services_carrier_id", fields: [carrier_id], references: [carrier_id], onDelete: NoAction, onUpdate: NoAction, map: "carrier_services_carrier_id_fkey")
+  rates_service_id_carrier_id Rates[] @relation("rates_service_id_carrier_id")
+
+  @@unique([carrier_id, service_code], map: "carrier_services_carrier_id_service_code_key")
+  @@unique([service_id, carrier_id], map: "carrier_services_service_id_carrier_id_key")
+  @@map("carrier_services")
+}
+
+model QuoteAttempts {
+  quote_attempt_id BigInt @id @default(autoincrement())
+  rate_request_id BigInt
+  carrier_id BigInt
+  request_status String @db.VarChar(30)
+  error_code String? @db.VarChar(60)
+  error_message String? @db.Text
+  is_mock Boolean @default(false)
+  requested_at DateTime @db.Timestamp(6) @default(now())
+  completed_at DateTime? @db.Timestamp(6)
+  relation_rate_request_id RateRequests @relation("quote_attempts_rate_request_id", fields: [rate_request_id], references: [rate_request_id], onDelete: NoAction, onUpdate: NoAction, map: "quote_attempts_rate_request_id_fkey")
+  relation_carrier_id Carriers @relation("quote_attempts_carrier_id", fields: [carrier_id], references: [carrier_id], onDelete: NoAction, onUpdate: NoAction, map: "quote_attempts_carrier_id_fkey")
+  rates_quote_attempt_id_carrier_id Rates[] @relation("rates_quote_attempt_id_carrier_id")
+
+  @@index([rate_request_id, carrier_id, requested_at], map: "quote_attempts_rate_request_id_carrier_id_requested_at_idx")
+  @@unique([quote_attempt_id, carrier_id], map: "quote_attempts_quote_attempt_id_carrier_id_key")
+  @@map("quote_attempts")
+}
+
+model Rates {
+  rate_id BigInt @id @default(autoincrement())
+  quote_attempt_id BigInt
+  carrier_id BigInt
+  service_id BigInt
+  carrier_rate_id String? @db.VarChar(100)
+  shipping_fee BigInt?
+  surcharge_fee BigInt?
+  service_fee BigInt?
+  total_fee BigInt?
+  fee_data_status String @db.VarChar(30) @default("UNAVAILABLE")
+  eta_min_days Int?
+  eta_max_days Int?
+  eta_expected_at DateTime? @db.Timestamp(6)
+  eta_source String? @db.VarChar(60)
+  eta_raw String? @db.Text
+  is_available Boolean @default(false)
+  quoted_at DateTime @db.Timestamp(6) @default(now())
+  expires_at DateTime? @db.Timestamp(6)
+  relation_quote_attempt_id_carrier_id QuoteAttempts @relation("rates_quote_attempt_id_carrier_id", fields: [quote_attempt_id, carrier_id], references: [quote_attempt_id, carrier_id], onDelete: NoAction, onUpdate: NoAction, map: "rates_quote_attempt_id_carrier_id_fkey")
+  relation_service_id_carrier_id CarrierServices @relation("rates_service_id_carrier_id", fields: [service_id, carrier_id], references: [service_id, carrier_id], onDelete: NoAction, onUpdate: NoAction, map: "rates_service_id_carrier_id_fkey")
+  shipments_rate_id_carrier_id Shipments? @relation("shipments_rate_id_carrier_id")
+
+  @@unique([quote_attempt_id, service_id], map: "rates_quote_attempt_id_service_id_key")
+  @@index([service_id, carrier_id], map: "rates_service_id_carrier_id_idx")
+  @@unique([rate_id, carrier_id], map: "rates_rate_id_carrier_id_key")
+  @@map("rates")
+}
+
+model ShipmentStatuses {
+  status_code String @db.VarChar(30) @id
+  status_name String @db.VarChar(100)
+  is_final Boolean @default(false)
+  shipments_shipment_status Shipments[] @relation("shipments_shipment_status")
+  tracking_events_normalized_status TrackingEvents[] @relation("tracking_events_normalized_status")
+
+  @@map("shipment_statuses")
+}
+
+model Shipments {
+  shipment_id BigInt @id @default(autoincrement())
+  booking_key String @db.VarChar(100) @unique
+  user_id BigInt
+  rate_id BigInt @unique
+  carrier_id BigInt
+  vietgo_tracking_code String @db.VarChar(100) @unique
+  carrier_tracking_code String? @db.VarChar(100)
+  booking_status String @db.VarChar(30) @default("PENDING")
+  shipment_status String? @db.VarChar(30)
+  sender_name String @db.VarChar(100)
+  sender_phone String @db.VarChar(20)
+  sender_address String @db.Text
+  sender_province_code String @db.VarChar(40)
+  sender_ward_code String @db.VarChar(40)
+  receiver_name String @db.VarChar(100)
+  receiver_phone String @db.VarChar(20)
+  receiver_address String @db.Text
+  receiver_province_code String @db.VarChar(40)
+  receiver_ward_code String @db.VarChar(40)
+  payer String @db.VarChar(20)
+  parcel_snapshot Json @db.JsonB
+  cod_amount BigInt @default(0)
+  cod_data_status String @db.VarChar(30) @default("NOT_APPLICABLE")
+  cod_status String? @db.VarChar(40)
+  cod_carrier_status String? @db.VarChar(100)
+  cod_source String? @db.VarChar(50)
+  cod_updated_at DateTime? @db.Timestamp(6)
+  confirmed_shipping_fee BigInt?
+  confirmed_total_fee BigInt?
+  tracking_sync_status String? @db.VarChar(30)
+  tracking_last_checked_at DateTime? @db.Timestamp(6)
+  tracking_last_error String? @db.Text
+  status_updated_at DateTime? @db.Timestamp(6)
+  created_at DateTime @db.Timestamp(6) @default(now())
+  updated_at DateTime? @db.Timestamp(6)
+  relation_user_id Users @relation("shipments_user_id", fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "shipments_user_id_fkey")
+  relation_shipment_status ShipmentStatuses? @relation("shipments_shipment_status", fields: [shipment_status], references: [status_code], onDelete: NoAction, onUpdate: NoAction, map: "shipments_shipment_status_fkey")
+  relation_rate_id_carrier_id Rates @relation("shipments_rate_id_carrier_id", fields: [rate_id, carrier_id], references: [rate_id, carrier_id], onDelete: NoAction, onUpdate: NoAction, map: "shipments_rate_id_carrier_id_fkey")
+  booking_attempts_shipment_id BookingAttempts[] @relation("booking_attempts_shipment_id")
+  tracking_events_shipment_id TrackingEvents[] @relation("tracking_events_shipment_id")
+  repeat_occurrences_shipment_id RepeatOccurrences? @relation("repeat_occurrences_shipment_id")
+  complaint_tickets_shipment_id ComplaintTickets[] @relation("complaint_tickets_shipment_id")
+
+  @@index([user_id, created_at], map: "shipments_user_id_created_at_idx")
+  @@unique([carrier_id, carrier_tracking_code], map: "shipments_carrier_id_carrier_tracking_code_key")
+  @@unique([rate_id, carrier_id], map: "shipments_rate_id_carrier_id_key")
+  @@map("shipments")
+}
+
+model BookingAttempts {
+  attempt_id BigInt @id @default(autoincrement())
+  shipment_id BigInt
+  attempt_no Int
+  attempt_status String @db.VarChar(30)
+  carrier_reference String? @db.VarChar(100)
+  error_code String? @db.VarChar(60)
+  error_message String? @db.Text
+  attempted_at DateTime @db.Timestamp(6) @default(now())
+  completed_at DateTime? @db.Timestamp(6)
+  relation_shipment_id Shipments @relation("booking_attempts_shipment_id", fields: [shipment_id], references: [shipment_id], onDelete: NoAction, onUpdate: NoAction, map: "booking_attempts_shipment_id_fkey")
+
+  @@unique([shipment_id, attempt_no], map: "booking_attempts_shipment_id_attempt_no_key")
+  @@map("booking_attempts")
+}
+
+model TrackingEvents {
+  tracking_event_id BigInt @id @default(autoincrement())
+  shipment_id BigInt
+  carrier_event_id String? @db.VarChar(100)
+  event_fingerprint String @db.VarChar(128)
+  carrier_status String @db.VarChar(100)
+  normalized_status String? @db.VarChar(30)
+  description String? @db.Text
+  event_time DateTime? @db.Timestamp(6)
+  received_at DateTime @db.Timestamp(6) @default(now())
+  relation_shipment_id Shipments @relation("tracking_events_shipment_id", fields: [shipment_id], references: [shipment_id], onDelete: NoAction, onUpdate: NoAction, map: "tracking_events_shipment_id_fkey")
+  relation_normalized_status ShipmentStatuses? @relation("tracking_events_normalized_status", fields: [normalized_status], references: [status_code], onDelete: NoAction, onUpdate: NoAction, map: "tracking_events_normalized_status_fkey")
+
+  @@unique([shipment_id, event_fingerprint], map: "tracking_events_shipment_id_event_fingerprint_key")
+  @@index([shipment_id, event_time], map: "tracking_events_shipment_id_event_time_idx")
+  @@map("tracking_events")
+}
+
+model ShipmentTemplates {
+  template_id BigInt @id @default(autoincrement())
+  user_id BigInt
+  template_name String @db.VarChar(150)
+  sender_name String @db.VarChar(100)
+  sender_phone String @db.VarChar(20)
+  sender_address String @db.Text
+  sender_province_code String? @db.VarChar(40)
+  sender_ward_code String? @db.VarChar(40)
+  receiver_name String @db.VarChar(100)
+  receiver_phone String @db.VarChar(20)
+  receiver_address String @db.Text
+  receiver_province_code String? @db.VarChar(40)
+  receiver_ward_code String? @db.VarChar(40)
+  item_description String? @db.Text
+  items_snapshot Json @db.JsonB
+  weight_grams Int
+  length_cm Decimal? @db.Decimal(8, 2)
+  width_cm Decimal? @db.Decimal(8, 2)
+  height_cm Decimal? @db.Decimal(8, 2)
+  declared_value BigInt?
+  payer String @db.VarChar(20) @default("SHOP")
+  cod_amount BigInt @default(0)
+  is_active Boolean @default(true)
+  created_at DateTime @db.Timestamp(6) @default(now())
+  updated_at DateTime? @db.Timestamp(6)
+  relation_user_id Users @relation("shipment_templates_user_id", fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "shipment_templates_user_id_fkey")
+  repeat_plans_template_id_user_id RepeatPlans[] @relation("repeat_plans_template_id_user_id")
+
+  @@unique([template_id, user_id], map: "shipment_templates_template_id_user_id_key")
+  @@index([user_id, created_at], map: "shipment_templates_user_id_created_at_idx")
+  @@map("shipment_templates")
+}
+
+model RepeatPlans {
+  repeat_plan_id BigInt @id @default(autoincrement())
+  template_id BigInt
+  user_id BigInt
+  plan_name String @db.VarChar(150)
+  frequency String @db.VarChar(20)
+  day_of_week Int?
+  day_of_month Int?
+  start_date DateTime @db.Date
+  end_date DateTime? @db.Date
+  next_run_date DateTime? @db.Date
+  plan_status String @db.VarChar(20) @default("ACTIVE")
+  created_at DateTime @db.Timestamp(6) @default(now())
+  updated_at DateTime? @db.Timestamp(6)
+  relation_user_id Users @relation("repeat_plans_user_id", fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "repeat_plans_user_id_fkey")
+  relation_template_id_user_id ShipmentTemplates @relation("repeat_plans_template_id_user_id", fields: [template_id, user_id], references: [template_id, user_id], onDelete: NoAction, onUpdate: NoAction, map: "repeat_plans_template_id_user_id_fkey")
+  repeat_occurrences_repeat_plan_id RepeatOccurrences[] @relation("repeat_occurrences_repeat_plan_id")
+
+  @@unique([repeat_plan_id, user_id], map: "repeat_plans_repeat_plan_id_user_id_key")
+  @@index([user_id, plan_status], map: "repeat_plans_user_id_plan_status_idx")
+  @@map("repeat_plans")
+}
+
+model RepeatOccurrences {
+  occurrence_id BigInt @id @default(autoincrement())
+  repeat_plan_id BigInt
+  scheduled_for DateTime @db.Date
+  occurrence_status String @db.VarChar(30) @default("DRAFT_READY")
+  draft_snapshot Json @db.JsonB
+  rate_request_id BigInt?
+  shipment_id BigInt? @unique
+  created_at DateTime @db.Timestamp(6) @default(now())
+  updated_at DateTime? @db.Timestamp(6)
+  relation_repeat_plan_id RepeatPlans @relation("repeat_occurrences_repeat_plan_id", fields: [repeat_plan_id], references: [repeat_plan_id], onDelete: NoAction, onUpdate: NoAction, map: "repeat_occurrences_repeat_plan_id_fkey")
+  relation_rate_request_id RateRequests? @relation("repeat_occurrences_rate_request_id", fields: [rate_request_id], references: [rate_request_id], onDelete: NoAction, onUpdate: NoAction, map: "repeat_occurrences_rate_request_id_fkey")
+  relation_shipment_id Shipments? @relation("repeat_occurrences_shipment_id", fields: [shipment_id], references: [shipment_id], onDelete: NoAction, onUpdate: NoAction, map: "repeat_occurrences_shipment_id_fkey")
+
+  @@unique([repeat_plan_id, scheduled_for], map: "repeat_occurrences_repeat_plan_id_scheduled_for_key")
+  @@map("repeat_occurrences")
+}
+
+model ComplaintTickets {
+  complaint_id BigInt @id @default(autoincrement())
+  shipment_id BigInt
+  created_by_user_id BigInt
+  assigned_to_user_id BigInt?
+  complaint_code String @db.VarChar(50) @unique
+  category String @db.VarChar(40)
+  subject String @db.VarChar(200)
+  description String @db.Text
+  status String @db.VarChar(30) @default("OPEN")
+  forwarding_method String @db.VarChar(20)
+  forwarding_status String @db.VarChar(30) @default("NOT_SENT")
+  carrier_ticket_id String? @db.VarChar(100)
+  carrier_reference String? @db.VarChar(150)
+  idempotency_key String @db.VarChar(100) @unique
+  last_forwarded_at DateTime? @db.Timestamp(6)
+  resolved_at DateTime? @db.Timestamp(6)
+  closed_at DateTime? @db.Timestamp(6)
+  created_at DateTime @db.Timestamp(6) @default(now())
+  updated_at DateTime @db.Timestamp(6) @default(now())
+  relation_shipment_id Shipments @relation("complaint_tickets_shipment_id", fields: [shipment_id], references: [shipment_id], onDelete: NoAction, onUpdate: NoAction, map: "complaint_tickets_shipment_id_fkey")
+  relation_created_by_user_id Users @relation("complaint_tickets_created_by_user_id", fields: [created_by_user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "complaint_tickets_created_by_user_id_fkey")
+  relation_assigned_to_user_id Users? @relation("complaint_tickets_assigned_to_user_id", fields: [assigned_to_user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "complaint_tickets_assigned_to_user_id_fkey")
+  complaint_evidence_complaint_id ComplaintEvidence[] @relation("complaint_evidence_complaint_id")
+  complaint_history_complaint_id ComplaintHistory[] @relation("complaint_history_complaint_id")
+
+  @@index([shipment_id, created_at], map: "complaint_tickets_shipment_id_created_at_idx")
+  @@index([created_by_user_id, created_at], map: "complaint_tickets_created_by_user_id_created_at_idx")
+  @@index([assigned_to_user_id, status], map: "complaint_tickets_assigned_to_user_id_status_idx")
+  @@index([status, created_at], map: "complaint_tickets_status_created_at_idx")
+  @@unique([forwarding_method, carrier_ticket_id], map: "complaint_tickets_forwarding_method_carrier_ticket_id_key")
+  @@map("complaint_tickets")
+}
+
+model ComplaintEvidence {
+  evidence_id BigInt @id @default(autoincrement())
+  complaint_id BigInt
+  uploaded_by_user_id BigInt
+  file_name String @db.VarChar(255)
+  mime_type String @db.VarChar(100)
+  file_size_bytes BigInt
+  storage_key String @db.Text @unique
+  checksum_sha256 String? @db.VarChar(64)
+  evidence_note String? @db.Text
+  uploaded_at DateTime @db.Timestamp(6) @default(now())
+  relation_complaint_id ComplaintTickets @relation("complaint_evidence_complaint_id", fields: [complaint_id], references: [complaint_id], onDelete: NoAction, onUpdate: NoAction, map: "complaint_evidence_complaint_id_fkey")
+  relation_uploaded_by_user_id Users @relation("complaint_evidence_uploaded_by_user_id", fields: [uploaded_by_user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "complaint_evidence_uploaded_by_user_id_fkey")
+
+  @@index([complaint_id, uploaded_at], map: "complaint_evidence_complaint_id_uploaded_at_idx")
+  @@map("complaint_evidence")
+}
+
+model ComplaintHistory {
+  history_id BigInt @id @default(autoincrement())
+  complaint_id BigInt
+  actor_user_id BigInt?
+  actor_type String @db.VarChar(20)
+  event_type String @db.VarChar(40)
+  from_status String? @db.VarChar(30)
+  to_status String? @db.VarChar(30)
+  message String? @db.Text
+  event_metadata Json? @db.JsonB
+  occurred_at DateTime @db.Timestamp(6) @default(now())
+  relation_complaint_id ComplaintTickets @relation("complaint_history_complaint_id", fields: [complaint_id], references: [complaint_id], onDelete: NoAction, onUpdate: NoAction, map: "complaint_history_complaint_id_fkey")
+  relation_actor_user_id Users? @relation("complaint_history_actor_user_id", fields: [actor_user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "complaint_history_actor_user_id_fkey")
+
+  @@index([complaint_id, occurred_at], map: "complaint_history_complaint_id_occurred_at_idx")
+  @@index([actor_user_id, occurred_at], map: "complaint_history_actor_user_id_occurred_at_idx")
+  @@map("complaint_history")
+}
