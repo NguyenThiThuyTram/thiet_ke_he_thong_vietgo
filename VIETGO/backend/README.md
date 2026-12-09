@@ -6,7 +6,7 @@ PostgreSQL cho VietGo giai đoạn 2. Nguồn đối chiếu là [DBML final](..
 
 Các giá trị thử nghiệm chờ nhóm xác nhận gồm PostgreSQL 16 Alpine, Prisma 7.10.1, database `vietgo`, container `vietgo-postgres` và cổng host `5433`. Cần Node.js 24, npm và Docker Desktop chạy Linux containers.
 
-Toàn bộ lệnh bên dưới chạy từ `VIETGO/backend`. Kiểm tra Docker Desktop đang dùng vị trí lưu trữ đã cấu hình trên ổ D. Compose dùng named volume riêng `vietgo-foundation_postgres_data`. Volume nằm trong vùng lưu trữ của Docker Desktop.
+Toàn bộ lệnh bên dưới chạy từ `VIETGO/backend`. Compose dùng named volume riêng `vietgo-foundation_postgres_data`. Volume nằm trong vùng lưu trữ của Docker Desktop.
 
 ```powershell
 docker context show
@@ -28,7 +28,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose config --quiet
 docker compose up -d --wait postgres
 docker compose ps
-npm ci --cache D:\npm-cache
+npm ci
 npm run db:validate
 npm run db:deploy
 npm run db:status

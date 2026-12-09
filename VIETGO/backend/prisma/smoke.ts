@@ -16,11 +16,31 @@ try {
   `;
   assert.deepEqual(counts, [{ tables: 18, foreign_keys: 27, checks: 7 }]);
 
+  const expectedStatuses = new Map([
+    ["WAITING_PICKUP", false],
+    ["PICKED_UP", false],
+    ["IN_TRANSIT", false],
+    ["OUT_FOR_DELIVERY", false],
+    ["DELIVERY_FAILED", false],
+    ["REDELIVERY", false],
+    ["RETURNING", false],
+    ["NEEDS_ATTENTION", false],
+    ["DELIVERED", true],
+    ["RETURNED", true],
+    ["CANCELLED", true],
+  ]);
+  const statuses = await prisma.shipmentStatuses.findMany({
+    select: { status_code: true, is_final: true },
+  });
+  assert.deepEqual(new Map(statuses.map(({ status_code, is_final }) => [status_code, is_final])), expectedStatuses);
+
   const shipment = await prisma.shipments.findUniqueOrThrow({
     where: { booking_key: "VIETGO-FOUNDATION-DEMO" },
     include: { relation_rate_id_carrier_id: true },
   });
   assert.equal(shipment.relation_rate_id_carrier_id.carrier_id, shipment.carrier_id);
+  assert.equal(shipment.booking_status, "SUCCESS");
+  assert.equal(shipment.carrier_tracking_code, "GHN-DEMO-VIETGO-001");
 
   const email = `smoke-${randomUUID()}@example.invalid`;
   try {
