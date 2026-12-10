@@ -1,4 +1,5 @@
 @startuml VietGo_System_Architecture
+' D08 API Contract v1.0.0: C01-C13 approved; carrier capabilities remain to be verified.
 top to bottom direction
 skinparam monochrome true
 skinparam shadowing false
@@ -19,23 +20,23 @@ rectangle "FRONTEND - Presentation Layer" as FE {
 rectangle "BACKEND - NestJS Modular Monolith" as BE {
 
   rectangle "API Layer (/api/v1)" as API {
-    rectangle "Webhook Receiver\nXác thực, chống trùng" as HOOK
+    rectangle "Webhook Receiver P1\nTạm hoãn demo; xác thực sau khi kiểm chứng" as HOOK
     rectangle "REST Controllers\nJWT Guard, RBAC, Exception Filter, OpenAPI" as CTRL
   }
 
   rectangle "Application Layer (viền liền: P0, viền đứt: P1)" as APP {
     rectangle "Auth & User" as AUTH
     rectangle "COD" as COD
-    rectangle "Admin & Dashboard" as ADM #line.dashed
-    rectangle "Scheduler" as SCH #line.dashed
-    rectangle "RepeatBox\nMẫu, kế hoạch, bản nháp" as REP #line.dashed
+    rectangle "Admin & Dashboard\nXác minh booking UNKNOWN; thống kê toàn thời gian" as ADM #line.dashed
+    rectangle "Scheduler\nAsia/Ho_Chi_Minh" as SCH #line.dashed
+    rectangle "RepeatBox\nMột bản nháp/kỳ; chặn booking trùng" as REP #line.dashed
 
-    rectangle "Complaint\nTicket, chứng từ, lịch sử" as CMP #line.dashed
-    rectangle "Webhook Sync" as SYNC #line.dashed
+    rectangle "Complaint\nTicket + upload riêng; kênh thực tế trong history" as CMP #line.dashed
+    rectangle "Webhook Sync\nTạm hoãn demo" as SYNC #line.dashed
     rectangle "Tracking" as TRK
-    rectangle "Cancellation" as CAN #line.dashed
-    rectangle "Shipment & Booking\n(booking_key)" as SHP
-    rectangle "Quote" as QUO
+    rectangle "Cancellation\nUSER yêu cầu hủy tạm hoãn demo" as CAN #line.dashed
+    rectangle "Shipment & Booking\nUUID booking_key; PENDING gián đoạn -> UNKNOWN\nRepeatBox: khóa kỳ, rate đúng draft" as SHP
+    rectangle "Quote\nJWT; tối đa 15 phút" as QUO
   }
 
   rectangle "Carrier Integration Layer (Carrier Adapter Pattern)" as INT {
@@ -62,7 +63,7 @@ rectangle "Kênh hỗ trợ chính thức (ngoài hệ thống)\nGHTK SOS / Hotl
 ' ===== Người dùng -> Backend =====
 USER --> WEB
 ADMIN --> WEB
-WEB --> CTRL : HTTPS REST + JWT
+WEB --> CTRL : HTTPS REST + JWT 1 giờ
 CTRL --> APP
 
 ' ===== Bố cục 2 hàng module (liên kết ẩn) =====
@@ -81,7 +82,6 @@ SYNC -right-> TRK
 ' ===== Outbound =====
 QUO --> CA
 SHP --> CA
-CAN --> CA
 TRK --> CA
 CMP --> SUP
 CA <|.. GHN
@@ -91,8 +91,8 @@ GHN --> XGHN : HTTPS REST
 GHTK --> XGHTK : HTTPS REST
 
 ' ===== Inbound =====
-XGHN ..> HOOK : trạng thái + ticket
-XGHTK ..> HOOK : trạng thái
+XGHN ..> HOOK : chỉ sau xác minh account/payload
+XGHTK ..> HOOK : chỉ sau xác minh account/payload
 
 ' ===== Xử lý thủ công =====
 ADMIN ..> MANUAL : liên hệ thủ công
