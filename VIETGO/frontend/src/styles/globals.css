@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+:root {
+  --brand: #0ABAB5;
+  --brand-hover: #07817E;
+  --brand-dark: #066B68;
+  --brand-light: #E0F7F6;
+  --brand-black: #1C1C1C;
+  --navy: #0F172A;
+  --background: #F8FAFC;
+  --surface: #FFFFFF;
+  --foreground: var(--navy);
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
+  --border: #E2E8F0;
+  --primary: var(--brand-dark);
+  --primary-foreground: var(--surface);
+  --secondary: var(--navy);
+  --secondary-foreground: var(--surface);
+  --accent: var(--brand-light);
+  --accent-foreground: var(--brand-dark);
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --destructive: #DC2626;
+  --destructive-foreground: var(--surface);
+  --success: #16A34A;
+  --warning: #D97706;
+  --information: #2563EB;
+  --success-foreground: #166534;
+  --success-light: #DCFCE7;
+  --warning-foreground: #92400E;
+  --warning-light: #FEF3C7;
+  --error-foreground: #991B1B;
+  --error-light: #FEE2E2;
+  --info-foreground: #1D4ED8;
+  --info-light: #DBEAFE;
+  --input: var(--border);
+  --ring: var(--brand-dark);
+  --radius: 0.625rem;
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 3px rgb(15 23 42 / 0.06);
+  --control-height: 2.5rem;
+  --font-sans: 'Be Vietnam Pro', Inter, sans-serif;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-light: var(--brand-light);
+  --color-brand-black: var(--brand-black);
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-information: var(--information);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-light: var(--success-light);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-light: var(--warning-light);
+  --color-error-foreground: var(--error-foreground);
+  --color-error-light: var(--error-light);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-light: var(--info-light);
+  --radius-lg: var(--radius);
+}
+
+@layer base {
+  body { margin: 0; font-family: var(--font-sans); background: var(--background); color: var(--foreground); }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+  ::selection { background: var(--brand-light); color: var(--brand-dark); }
+}
+
+.skip-link { position: absolute; top: -5rem; left: 1rem; z-index: 50; padding: .75rem 1rem; background: var(--primary); color: var(--primary-foreground); }
+.skip-link:focus { top: 1rem; }
+dialog::backdrop { background: rgb(15 23 42 / 0.5); }
+dialog { max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }

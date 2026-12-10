@@ -1,0 +1,6300 @@
+openapi: 3.0.3
+info:
+  title: VietGo REST API Contract
+  version: 1.0.0
+  description: API Contract v1.0.0 theo D01/D02 và quyết định C01–C13 của nhóm trưởng. ID và bigint VND ở biên API
+    là string; null nghĩa là chưa có dữ liệu. Các khả năng phụ thuộc tài khoản/API thực tế của GHN/GHTK được đánh
+    dấu x-carrier-capability-unverified.
+servers:
+- url: http://localhost:3000/api/v1
+  description: Backend local dự kiến; chưa triển khai.
+tags:
+- name: Authentication & User
+- name: Quote
+- name: Shipment & Booking
+- name: Tracking & COD
+- name: RepeatBox
+- name: Complaint
+- name: Admin
+- name: Dashboard
+security:
+- BearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags:
+      - Authentication & User
+      operationId: register
+      summary: Đăng ký tài khoản USER
+      description: Đăng ký tài khoản USER
+      x-use-case: D01 SI-01/UR-01; D02 chưa có UC riêng
+      x-priority: P0
+      x-business-rules:
+      - Email duy nhất; server chỉ lưu password_hash.
+      x-roles: []
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+            example:
+              fullName: Nguyễn An
+              email: an@example.com
+              password: local-secret
+      responses:
+        '201':
+          description: Tài khoản đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: '1'
+                fullName: Nguyễn An
+                email: an@example.com
+                phone: null
+                role: USER
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CONFLICT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - CONFLICT
+  /auth/login:
+    post:
+      tags:
+      - Authentication & User
+      operationId: login
+      summary: Đăng nhập
+      description: Đăng nhập
+      x-use-case: D01 SI-01/UR-01; D02 chưa có UC riêng
+      x-priority: P0
+      x-business-rules:
+      - JWT do backend cấp; không đặt token carrier ở frontend.
+      x-roles: []
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+            example:
+              email: an@example.com
+              password: local-secret
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+              example:
+                accessToken: eyJ...
+                tokenType: Bearer
+                user:
+                  id: '1'
+                  fullName: Nguyễn An
+                  email: an@example.com
+                  phone: null
+                  role: USER
+                expiresInSeconds: 3600
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · INVALID_CREDENTIALS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - INVALID_CREDENTIALS
+  /auth/logout:
+    post:
+      tags:
+      - Authentication & User
+      operationId: logout
+      summary: Đăng xuất
+      description: Đăng xuất
+      x-use-case: D01 SI-01/UR-01; D02 chưa có UC riêng
+      x-priority: P0
+      x-business-rules:
+      - JWT access token hết hạn sau 1 giờ; chưa cấp refresh token.
+      - Frontend xóa token khi đăng xuất; chưa có cơ chế thu hồi access token trước thời điểm hết hạn.
+      x-roles:
+      - USER
+      - ADMIN
+      responses:
+        '204':
+          description: Không có nội dung
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+  /users/me:
+    get:
+      tags:
+      - Authentication & User
+      operationId: getMe
+      summary: Xem tài khoản hiện tại
+      description: Xem tài khoản hiện tại
+      x-use-case: D01 SI-01; D02 chưa có UC riêng
+      x-priority: P0
+      x-business-rules:
+      - Không trả password_hash.
+      x-roles:
+      - USER
+      - ADMIN
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: '1'
+                fullName: Nguyễn An
+                email: an@example.com
+                phone: null
+                role: USER
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+  /quotes:
+    post:
+      tags:
+      - Quote
+      operationId: createQuote
+      summary: Lấy báo giá GHN/GHTK
+      description: Lấy báo giá GHN/GHTK
+      x-use-case: UC-01
+      x-priority: P0
+      x-business-rules:
+      - JWT bắt buộc theo C13 vì rate_requests.user_id NOT NULL.
+      - GHN/GHTK được gọi độc lập, tối đa 10 giây mỗi hãng; partial success vẫn trả rate hợp lệ.
+      - Rate khả dụng hết hạn sau tối đa 15 phút hoặc sớm hơn theo hãng; thiếu ETA vẫn được chọn nếu báo giá hợp
+        lệ.
+      - Không biến phí/ETA thiếu thành 0.
+      - Nếu có occurrenceId, chỉ chủ kỳ được báo giá; dữ liệu quote phải khớp draft_snapshot hiện tại và gắn repeat_occurrences.rate_request_id
+        cho kỳ. Không thay liên kết khi kỳ đang có booking PENDING/UNKNOWN/SUCCESS.
+      x-roles:
+      - USER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteInput'
+            example:
+              sender:
+                name: Nguyễn An
+                phone: 0900000001
+                address: 1 Đường A
+                provinceCode: '79'
+                wardCode: '26734'
+              receiver:
+                name: Trần Bình
+                phone: 0900000002
+                address: 2 Đường B
+                provinceCode: '01'
+                wardCode: '00001'
+              parcel:
+                description: Sách
+                weightGrams: 500
+                items:
+                - name: Sách
+                  quantity: 1
+              payer: SHOP
+              codAmount: '0'
+      responses:
+        '201':
+          description: Báo giá đã ghi nhận, kể cả khi chỉ một hãng thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResult'
+              example:
+                id: '21'
+                attempts:
+                - carrier: GHN
+                  status: SUCCESS
+                  errorCode: null
+                  isMock: false
+                - carrier: GHTK
+                  status: TIMEOUT
+                  errorCode: CARRIER_TIMEOUT
+                  isMock: false
+                rates:
+                - id: '31'
+                  carrier: GHN
+                  serviceCode: STANDARD
+                  serviceName: Tiêu chuẩn
+                  shippingFee: '30000'
+                  surchargeFee: '5000'
+                  serviceFee: null
+                  totalFee: '35000'
+                  feeDataStatus: PARTIAL
+                  etaMinDays: null
+                  etaMaxDays: null
+                  etaExpectedAt: null
+                  isAvailable: true
+                  quotedAt: '2026-12-09T09:30:00+07:00'
+                  expiresAt: '2026-12-09T09:45:00+07:00'
+                createdAt: '2026-12-09T09:30:00+07:00'
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '502':
+          description: 502 · CARRIER_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CARRIER_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '503':
+          description: 503 · CARRIERS_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CARRIERS_UNAVAILABLE
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · CONFLICT (kỳ RepeatBox đã có booking)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CONFLICT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · BUSINESS_RULE_VIOLATION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: BUSINESS_RULE_VIOLATION
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - CARRIER_ERROR
+      - CARRIERS_UNAVAILABLE
+      - FORBIDDEN
+      - NOT_FOUND
+      - CONFLICT
+      - BUSINESS_RULE_VIOLATION
+  /quotes/{quoteId}:
+    get:
+      tags:
+      - Quote
+      operationId: getQuote
+      summary: Xem lại báo giá
+      description: Xem lại báo giá
+      x-use-case: UC-01
+      x-priority: P0
+      x-business-rules:
+      - Chỉ chủ sở hữu xem được; kết quả cũ không tự được coi là còn hiệu lực.
+      - Hết hạn phải lấy báo giá mới; không gia hạn khi đọc lại.
+      x-roles:
+      - USER
+      parameters:
+      - name: quoteId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResult'
+              example:
+                id: '21'
+                attempts:
+                - carrier: GHN
+                  status: SUCCESS
+                  errorCode: null
+                  isMock: false
+                - carrier: GHTK
+                  status: TIMEOUT
+                  errorCode: CARRIER_TIMEOUT
+                  isMock: false
+                rates:
+                - id: '31'
+                  carrier: GHN
+                  serviceCode: STANDARD
+                  serviceName: Tiêu chuẩn
+                  shippingFee: '30000'
+                  surchargeFee: '5000'
+                  serviceFee: null
+                  totalFee: '35000'
+                  feeDataStatus: PARTIAL
+                  etaMinDays: null
+                  etaMaxDays: null
+                  etaExpectedAt: null
+                  isAvailable: true
+                  quotedAt: '2026-12-09T09:30:00+07:00'
+                  expiresAt: '2026-12-09T09:45:00+07:00'
+                createdAt: '2026-12-09T09:30:00+07:00'
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /shipments/bookings:
+    post:
+      tags:
+      - Shipment & Booking
+      operationId: createBooking
+      summary: Xác nhận tạo vận đơn
+      description: Xác nhận tạo vận đơn
+      x-use-case: UC-02
+      x-priority: P0
+      x-business-rules:
+      - Tạo row shipments nội bộ PENDING trước khi gọi carrier; chưa coi là vận đơn carrier.
+      - bookingKey UUID duy nhất và bất biến; cùng key + cùng payload trả row cũ, key trùng payload khác trả 409.
+      - Rate thuộc USER, đúng carrier, còn hiệu lực tối đa 15 phút hoặc ngắn hơn; hết hạn trả QUOTE_EXPIRED.
+      - PENDING/UNKNOWN không gửi thêm createBooking; SUCCESS chỉ khi có xác nhận carrier hợp lệ.
+      - PENDING bị gián đoạn, không còn xử lý đang chạy và chưa rõ kết quả hãng phải chuyển UNKNOWN để ADMIN xác
+        minh; không tự retry, không suy thành FAILED.
+      - Nếu có occurrenceId, khóa kỳ và kiểm tra USER sở hữu kỳ, rate thuộc rate_request_id của kỳ, snapshot quote
+        khớp draft hiện tại. Kỳ đã có booking PENDING/UNKNOWN/SUCCESS không tạo booking khác; cùng bookingKey trả
+        kết quả cũ, key mới bị từ chối 409 CONFLICT.
+      x-roles:
+      - USER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInput'
+            example:
+              rateId: '31'
+              bookingKey: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        '200':
+          description: Carrier từ chối rõ hoặc phát lại cùng bookingKey; client đọc bookingStatus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentDetail'
+              example:
+                id: '41'
+                vietgoTrackingCode: VG-41
+                carrierTrackingCode: null
+                carrier: GHN
+                rateId: '31'
+                bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                bookingStatus: FAILED
+                shipmentStatus: null
+                confirmedShippingFee: null
+                confirmedTotalFee: null
+                codAmount: '0'
+                statusUpdatedAt: null
+                createdAt: '2026-12-09T09:30:20+07:00'
+                ownerUserId: '1'
+                quoteRequestId: '21'
+                sender:
+                  name: Nguyễn An
+                  phone: 0900000001
+                  address: 1 Đường A
+                  provinceCode: '79'
+                  wardCode: '26734'
+                receiver:
+                  name: Trần Bình
+                  phone: 0900000002
+                  address: 2 Đường B
+                  provinceCode: '01'
+                  wardCode: '00001'
+                parcel:
+                  description: Sách
+                  weightGrams: 500
+                  items:
+                  - name: Sách
+                    quantity: 1
+                payer: SHOP
+                selectedRate:
+                  id: '31'
+                  carrier: GHN
+                  serviceCode: STANDARD
+                  serviceName: Tiêu chuẩn
+                  shippingFee: '30000'
+                  surchargeFee: '5000'
+                  serviceFee: null
+                  totalFee: '35000'
+                  feeDataStatus: PARTIAL
+                  etaMinDays: null
+                  etaMaxDays: null
+                  etaExpectedAt: null
+                  isAvailable: true
+                  quotedAt: '2026-12-09T09:30:00+07:00'
+                  expiresAt: '2026-12-09T09:45:00+07:00'
+                cod:
+                  shipmentId: '41'
+                  amount: '0'
+                  dataStatus: NOT_APPLICABLE
+                  status: null
+                  carrierStatus: null
+                  source: null
+                  updatedAt: null
+                tracking:
+                  shipmentId: '41'
+                  shipmentStatus: null
+                  statusUpdatedAt: null
+                  syncStatus: null
+                  lastCheckedAt: null
+                  lastError: null
+                bookingAttempts:
+                - id: '42'
+                  attemptNo: 1
+                  status: FAILED
+                  carrierReference: null
+                  errorCode: null
+                  attemptedAt: '2026-12-09T09:30:20+07:00'
+                  completedAt: '2026-12-09T09:31:00+07:00'
+                updatedAt: '2026-12-09T09:31:00+07:00'
+        '201':
+          description: Carrier xác nhận thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentDetail'
+              example:
+                id: '41'
+                vietgoTrackingCode: VG-41
+                carrierTrackingCode: GHN123
+                carrier: GHN
+                rateId: '31'
+                bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                bookingStatus: SUCCESS
+                shipmentStatus: WAITING_PICKUP
+                confirmedShippingFee: '30000'
+                confirmedTotalFee: '35000'
+                codAmount: '0'
+                statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                createdAt: '2026-12-09T09:30:20+07:00'
+                ownerUserId: '1'
+                quoteRequestId: '21'
+                sender:
+                  name: Nguyễn An
+                  phone: 0900000001
+                  address: 1 Đường A
+                  provinceCode: '79'
+                  wardCode: '26734'
+                receiver:
+                  name: Trần Bình
+                  phone: 0900000002
+                  address: 2 Đường B
+                  provinceCode: '01'
+                  wardCode: '00001'
+                parcel:
+                  description: Sách
+                  weightGrams: 500
+                  items:
+                  - name: Sách
+                    quantity: 1
+                payer: SHOP
+                selectedRate:
+                  id: '31'
+                  carrier: GHN
+                  serviceCode: STANDARD
+                  serviceName: Tiêu chuẩn
+                  shippingFee: '30000'
+                  surchargeFee: '5000'
+                  serviceFee: null
+                  totalFee: '35000'
+                  feeDataStatus: PARTIAL
+                  etaMinDays: null
+                  etaMaxDays: null
+                  etaExpectedAt: null
+                  isAvailable: true
+                  quotedAt: '2026-12-09T09:30:00+07:00'
+                  expiresAt: '2026-12-09T09:45:00+07:00'
+                cod:
+                  shipmentId: '41'
+                  amount: '0'
+                  dataStatus: NOT_APPLICABLE
+                  status: null
+                  carrierStatus: null
+                  source: null
+                  updatedAt: null
+                tracking:
+                  shipmentId: '41'
+                  shipmentStatus: WAITING_PICKUP
+                  statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                  syncStatus: SUCCESS
+                  lastCheckedAt: '2026-12-09T09:31:00+07:00'
+                  lastError: null
+                bookingAttempts:
+                - id: '42'
+                  attemptNo: 1
+                  status: SUCCESS
+                  carrierReference: GHN123
+                  errorCode: null
+                  attemptedAt: '2026-12-09T09:30:20+07:00'
+                  completedAt: '2026-12-09T09:31:00+07:00'
+                updatedAt: '2026-12-09T09:31:00+07:00'
+        '202':
+          description: Đang xử lý hoặc kết quả chưa xác định
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentDetail'
+              example:
+                id: '41'
+                vietgoTrackingCode: VG-41
+                carrierTrackingCode: null
+                carrier: GHN
+                rateId: '31'
+                bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                bookingStatus: UNKNOWN
+                shipmentStatus: null
+                confirmedShippingFee: null
+                confirmedTotalFee: null
+                codAmount: '0'
+                statusUpdatedAt: null
+                createdAt: '2026-12-09T09:30:20+07:00'
+                ownerUserId: '1'
+                quoteRequestId: '21'
+                sender:
+                  name: Nguyễn An
+                  phone: 0900000001
+                  address: 1 Đường A
+                  provinceCode: '79'
+                  wardCode: '26734'
+                receiver:
+                  name: Trần Bình
+                  phone: 0900000002
+                  address: 2 Đường B
+                  provinceCode: '01'
+                  wardCode: '00001'
+                parcel:
+                  description: Sách
+                  weightGrams: 500
+                  items:
+                  - name: Sách
+                    quantity: 1
+                payer: SHOP
+                selectedRate:
+                  id: '31'
+                  carrier: GHN
+                  serviceCode: STANDARD
+                  serviceName: Tiêu chuẩn
+                  shippingFee: '30000'
+                  surchargeFee: '5000'
+                  serviceFee: null
+                  totalFee: '35000'
+                  feeDataStatus: PARTIAL
+                  etaMinDays: null
+                  etaMaxDays: null
+                  etaExpectedAt: null
+                  isAvailable: true
+                  quotedAt: '2026-12-09T09:30:00+07:00'
+                  expiresAt: '2026-12-09T09:45:00+07:00'
+                cod:
+                  shipmentId: '41'
+                  amount: '0'
+                  dataStatus: NOT_APPLICABLE
+                  status: null
+                  carrierStatus: null
+                  source: null
+                  updatedAt: null
+                tracking:
+                  shipmentId: '41'
+                  shipmentStatus: null
+                  statusUpdatedAt: null
+                  syncStatus: null
+                  lastCheckedAt: null
+                  lastError: null
+                bookingAttempts:
+                - id: '42'
+                  attemptNo: 1
+                  status: UNKNOWN
+                  carrierReference: null
+                  errorCode: null
+                  attemptedAt: '2026-12-09T09:30:20+07:00'
+                  completedAt: '2026-12-09T09:31:00+07:00'
+                updatedAt: '2026-12-09T09:31:00+07:00'
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · BOOKING_KEY_CONFLICT hoặc CONFLICT (kỳ RepeatBox đã có booking)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: BOOKING_KEY_CONFLICT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · RATE_NOT_BOOKABLE hoặc QUOTE_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: RATE_NOT_BOOKABLE
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - BOOKING_KEY_CONFLICT
+      - RATE_NOT_BOOKABLE
+      - QUOTE_EXPIRED
+      - CONFLICT
+      x-carrier-capability-unverified:
+      - Carrier có hỗ trợ mã tham chiếu/idempotency không
+      - Có thể tra cứu booking theo mã tham chiếu trên tài khoản tích hợp không
+  /shipments:
+    get:
+      tags:
+      - Shipment & Booking
+      operationId: listShipments
+      summary: Danh sách vận đơn của tôi
+      description: Danh sách vận đơn của tôi
+      x-use-case: UC-03
+      x-priority: P0
+      x-business-rules:
+      - USER chỉ thấy đơn của mình; lọc carrier/status theo dữ liệu đã lưu.
+      x-roles:
+      - USER
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: carrier
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/CarrierCode'
+      - name: shipmentStatus
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ShipmentStatus'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageShipments'
+              example:
+                items:
+                - id: '41'
+                  vietgoTrackingCode: VG-41
+                  carrierTrackingCode: GHN123
+                  carrier: GHN
+                  rateId: '31'
+                  bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                  bookingStatus: SUCCESS
+                  shipmentStatus: WAITING_PICKUP
+                  confirmedShippingFee: '30000'
+                  confirmedTotalFee: '35000'
+                  codAmount: '0'
+                  statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                  createdAt: '2026-12-09T09:30:20+07:00'
+                page: 1
+                pageSize: 20
+                total: 1
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+  /shipments/{shipmentId}:
+    get:
+      tags:
+      - Shipment & Booking
+      operationId: getShipment
+      summary: Chi tiết vận đơn và booking
+      description: Chi tiết vận đơn và booking
+      x-use-case: UC-02; UC-03
+      x-priority: P0
+      x-business-rules:
+      - USER chỉ đọc shipment của mình; trả đầy đủ snapshot địa chỉ, kiện hàng, rate, phí, COD, tracking và booking
+        attempts.
+      - bookingStatus và shipmentStatus độc lập; shipmentStatus null khi chưa có xác nhận carrier.
+      x-roles:
+      - USER
+      parameters:
+      - name: shipmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentDetail'
+              example:
+                id: '41'
+                vietgoTrackingCode: VG-41
+                carrierTrackingCode: GHN123
+                carrier: GHN
+                rateId: '31'
+                bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                bookingStatus: SUCCESS
+                shipmentStatus: WAITING_PICKUP
+                confirmedShippingFee: '30000'
+                confirmedTotalFee: '35000'
+                codAmount: '0'
+                statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                createdAt: '2026-12-09T09:30:20+07:00'
+                ownerUserId: '1'
+                quoteRequestId: '21'
+                sender:
+                  name: Nguyễn An
+                  phone: 0900000001
+                  address: 1 Đường A
+                  provinceCode: '79'
+                  wardCode: '26734'
+                receiver:
+                  name: Trần Bình
+                  phone: 0900000002
+                  address: 2 Đường B
+                  provinceCode: '01'
+                  wardCode: '00001'
+                parcel:
+                  description: Sách
+                  weightGrams: 500
+                  items:
+                  - name: Sách
+                    quantity: 1
+                payer: SHOP
+                selectedRate:
+                  id: '31'
+                  carrier: GHN
+                  serviceCode: STANDARD
+                  serviceName: Tiêu chuẩn
+                  shippingFee: '30000'
+                  surchargeFee: '5000'
+                  serviceFee: null
+                  totalFee: '35000'
+                  feeDataStatus: PARTIAL
+                  etaMinDays: null
+                  etaMaxDays: null
+                  etaExpectedAt: null
+                  isAvailable: true
+                  quotedAt: '2026-12-09T09:30:00+07:00'
+                  expiresAt: '2026-12-09T09:45:00+07:00'
+                cod:
+                  shipmentId: '41'
+                  amount: '0'
+                  dataStatus: NOT_APPLICABLE
+                  status: null
+                  carrierStatus: null
+                  source: null
+                  updatedAt: null
+                tracking:
+                  shipmentId: '41'
+                  shipmentStatus: WAITING_PICKUP
+                  statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                  syncStatus: SUCCESS
+                  lastCheckedAt: '2026-12-09T09:31:00+07:00'
+                  lastError: null
+                bookingAttempts:
+                - id: '42'
+                  attemptNo: 1
+                  status: SUCCESS
+                  carrierReference: GHN123
+                  errorCode: null
+                  attemptedAt: '2026-12-09T09:30:20+07:00'
+                  completedAt: '2026-12-09T09:31:00+07:00'
+                updatedAt: '2026-12-09T09:31:00+07:00'
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /shipments/{shipmentId}/tracking:
+    get:
+      tags:
+      - Tracking & COD
+      operationId: getTracking
+      summary: Xem trạng thái hiện tại
+      description: Xem trạng thái hiện tại
+      x-use-case: UC-03
+      x-priority: P0
+      x-business-rules:
+      - Đọc trạng thái xác minh gần nhất; không tự suy ra bước tiếp theo.
+      x-roles:
+      - USER
+      parameters:
+      - name: shipmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingSummary'
+              example:
+                shipmentId: '41'
+                shipmentStatus: WAITING_PICKUP
+                statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                syncStatus: SUCCESS
+                lastCheckedAt: '2026-12-09T09:31:00+07:00'
+                lastError: null
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /shipments/{shipmentId}/tracking/events:
+    get:
+      tags:
+      - Tracking & COD
+      operationId: getTrackingEvents
+      summary: Xem lịch sử vận chuyển khi người dùng yêu cầu
+      description: Xem lịch sử vận chuyển khi người dùng yêu cầu
+      x-use-case: UC-03
+      x-priority: P0
+      x-business-rules:
+      - Event raw không nhận diện vẫn được lưu; eventTime có thể null và không dùng receivedAt thay thế.
+      x-roles:
+      - USER
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: shipmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageTrackingEvents'
+              example:
+                items:
+                - id: '101'
+                  carrierStatus: ready_to_pick
+                  normalizedStatus: WAITING_PICKUP
+                  description: null
+                  eventTime: null
+                  receivedAt: '2026-12-09T09:31:00+07:00'
+                page: 1
+                pageSize: 20
+                total: 1
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /shipments/{shipmentId}/tracking/refresh:
+    post:
+      tags:
+      - Tracking & COD
+      operationId: refreshTracking
+      summary: Yêu cầu làm mới trạng thái từ carrier
+      description: Yêu cầu làm mới trạng thái từ carrier
+      x-use-case: UC-03
+      x-priority: P0
+      x-business-rules:
+      - Lỗi carrier giữ trạng thái xác minh gần nhất; không giả lập sự kiện.
+      x-roles:
+      - USER
+      parameters:
+      - name: shipmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingSummary'
+              example:
+                shipmentId: '41'
+                shipmentStatus: WAITING_PICKUP
+                statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                syncStatus: SUCCESS
+                lastCheckedAt: '2026-12-09T09:31:00+07:00'
+                lastError: null
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '502':
+          description: 502 · CARRIER_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CARRIER_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '504':
+          description: 504 · CARRIER_TIMEOUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CARRIER_TIMEOUT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - CARRIER_ERROR
+      - CARRIER_TIMEOUT
+      x-carrier-capability-unverified:
+      - Tracking lookup trên tài khoản GHN/GHTK
+  /shipments/{shipmentId}/cod:
+    get:
+      tags:
+      - Tracking & COD
+      operationId: getCod
+      summary: Xem thông tin COD
+      description: Xem thông tin COD
+      x-use-case: UC-04
+      x-priority: P0
+      x-business-rules:
+      - COD là thông tin hãng cung cấp; không đối soát/chuyển tiền.
+      - DELIVERED không suy ra đã thu COD.
+      x-roles:
+      - USER
+      parameters:
+      - name: shipmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodInfo'
+              example:
+                shipmentId: '41'
+                amount: '0'
+                dataStatus: NOT_APPLICABLE
+                status: null
+                carrierStatus: null
+                source: null
+                updatedAt: null
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /repeatbox/templates:
+    post:
+      tags:
+      - RepeatBox
+      operationId: createTemplate
+      summary: Tạo mẫu gửi hàng
+      description: Tạo mẫu gửi hàng
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Mẫu thuộc USER; chỉ lưu dữ liệu gửi hàng, không tạo vận đơn.
+      x-roles:
+      - USER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+            example:
+              name: Gửi sách
+              sender:
+                name: Nguyễn An
+                phone: 0900000001
+                address: 1 Đường A
+                provinceCode: '79'
+                wardCode: '26734'
+              receiver:
+                name: Trần Bình
+                phone: 0900000002
+                address: 2 Đường B
+                provinceCode: '01'
+                wardCode: '00001'
+              parcel:
+                description: Sách
+                weightGrams: 500
+                items:
+                - name: Sách
+                  quantity: 1
+              payer: SHOP
+              codAmount: '0'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+              example:
+                id: '51'
+                name: Gửi sách
+                sender:
+                  name: Nguyễn An
+                  phone: 0900000001
+                  address: 1 Đường A
+                  provinceCode: '79'
+                  wardCode: '26734'
+                receiver:
+                  name: Trần Bình
+                  phone: 0900000002
+                  address: 2 Đường B
+                  provinceCode: '01'
+                  wardCode: '00001'
+                parcel:
+                  description: Sách
+                  weightGrams: 500
+                  items:
+                  - name: Sách
+                    quantity: 1
+                payer: SHOP
+                codAmount: '0'
+                isActive: true
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+    get:
+      tags:
+      - RepeatBox
+      operationId: listTemplates
+      summary: Danh sách mẫu của tôi
+      description: Danh sách mẫu của tôi
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Chỉ trả mẫu thuộc USER.
+      x-roles:
+      - USER
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageTemplates'
+              example:
+                items:
+                - id: '51'
+                  name: Gửi sách
+                  sender:
+                    name: Nguyễn An
+                    phone: 0900000001
+                    address: 1 Đường A
+                    provinceCode: '79'
+                    wardCode: '26734'
+                  receiver:
+                    name: Trần Bình
+                    phone: 0900000002
+                    address: 2 Đường B
+                    provinceCode: '01'
+                    wardCode: '00001'
+                  parcel:
+                    description: Sách
+                    weightGrams: 500
+                    items:
+                    - name: Sách
+                      quantity: 1
+                  payer: SHOP
+                  codAmount: '0'
+                  isActive: true
+                page: 1
+                pageSize: 20
+                total: 1
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /repeatbox/templates/{templateId}:
+    get:
+      tags:
+      - RepeatBox
+      operationId: getTemplate
+      summary: Chi tiết mẫu
+      description: Chi tiết mẫu
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Kiểm tra quyền sở hữu.
+      x-roles:
+      - USER
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+              example:
+                id: '51'
+                name: Gửi sách
+                sender:
+                  name: Nguyễn An
+                  phone: 0900000001
+                  address: 1 Đường A
+                  provinceCode: '79'
+                  wardCode: '26734'
+                receiver:
+                  name: Trần Bình
+                  phone: 0900000002
+                  address: 2 Đường B
+                  provinceCode: '01'
+                  wardCode: '00001'
+                parcel:
+                  description: Sách
+                  weightGrams: 500
+                  items:
+                  - name: Sách
+                    quantity: 1
+                payer: SHOP
+                codAmount: '0'
+                isActive: true
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+    put:
+      tags:
+      - RepeatBox
+      operationId: updateTemplate
+      summary: Thay nội dung mẫu
+      description: Thay nội dung mẫu
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Thay đổi chỉ ảnh hưởng kỳ tương lai; không sửa draft đã sinh.
+      x-roles:
+      - USER
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+            example:
+              name: Gửi sách
+              sender:
+                name: Nguyễn An
+                phone: 0900000001
+                address: 1 Đường A
+                provinceCode: '79'
+                wardCode: '26734'
+              receiver:
+                name: Trần Bình
+                phone: 0900000002
+                address: 2 Đường B
+                provinceCode: '01'
+                wardCode: '00001'
+              parcel:
+                description: Sách
+                weightGrams: 500
+                items:
+                - name: Sách
+                  quantity: 1
+              payer: SHOP
+              codAmount: '0'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+              example:
+                id: '51'
+                name: Gửi sách
+                sender:
+                  name: Nguyễn An
+                  phone: 0900000001
+                  address: 1 Đường A
+                  provinceCode: '79'
+                  wardCode: '26734'
+                receiver:
+                  name: Trần Bình
+                  phone: 0900000002
+                  address: 2 Đường B
+                  provinceCode: '01'
+                  wardCode: '00001'
+                parcel:
+                  description: Sách
+                  weightGrams: 500
+                  items:
+                  - name: Sách
+                    quantity: 1
+                payer: SHOP
+                codAmount: '0'
+                isActive: true
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /repeatbox/plans:
+    post:
+      tags:
+      - RepeatBox
+      operationId: createPlan
+      summary: Tạo kế hoạch tuần/tháng
+      description: Tạo kế hoạch tuần/tháng
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Plan/template cùng chủ sở hữu; scheduler chỉ tạo draft.
+      - WEEKLY/MONTHLY dùng Asia/Ho_Chi_Minh; tháng thiếu ngày 29–31 thì dùng ngày cuối tháng.
+      x-roles:
+      - USER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanInput'
+            example:
+              templateId: '51'
+              name: Gửi hằng tuần
+              frequency: WEEKLY
+              dayOfWeek: 2
+              startDate: '2026-12-10'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+              example:
+                id: '61'
+                templateId: '51'
+                name: Gửi hằng tuần
+                frequency: WEEKLY
+                dayOfWeek: 2
+                startDate: '2026-12-10'
+                dayOfMonth: null
+                endDate: null
+                nextRunDate: '2026-12-15'
+                status: ACTIVE
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · INVALID_PLAN_SCHEDULE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: INVALID_PLAN_SCHEDULE
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - INVALID_PLAN_SCHEDULE
+    get:
+      tags:
+      - RepeatBox
+      operationId: listPlans
+      summary: Danh sách kế hoạch của tôi
+      description: Danh sách kế hoạch của tôi
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Chỉ trả plan thuộc USER.
+      x-roles:
+      - USER
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagePlans'
+              example:
+                items:
+                - id: '61'
+                  templateId: '51'
+                  name: Gửi hằng tuần
+                  frequency: WEEKLY
+                  dayOfWeek: 2
+                  startDate: '2026-12-10'
+                  dayOfMonth: null
+                  endDate: null
+                  nextRunDate: '2026-12-15'
+                  status: ACTIVE
+                page: 1
+                pageSize: 20
+                total: 1
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /repeatbox/plans/{planId}:
+    get:
+      tags:
+      - RepeatBox
+      operationId: getPlan
+      summary: Chi tiết kế hoạch
+      description: Chi tiết kế hoạch
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Kiểm tra quyền sở hữu.
+      x-roles:
+      - USER
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+              example:
+                id: '61'
+                templateId: '51'
+                name: Gửi hằng tuần
+                frequency: WEEKLY
+                dayOfWeek: 2
+                startDate: '2026-12-10'
+                dayOfMonth: null
+                endDate: null
+                nextRunDate: '2026-12-15'
+                status: ACTIVE
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+    put:
+      tags:
+      - RepeatBox
+      operationId: updatePlan
+      summary: Sửa kế hoạch
+      description: Sửa kế hoạch
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Chỉ áp dụng kỳ tương lai; kỳ đã tạo không tự thay đổi.
+      x-roles:
+      - USER
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanInput'
+            example:
+              templateId: '51'
+              name: Gửi hằng tuần
+              frequency: WEEKLY
+              dayOfWeek: 2
+              startDate: '2026-12-10'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+              example:
+                id: '61'
+                templateId: '51'
+                name: Gửi hằng tuần
+                frequency: WEEKLY
+                dayOfWeek: 2
+                startDate: '2026-12-10'
+                dayOfMonth: null
+                endDate: null
+                nextRunDate: '2026-12-15'
+                status: ACTIVE
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · INVALID_PLAN_SCHEDULE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: INVALID_PLAN_SCHEDULE
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - INVALID_PLAN_SCHEDULE
+  /repeatbox/plans/{planId}/status:
+    patch:
+      tags:
+      - RepeatBox
+      operationId: setPlanStatus
+      summary: Tạm dừng hoặc tiếp tục kế hoạch
+      description: Tạm dừng hoặc tiếp tục kế hoạch
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - PAUSED không tạo kỳ mới; ENDED không được tiếp tục nếu đã hết hiệu lực.
+      x-roles:
+      - USER
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - ACTIVE
+                  - PAUSED
+              required:
+              - status
+            example:
+              status: PAUSED
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+              example:
+                id: '61'
+                templateId: '51'
+                name: Gửi hằng tuần
+                frequency: WEEKLY
+                dayOfWeek: 2
+                startDate: '2026-12-10'
+                dayOfMonth: null
+                endDate: null
+                nextRunDate: '2026-12-15'
+                status: PAUSED
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · INVALID_PLAN_STATUS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: INVALID_PLAN_STATUS
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - INVALID_PLAN_STATUS
+  /repeatbox/plans/{planId}/occurrences:
+    get:
+      tags:
+      - RepeatBox
+      operationId: listOccurrences
+      summary: Danh sách kỳ gửi và bản nháp
+      description: Danh sách kỳ gửi và bản nháp
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Mỗi cặp planId/scheduledFor tối đa một kỳ.
+      - Có thể xử lý lại kỳ còn hiệu lực bị lỗi; unique plan/date ngăn bản nháp trùng.
+      x-roles:
+      - USER
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOccurrences'
+              example:
+                items:
+                - id: '71'
+                  planId: '61'
+                  scheduledFor: '2026-12-15'
+                  status: DRAFT_READY
+                  draft:
+                    sender:
+                      name: Nguyễn An
+                      phone: 0900000001
+                      address: 1 Đường A
+                      provinceCode: '79'
+                      wardCode: '26734'
+                    receiver:
+                      name: Trần Bình
+                      phone: 0900000002
+                      address: 2 Đường B
+                      provinceCode: '01'
+                      wardCode: '00001'
+                    parcel:
+                      description: Sách
+                      weightGrams: 500
+                      items:
+                      - name: Sách
+                        quantity: 1
+                    payer: SHOP
+                    codAmount: '0'
+                  rateRequestId: null
+                  shipmentId: null
+                page: 1
+                pageSize: 20
+                total: 1
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /repeatbox/occurrences/{occurrenceId}:
+    get:
+      tags:
+      - RepeatBox
+      operationId: getOccurrence
+      summary: Xem bản nháp kỳ gửi
+      description: Xem bản nháp kỳ gửi
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Chỉ chủ kế hoạch xem được; draft chưa phải shipment.
+      - Có thể xử lý lại kỳ còn hiệu lực bị lỗi; unique plan/date ngăn bản nháp trùng.
+      x-roles:
+      - USER
+      parameters:
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Occurrence'
+              example:
+                id: '71'
+                planId: '61'
+                scheduledFor: '2026-12-15'
+                status: DRAFT_READY
+                draft:
+                  sender:
+                    name: Nguyễn An
+                    phone: 0900000001
+                    address: 1 Đường A
+                    provinceCode: '79'
+                    wardCode: '26734'
+                  receiver:
+                    name: Trần Bình
+                    phone: 0900000002
+                    address: 2 Đường B
+                    provinceCode: '01'
+                    wardCode: '00001'
+                  parcel:
+                    description: Sách
+                    weightGrams: 500
+                    items:
+                    - name: Sách
+                      quantity: 1
+                  payer: SHOP
+                  codAmount: '0'
+                rateRequestId: null
+                shipmentId: null
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /repeatbox/occurrences/{occurrenceId}/draft:
+    put:
+      tags:
+      - RepeatBox
+      operationId: updateOccurrenceDraft
+      summary: Sửa bản nháp trước khi báo giá
+      description: Sửa bản nháp trước khi báo giá
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Chỉ sửa DRAFT_READY khi kỳ chưa có booking PENDING/UNKNOWN/SUCCESS; sửa draft làm báo giá cũ không còn khớp,
+        cần báo giá mới trước booking.
+      x-roles:
+      - USER
+      parameters:
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftData'
+            example:
+              sender:
+                name: Nguyễn An
+                phone: 0900000001
+                address: 1 Đường A
+                provinceCode: '79'
+                wardCode: '26734'
+              receiver:
+                name: Trần Bình
+                phone: 0900000002
+                address: 2 Đường B
+                provinceCode: '01'
+                wardCode: '00001'
+              parcel:
+                description: Sách
+                weightGrams: 500
+                items:
+                - name: Sách
+                  quantity: 1
+              payer: SHOP
+              codAmount: '0'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Occurrence'
+              example:
+                id: '71'
+                planId: '61'
+                scheduledFor: '2026-12-15'
+                status: DRAFT_READY
+                draft:
+                  sender:
+                    name: Nguyễn An
+                    phone: 0900000001
+                    address: 1 Đường A
+                    provinceCode: '79'
+                    wardCode: '26734'
+                  receiver:
+                    name: Trần Bình
+                    phone: 0900000002
+                    address: 2 Đường B
+                    provinceCode: '01'
+                    wardCode: '00001'
+                  parcel:
+                    description: Sách
+                    weightGrams: 500
+                    items:
+                    - name: Sách
+                      quantity: 1
+                  payer: SHOP
+                  codAmount: '0'
+                rateRequestId: null
+                shipmentId: null
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · INVALID_DRAFT_STATE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: INVALID_DRAFT_STATE
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - INVALID_DRAFT_STATE
+  /repeatbox/occurrences/{occurrenceId}/skip:
+    post:
+      tags:
+      - RepeatBox
+      operationId: skipOccurrence
+      summary: Bỏ qua kỳ gửi
+      description: Bỏ qua kỳ gửi
+      x-use-case: UC-05
+      x-priority: P1
+      x-business-rules:
+      - Chỉ DRAFT_READY được SKIPPED; không tạo vận đơn.
+      x-roles:
+      - USER
+      parameters:
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Occurrence'
+              example:
+                id: '71'
+                planId: '61'
+                scheduledFor: '2026-12-15'
+                status: SKIPPED
+                draft:
+                  sender:
+                    name: Nguyễn An
+                    phone: 0900000001
+                    address: 1 Đường A
+                    provinceCode: '79'
+                    wardCode: '26734'
+                  receiver:
+                    name: Trần Bình
+                    phone: 0900000002
+                    address: 2 Đường B
+                    provinceCode: '01'
+                    wardCode: '00001'
+                  parcel:
+                    description: Sách
+                    weightGrams: 500
+                    items:
+                    - name: Sách
+                      quantity: 1
+                  payer: SHOP
+                  codAmount: '0'
+                rateRequestId: null
+                shipmentId: null
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CONFLICT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - CONFLICT
+  /complaints:
+    post:
+      tags:
+      - Complaint
+      operationId: createComplaint
+      summary: Tạo ticket VietGo
+      description: Tạo ticket VietGo
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - Idempotency-Key duy nhất cho một lần gửi; ticket và history tạo cùng transaction.
+      - Chỉ tạo ticket cho shipment thuộc USER; category theo D01/D02/D03.
+      - Chứng từ được tải bằng API evidence riêng sau khi có ticket; tối đa 5 file/ticket.
+      - Ticket và history khởi tạo được commit độc lập với upload; upload lỗi không xóa ticket hợp lệ.
+      x-roles:
+      - USER
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description: Khóa ổn định cho một lần gửi; không sinh lại khi retry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+            example:
+              shipmentId: '41'
+              category: DELAYED
+              description: Đơn hàng chậm giao
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Complaint'
+              example:
+                id: '81'
+                code: VG-C-81
+                shipmentId: '41'
+                category: DELAYED
+                subject: Giao hàng chậm
+                description: Đơn hàng chậm giao
+                status: OPEN
+                forwardingMethod: GHN_API
+                forwardingStatus: NOT_SENT
+                carrierTicketId: null
+                assignedToUserId: null
+                createdAt: '2026-12-09T09:40:00+07:00'
+        '200':
+          description: Phát lại cùng Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Complaint'
+              example:
+                id: '81'
+                code: VG-C-81
+                shipmentId: '41'
+                category: DELAYED
+                subject: Giao hàng chậm
+                description: Đơn hàng chậm giao
+                status: OPEN
+                forwardingMethod: GHN_API
+                forwardingStatus: NOT_SENT
+                carrierTicketId: null
+                assignedToUserId: null
+                createdAt: '2026-12-09T09:40:00+07:00'
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · IDEMPOTENCY_KEY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: IDEMPOTENCY_KEY_CONFLICT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - IDEMPOTENCY_KEY_CONFLICT
+    get:
+      tags:
+      - Complaint
+      operationId: listComplaints
+      summary: Danh sách ticket của tôi
+      description: Danh sách ticket của tôi
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - USER chỉ thấy ticket gắn shipment của mình.
+      x-roles:
+      - USER
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageComplaints'
+              example:
+                items:
+                - id: '81'
+                  code: VG-C-81
+                  shipmentId: '41'
+                  category: DELAYED
+                  subject: Giao hàng chậm
+                  description: Đơn hàng chậm giao
+                  status: OPEN
+                  forwardingMethod: GHN_API
+                  forwardingStatus: NOT_SENT
+                  carrierTicketId: null
+                  assignedToUserId: null
+                  createdAt: '2026-12-09T09:40:00+07:00'
+                page: 1
+                pageSize: 20
+                total: 1
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+  /complaints/{complaintId}:
+    get:
+      tags:
+      - Complaint
+      operationId: getComplaint
+      summary: Chi tiết, lịch sử và chứng từ ticket
+      description: Chi tiết, lịch sử và chứng từ ticket
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - USER chỉ xem ticket thuộc mình; ADMIN/CSKH xem ticket để xử lý; không trả storage_key.
+      x-roles:
+      - USER
+      - ADMIN
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintDetail'
+              example:
+                ticket:
+                  id: '81'
+                  code: VG-C-81
+                  shipmentId: '41'
+                  category: DELAYED
+                  subject: Giao hàng chậm
+                  description: Đơn hàng chậm giao
+                  status: OPEN
+                  forwardingMethod: GHN_API
+                  forwardingStatus: NOT_SENT
+                  carrierTicketId: null
+                  assignedToUserId: null
+                  createdAt: '2026-12-09T09:40:00+07:00'
+                history:
+                - id: '91'
+                  actorType: CUSTOMER
+                  actorUserId: '1'
+                  eventType: CREATED
+                  fromStatus: null
+                  toStatus: OPEN
+                  message: null
+                  occurredAt: '2026-12-09T09:40:00+07:00'
+                evidence:
+                - id: '92'
+                  fileName: anh-hang.jpg
+                  mimeType: image/jpeg
+                  fileSizeBytes: '102400'
+                  note: null
+                  uploadedAt: '2026-12-09T09:45:00+07:00'
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /complaints/{complaintId}/updates:
+    post:
+      tags:
+      - Complaint
+      operationId: addComplaintUpdate
+      summary: Người gửi bổ sung thông tin
+      description: Người gửi bổ sung thông tin
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - USER chỉ bổ sung ticket của mình khi CSKH yêu cầu; không tự đổi trạng thái sang RESOLVED.
+      x-roles:
+      - USER
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+              required:
+              - message
+            example:
+              message: Bổ sung thông tin
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintHistory'
+              example:
+                id: '91'
+                actorType: CUSTOMER
+                actorUserId: '1'
+                eventType: CUSTOMER_UPDATE
+                fromStatus: null
+                toStatus: OPEN
+                message: Bổ sung thông tin
+                occurredAt: '2026-12-09T09:40:00+07:00'
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · BUSINESS_RULE_VIOLATION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: BUSINESS_RULE_VIOLATION
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - BUSINESS_RULE_VIOLATION
+  /complaints/{complaintId}/evidence:
+    post:
+      tags:
+      - Complaint
+      operationId: uploadComplaintEvidence
+      summary: Tải lên chứng từ riêng tư
+      description: Tải lên chứng từ riêng tư
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - Chỉ PDF, JPG/JPEG, PNG; MIME kiểm tra cùng nội dung thực, tối đa 5 MB (5.000.000 byte)/file và 5 file/ticket.
+      - Tạo ticket và upload qua hai API riêng; USER chỉ truy cập ticket của mình, ADMIN/CSKH được phân quyền.
+      - Upload bị từ chối hoặc thất bại chỉ ảnh hưởng file đó; ticket VietGo đã tạo hợp lệ vẫn tồn tại.
+      - storage_key riêng tư, không trả URL lưu trữ công khai.
+      x-roles:
+      - USER
+      - ADMIN
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF, JPG/JPEG hoặc PNG; tối đa 5 MB (5.000.000 byte).
+                note:
+                  type: string
+              required:
+              - file
+            example:
+              file: <binary>
+              note: Ảnh hiện trạng
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+              example:
+                id: '92'
+                fileName: anh-hang.jpg
+                mimeType: image/jpeg
+                fileSizeBytes: '102400'
+                note: null
+                uploadedAt: '2026-12-09T09:45:00+07:00'
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · BUSINESS_RULE_VIOLATION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: BUSINESS_RULE_VIOLATION
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - BUSINESS_RULE_VIOLATION
+      x-max-file-size-bytes: 5000000
+      x-max-files-per-ticket: 5
+  /complaints/{complaintId}/evidence/{evidenceId}:
+    get:
+      tags:
+      - Complaint
+      operationId: downloadComplaintEvidence
+      summary: Tải chứng từ đã phân quyền
+      description: Tải chứng từ đã phân quyền
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - USER chỉ tải chứng từ ticket thuộc mình; ADMIN/CSKH được xem; không trả URL lưu trữ công khai.
+      x-roles:
+      - USER
+      - ADMIN
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      - name: evidenceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Nội dung file riêng tư
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /admin/shipments:
+    get:
+      tags:
+      - Admin
+      operationId: adminListShipments
+      summary: Giám sát vận đơn
+      description: Giám sát vận đơn
+      x-use-case: D01 SI-10/UR-10; D02 chưa có UC riêng
+      x-priority: P1
+      x-business-rules:
+      - Chỉ ADMIN; cùng DTO shipment, không tự sửa trạng thái carrier.
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageShipments'
+              example:
+                items:
+                - id: '41'
+                  vietgoTrackingCode: VG-41
+                  carrierTrackingCode: GHN123
+                  carrier: GHN
+                  rateId: '31'
+                  bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                  bookingStatus: SUCCESS
+                  shipmentStatus: WAITING_PICKUP
+                  confirmedShippingFee: '30000'
+                  confirmedTotalFee: '35000'
+                  codAmount: '0'
+                  statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                  createdAt: '2026-12-09T09:30:20+07:00'
+                page: 1
+                pageSize: 20
+                total: 1
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+  /admin/integration-issues:
+    get:
+      tags:
+      - Admin
+      operationId: listIntegrationIssues
+      summary: Giám sát lỗi tích hợp
+      description: Giám sát lỗi tích hợp
+      x-use-case: D01 SI-10/FR-08; D02 chưa có UC riêng
+      x-priority: P1
+      x-business-rules:
+      - ADMIN đọc lỗi từ quote_attempts, booking_attempts, tracking fields và complaint history hiện có.
+      - Không tạo bảng thống kê/lỗi riêng và không lộ token carrier.
+      x-roles:
+      - ADMIN
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageIntegrationIssues'
+              example:
+                items:
+                - carrier: GHTK
+                  operation: QUOTE
+                  code: CARRIER_TIMEOUT
+                  message: Quá thời gian chờ
+                  occurredAt: '2026-12-09T09:30:10+07:00'
+                  referenceId: '21'
+                page: 1
+                pageSize: 20
+                total: 1
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /admin/complaints:
+    get:
+      tags:
+      - Admin
+      operationId: adminListComplaints
+      summary: Danh sách ticket CSKH
+      description: Danh sách ticket CSKH
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - ADMIN là CSKH; không có role thứ ba.
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ComplaintStatus'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageComplaints'
+              example:
+                items:
+                - id: '81'
+                  code: VG-C-81
+                  shipmentId: '41'
+                  category: DELAYED
+                  subject: Giao hàng chậm
+                  description: Đơn hàng chậm giao
+                  status: OPEN
+                  forwardingMethod: GHN_API
+                  forwardingStatus: NOT_SENT
+                  carrierTicketId: null
+                  assignedToUserId: null
+                  createdAt: '2026-12-09T09:40:00+07:00'
+                page: 1
+                pageSize: 20
+                total: 1
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+  /admin/complaints/{complaintId}/actions:
+    post:
+      tags:
+      - Admin
+      operationId: actOnComplaint
+      summary: Phân công, yêu cầu bổ sung hoặc kết thúc ticket
+      description: Phân công, yêu cầu bổ sung hoặc kết thúc ticket
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - Chỉ ADMIN; mọi thay đổi status phải có history trong cùng transaction.
+      - RESOLVED/REJECTED cần căn cứ; CLOSED sau kết quả.
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminComplaintAction'
+            example:
+              action: START_REVIEW
+              message: Đã tiếp nhận
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintDetail'
+              example:
+                ticket:
+                  id: '81'
+                  code: VG-C-81
+                  shipmentId: '41'
+                  category: DELAYED
+                  subject: Giao hàng chậm
+                  description: Đơn hàng chậm giao
+                  status: OPEN
+                  forwardingMethod: GHN_API
+                  forwardingStatus: NOT_SENT
+                  carrierTicketId: null
+                  assignedToUserId: null
+                  createdAt: '2026-12-09T09:40:00+07:00'
+                history:
+                - id: '91'
+                  actorType: CUSTOMER
+                  actorUserId: '1'
+                  eventType: CREATED
+                  fromStatus: null
+                  toStatus: OPEN
+                  message: null
+                  occurredAt: '2026-12-09T09:40:00+07:00'
+                evidence:
+                - id: '92'
+                  fileName: anh-hang.jpg
+                  mimeType: image/jpeg
+                  fileSizeBytes: '102400'
+                  note: null
+                  uploadedAt: '2026-12-09T09:45:00+07:00'
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CONFLICT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · INVALID_COMPLAINT_TRANSITION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: INVALID_COMPLAINT_TRANSITION
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - CONFLICT
+      - INVALID_COMPLAINT_TRANSITION
+  /admin/complaints/{complaintId}/forward:
+    post:
+      tags:
+      - Admin
+      operationId: forwardComplaint
+      summary: Chuyển tiếp GHN Ticket API khi có quyền
+      description: Chuyển tiếp GHN Ticket API khi có quyền
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - Chỉ GHN và khi có quyền Ticket API; GHTK không gọi API.
+      - Timeout -> forwardingStatus UNKNOWN, không tự retry; ticket VietGo vẫn tồn tại.
+      - GHN thiếu quyền dùng kênh thủ công và ghi kênh thực tế vào complaint_history; giữ DB hiện tại.
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Complaint'
+              example:
+                id: '81'
+                code: VG-C-81
+                shipmentId: '41'
+                category: DELAYED
+                subject: Giao hàng chậm
+                description: Đơn hàng chậm giao
+                status: WAITING_CARRIER
+                forwardingMethod: GHN_API
+                forwardingStatus: SENT
+                carrierTicketId: GHN-T-1
+                assignedToUserId: null
+                createdAt: '2026-12-09T09:40:00+07:00'
+        '202':
+          description: Kết quả chuyển tiếp chưa xác định
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Complaint'
+              example:
+                id: '81'
+                code: VG-C-81
+                shipmentId: '41'
+                category: DELAYED
+                subject: Giao hàng chậm
+                description: Đơn hàng chậm giao
+                status: OPEN
+                forwardingMethod: GHN_API
+                forwardingStatus: UNKNOWN
+                carrierTicketId: null
+                assignedToUserId: null
+                createdAt: '2026-12-09T09:40:00+07:00'
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · FORWARDING_ALREADY_IN_PROGRESS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORWARDING_ALREADY_IN_PROGRESS
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · FORWARDING_NOT_ALLOWED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORWARDING_NOT_ALLOWED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '502':
+          description: 502 · CARRIER_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CARRIER_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - FORWARDING_ALREADY_IN_PROGRESS
+      - FORWARDING_NOT_ALLOWED
+      - CARRIER_ERROR
+      x-carrier-capability-unverified:
+      - GHN Ticket API permission
+      - Ticket detail/callback trên tài khoản nhóm
+  /admin/complaints/{complaintId}/manual-forward:
+    post:
+      tags:
+      - Admin
+      operationId: recordManualForward
+      summary: Ghi nhận chuyển tiếp qua kênh hỗ trợ
+      description: Ghi nhận chuyển tiếp qua kênh hỗ trợ
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - GHTK và GHN thiếu quyền API dùng kênh thủ công; chỉ đánh dấu SENT khi có bằng chứng.
+      - Không tạo carrierTicketId GHTK giả.
+      - GHN thiếu quyền Ticket API vẫn giữ forwardingMethod=GHN_API theo schema; kênh thủ công thực tế ghi trong
+        complaint_history.
+      - forwardingMethod là phương thức dự kiến; lưu kênh, tham chiếu và thời điểm chuyển thực tế trong complaint_history.event_metadata.
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualForwardInput'
+            example:
+              channel: GHN manual support
+              reference: REF-1
+              message: Đã tiếp nhận
+              contactedAt: '2026-12-09T10:00:00+07:00'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintDetail'
+              example:
+                ticket:
+                  id: '81'
+                  code: VG-C-81
+                  shipmentId: '41'
+                  category: DELAYED
+                  subject: Giao hàng chậm
+                  description: Đơn hàng chậm giao
+                  status: WAITING_CARRIER
+                  forwardingMethod: GHN_API
+                  forwardingStatus: SENT
+                  carrierTicketId: null
+                  assignedToUserId: null
+                  createdAt: '2026-12-09T09:40:00+07:00'
+                history:
+                - id: '91'
+                  actorType: CUSTOMER
+                  actorUserId: '1'
+                  eventType: CREATED
+                  fromStatus: null
+                  toStatus: OPEN
+                  message: null
+                  occurredAt: '2026-12-09T09:40:00+07:00'
+                - id: '92'
+                  actorType: ADMIN
+                  actorUserId: '2'
+                  eventType: REVIEW_STARTED
+                  fromStatus: OPEN
+                  toStatus: IN_REVIEW
+                  message: null
+                  occurredAt: '2026-12-09T09:55:00+07:00'
+                - id: '93'
+                  actorType: ADMIN
+                  actorUserId: '2'
+                  eventType: FORWARDED_MANUAL
+                  fromStatus: IN_REVIEW
+                  toStatus: WAITING_CARRIER
+                  message: Carrier confirmed receipt
+                  actualForwardingChannel: GHN manual support
+                  occurredAt: '2026-12-09T10:00:00+07:00'
+                evidence:
+                - id: '92'
+                  fileName: anh-hang.jpg
+                  mimeType: image/jpeg
+                  fileSizeBytes: '102400'
+                  note: null
+                  uploadedAt: '2026-12-09T09:45:00+07:00'
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CONFLICT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - CONFLICT
+  /admin/complaints/{complaintId}/carrier-updates:
+    post:
+      tags:
+      - Admin
+      operationId: recordCarrierUpdate
+      summary: Ghi nhận phản hồi hãng đã xác minh
+      description: Ghi nhận phản hồi hãng đã xác minh
+      x-use-case: UC-06
+      x-priority: P1
+      x-business-rules:
+      - ADMIN ghi nguồn và thời gian; không tự đổi shipment/COD.
+      - Phản hồi trùng không thêm history lần nữa.
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                source:
+                  type: string
+                  minLength: 1
+                reference:
+                  type: string
+                occurredAt:
+                  $ref: '#/components/schemas/DateTime'
+              required:
+              - message
+              - source
+              - occurredAt
+            example:
+              message: Hãng đã phản hồi
+              source: GHTK support
+              reference: REF-1
+              occurredAt: '2026-12-09T11:00:00+07:00'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintHistory'
+              example:
+                id: '91'
+                actorType: CARRIER
+                actorUserId: '1'
+                eventType: CARRIER_RESPONSE
+                fromStatus: null
+                toStatus: OPEN
+                message: Hãng đã phản hồi
+                occurredAt: '2026-12-09T09:40:00+07:00'
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: CONFLICT
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - CONFLICT
+  /admin/dashboard:
+    get:
+      tags:
+      - Dashboard
+      operationId: getAdminDashboard
+      summary: Thống kê vận hành cơ bản
+      description: Thống kê vận hành cơ bản
+      x-use-case: D01 SI-10/UR-10; D02 chưa có UC riêng
+      x-priority: P1
+      x-business-rules:
+      - Chỉ ADMIN; thống kê toàn thời gian từ dữ liệu hiện có trong database.
+      - Không tạo bảng dashboard riêng, không đối soát COD hoặc báo cáo tài chính.
+      x-roles:
+      - ADMIN
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+              example:
+                shipmentCount: 100
+                pendingBookingCount: 2
+                unknownBookingCount: 1
+                integrationErrorCount: 3
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+  /admin/shipments/{shipmentId}:
+    get:
+      tags:
+      - Admin
+      operationId: adminGetShipment
+      summary: Xem chi tiết vận đơn để giám sát/xác minh
+      description: ADMIN xem ShipmentDetail, kể cả booking UNKNOWN.
+      x-use-case: UC-02; UC-03; D01 SI-10
+      x-priority: P0
+      x-business-rules:
+      - ADMIN được đọc shipment để giám sát/xác minh; trả đầy đủ snapshot địa chỉ, kiện hàng, rate, phí, COD, tracking
+        và booking attempts.
+      - bookingStatus và shipmentStatus độc lập; shipmentStatus null khi chưa có xác nhận carrier.
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: shipmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentDetail'
+              example:
+                id: '41'
+                vietgoTrackingCode: VG-41
+                carrierTrackingCode: GHN123
+                carrier: GHN
+                rateId: '31'
+                bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                bookingStatus: SUCCESS
+                shipmentStatus: WAITING_PICKUP
+                confirmedShippingFee: '30000'
+                confirmedTotalFee: '35000'
+                codAmount: '0'
+                statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                createdAt: '2026-12-09T09:30:20+07:00'
+                ownerUserId: '1'
+                quoteRequestId: '21'
+                sender:
+                  name: Nguyễn An
+                  phone: 0900000001
+                  address: 1 Đường A
+                  provinceCode: '79'
+                  wardCode: '26734'
+                receiver:
+                  name: Trần Bình
+                  phone: 0900000002
+                  address: 2 Đường B
+                  provinceCode: '01'
+                  wardCode: '00001'
+                parcel:
+                  description: Sách
+                  weightGrams: 500
+                  items:
+                  - name: Sách
+                    quantity: 1
+                payer: SHOP
+                selectedRate:
+                  id: '31'
+                  carrier: GHN
+                  serviceCode: STANDARD
+                  serviceName: Tiêu chuẩn
+                  shippingFee: '30000'
+                  surchargeFee: '5000'
+                  serviceFee: null
+                  totalFee: '35000'
+                  feeDataStatus: PARTIAL
+                  etaMinDays: null
+                  etaMaxDays: null
+                  etaExpectedAt: null
+                  isAvailable: true
+                  quotedAt: '2026-12-09T09:30:00+07:00'
+                  expiresAt: '2026-12-09T09:45:00+07:00'
+                cod:
+                  shipmentId: '41'
+                  amount: '0'
+                  dataStatus: NOT_APPLICABLE
+                  status: null
+                  carrierStatus: null
+                  source: null
+                  updatedAt: null
+                tracking:
+                  shipmentId: '41'
+                  shipmentStatus: WAITING_PICKUP
+                  statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                  syncStatus: SUCCESS
+                  lastCheckedAt: '2026-12-09T09:31:00+07:00'
+                  lastError: null
+                bookingAttempts:
+                - id: '42'
+                  attemptNo: 1
+                  status: SUCCESS
+                  carrierReference: GHN123
+                  errorCode: null
+                  attemptedAt: '2026-12-09T09:30:20+07:00'
+                  completedAt: '2026-12-09T09:31:00+07:00'
+                updatedAt: '2026-12-09T09:31:00+07:00'
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+  /admin/shipments/{shipmentId}/booking-verifications:
+    post:
+      tags:
+      - Admin
+      operationId: verifyUnknownBooking
+      summary: Xác minh kết quả booking UNKNOWN
+      description: ADMIN tra cứu carrier nếu có khả năng hoặc ghi nhận bằng chứng xác minh thủ công. Endpoint này
+        tuyệt đối không gọi createBooking, không tự retry. Nếu không có căn cứ, giữ UNKNOWN.
+      x-use-case: UC-02; D01 SI-10
+      x-priority: P0
+      x-roles:
+      - ADMIN
+      x-business-rules:
+      - Chỉ nhận bookingStatus UNKNOWN; khóa row/key để không chạy đồng thời với booking khác.
+      - CONFIRMED_CREATED cần mã carrier hợp lệ và chuyển SUCCESS đúng một lần.
+      - CONFIRMED_NOT_CREATED có bằng chứng hãng chưa tạo mới chuyển FAILED; không tự gửi yêu cầu tạo mới.
+      - Thiếu bằng chứng hoặc carrier không hỗ trợ tra cứu thì giữ UNKNOWN và trả 202.
+      - Ghi nguồn, tham chiếu và kết quả vào booking_attempts hiện có; không tạo shipment thứ hai.
+      x-carrier-capability-unverified:
+      - findBooking/reference lookup trên tài khoản GHN/GHTK
+      parameters:
+      - name: shipmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingVerificationInput'
+            example:
+              method: MANUAL_EVIDENCE
+              confirmedOutcome: SUCCESS
+              carrierTrackingCode: GHN123
+              carrierReference: GHN123
+              evidenceNote: Đối chiếu trực tiếp với carrier
+      responses:
+        '200':
+          description: Đã xác minh có hoặc không có đơn carrier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingVerificationResult'
+              example:
+                verificationStatus: CONFIRMED_CREATED
+                method: MANUAL_EVIDENCE
+                shipment:
+                  id: '41'
+                  vietgoTrackingCode: VG-41
+                  carrierTrackingCode: GHN123
+                  carrier: GHN
+                  rateId: '31'
+                  bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                  bookingStatus: SUCCESS
+                  shipmentStatus: WAITING_PICKUP
+                  confirmedShippingFee: '30000'
+                  confirmedTotalFee: '35000'
+                  codAmount: '0'
+                  statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                  createdAt: '2026-12-09T09:30:20+07:00'
+                  ownerUserId: '1'
+                  quoteRequestId: '21'
+                  sender:
+                    name: Nguyễn An
+                    phone: 0900000001
+                    address: 1 Đường A
+                    provinceCode: '79'
+                    wardCode: '26734'
+                  receiver:
+                    name: Trần Bình
+                    phone: 0900000002
+                    address: 2 Đường B
+                    provinceCode: '01'
+                    wardCode: '00001'
+                  parcel:
+                    description: Sách
+                    weightGrams: 500
+                    items:
+                    - name: Sách
+                      quantity: 1
+                  payer: SHOP
+                  selectedRate:
+                    id: '31'
+                    carrier: GHN
+                    serviceCode: STANDARD
+                    serviceName: Tiêu chuẩn
+                    shippingFee: '30000'
+                    surchargeFee: '5000'
+                    serviceFee: null
+                    totalFee: '35000'
+                    feeDataStatus: PARTIAL
+                    etaMinDays: null
+                    etaMaxDays: null
+                    etaExpectedAt: null
+                    isAvailable: true
+                    quotedAt: '2026-12-09T09:30:00+07:00'
+                    expiresAt: '2026-12-09T09:45:00+07:00'
+                  cod:
+                    shipmentId: '41'
+                    amount: '0'
+                    dataStatus: NOT_APPLICABLE
+                    status: null
+                    carrierStatus: null
+                    source: null
+                    updatedAt: null
+                  tracking:
+                    shipmentId: '41'
+                    shipmentStatus: WAITING_PICKUP
+                    statusUpdatedAt: '2026-12-09T09:31:00+07:00'
+                    syncStatus: SUCCESS
+                    lastCheckedAt: '2026-12-09T09:31:00+07:00'
+                    lastError: null
+                  bookingAttempts:
+                  - id: '42'
+                    attemptNo: 1
+                    status: SUCCESS
+                    carrierReference: GHN123
+                    errorCode: null
+                    attemptedAt: '2026-12-09T09:30:20+07:00'
+                    completedAt: '2026-12-09T09:31:00+07:00'
+                  updatedAt: '2026-12-09T09:31:00+07:00'
+                verifiedAt: '2026-12-09T09:31:00+07:00'
+                evidenceReference: GHN123
+                message: Carrier xác nhận đã tạo đơn
+        '202':
+          description: Chưa xác minh được; booking vẫn UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingVerificationResult'
+              example:
+                verificationStatus: UNRESOLVED
+                method: CARRIER_LOOKUP
+                shipment:
+                  id: '41'
+                  vietgoTrackingCode: VG-41
+                  carrierTrackingCode: null
+                  carrier: GHN
+                  rateId: '31'
+                  bookingKey: 550e8400-e29b-41d4-a716-446655440000
+                  bookingStatus: UNKNOWN
+                  shipmentStatus: null
+                  confirmedShippingFee: null
+                  confirmedTotalFee: null
+                  codAmount: '0'
+                  statusUpdatedAt: null
+                  createdAt: '2026-12-09T09:30:20+07:00'
+                  ownerUserId: '1'
+                  quoteRequestId: '21'
+                  sender:
+                    name: Nguyễn An
+                    phone: 0900000001
+                    address: 1 Đường A
+                    provinceCode: '79'
+                    wardCode: '26734'
+                  receiver:
+                    name: Trần Bình
+                    phone: 0900000002
+                    address: 2 Đường B
+                    provinceCode: '01'
+                    wardCode: '00001'
+                  parcel:
+                    description: Sách
+                    weightGrams: 500
+                    items:
+                    - name: Sách
+                      quantity: 1
+                  payer: SHOP
+                  selectedRate:
+                    id: '31'
+                    carrier: GHN
+                    serviceCode: STANDARD
+                    serviceName: Tiêu chuẩn
+                    shippingFee: '30000'
+                    surchargeFee: '5000'
+                    serviceFee: null
+                    totalFee: '35000'
+                    feeDataStatus: PARTIAL
+                    etaMinDays: null
+                    etaMaxDays: null
+                    etaExpectedAt: null
+                    isAvailable: true
+                    quotedAt: '2026-12-09T09:30:00+07:00'
+                    expiresAt: '2026-12-09T09:45:00+07:00'
+                  cod:
+                    shipmentId: '41'
+                    amount: '0'
+                    dataStatus: NOT_APPLICABLE
+                    status: null
+                    carrierStatus: null
+                    source: null
+                    updatedAt: null
+                  tracking:
+                    shipmentId: '41'
+                    shipmentStatus: null
+                    statusUpdatedAt: null
+                    syncStatus: null
+                    lastCheckedAt: null
+                    lastError: null
+                  bookingAttempts:
+                  - id: '42'
+                    attemptNo: 1
+                    status: UNKNOWN
+                    carrierReference: null
+                    errorCode: null
+                    attemptedAt: '2026-12-09T09:30:20+07:00'
+                    completedAt: '2026-12-09T09:31:00+07:00'
+                  updatedAt: '2026-12-09T09:31:00+07:00'
+                verifiedAt: '2026-12-09T09:31:00+07:00'
+                evidenceReference: null
+                message: Chưa có căn cứ xác định kết quả
+        '400':
+          description: 400 · VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '401':
+          description: 401 · UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: UNAUTHENTICATED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '403':
+          description: 403 · FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '404':
+          description: 404 · NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '409':
+          description: 409 · BOOKING_VERIFICATION_NOT_ALLOWED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: BOOKING_VERIFICATION_NOT_ALLOWED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+        '422':
+          description: 422 · BOOKING_EVIDENCE_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  code: BOOKING_EVIDENCE_REQUIRED
+                  message: Yêu cầu không thể hoàn tất
+                  details: []
+                  requestId: req-123
+      x-error-codes:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - FORBIDDEN
+      - NOT_FOUND
+      - BOOKING_VERIFICATION_NOT_ALLOWED
+      - BOOKING_EVIDENCE_REQUIRED
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    DbId:
+      type: string
+      pattern: ^-?[0-9]+$
+      example: '42'
+      description: BigInt PostgreSQL được tuần tự hóa thành chuỗi thập phân; seed demo hiện có ID âm.
+    Money:
+      type: string
+      pattern: ^[0-9]+$
+      example: '35000'
+      description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+    FileSizeBytes:
+      type: string
+      pattern: ^[1-9][0-9]*$
+      example: '102400'
+      description: Kích thước file tính theo byte, dùng string vì cột D03 là bigint.
+    DateTime:
+      type: string
+      format: date-time
+      example: '2026-12-09T09:30:00+07:00'
+    CarrierCode:
+      type: string
+      enum:
+      - GHN
+      - GHTK
+    BookingStatus:
+      type: string
+      enum:
+      - PENDING
+      - SUCCESS
+      - FAILED
+      - UNKNOWN
+    ShipmentStatus:
+      type: string
+      enum:
+      - WAITING_PICKUP
+      - PICKED_UP
+      - IN_TRANSIT
+      - OUT_FOR_DELIVERY
+      - DELIVERY_FAILED
+      - REDELIVERY
+      - RETURNING
+      - NEEDS_ATTENTION
+      - DELIVERED
+      - RETURNED
+      - CANCELLED
+    ComplaintStatus:
+      type: string
+      enum:
+      - OPEN
+      - IN_REVIEW
+      - WAITING_CUSTOMER
+      - WAITING_CARRIER
+      - RESOLVED
+      - REJECTED
+      - CLOSED
+    ForwardingStatus:
+      type: string
+      enum:
+      - NOT_SENT
+      - PENDING
+      - SENT
+      - UNKNOWN
+      - FAILED
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Dữ liệu không hợp lệ
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  reason:
+                    type: string
+                required:
+                - field
+                - reason
+            requestId:
+              type: string
+          required:
+          - code
+          - message
+          - details
+          - requestId
+      required:
+      - error
+    User:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        fullName:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        role:
+          type: string
+          enum:
+          - USER
+          - ADMIN
+      required:
+      - id
+      - fullName
+      - email
+      - phone
+      - role
+    RegisterInput:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        password:
+          type: string
+          minLength: 1
+          description: Chính sách độ mạnh mật khẩu chờ xác nhận.
+        phone:
+          type: string
+          maxLength: 20
+      required:
+      - fullName
+      - email
+      - password
+    LoginInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+    AuthResult:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token hiệu lực 3600 giây; chưa có refresh token.
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        user:
+          $ref: '#/components/schemas/User'
+        expiresInSeconds:
+          type: integer
+          enum:
+          - 3600
+          example: 3600
+      required:
+      - accessToken
+      - tokenType
+      - user
+      - expiresInSeconds
+    ContactAddress:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        address:
+          type: string
+          minLength: 1
+        provinceCode:
+          type: string
+          minLength: 1
+          maxLength: 40
+        wardCode:
+          type: string
+          minLength: 1
+          maxLength: 40
+      required:
+      - name
+      - phone
+      - address
+      - provinceCode
+      - wardCode
+    TemplateContact:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        address:
+          type: string
+          minLength: 1
+        provinceCode:
+          type: string
+          maxLength: 40
+          nullable: true
+        wardCode:
+          type: string
+          maxLength: 40
+          nullable: true
+      required:
+      - name
+      - phone
+      - address
+      description: D03 cho phép thiếu mã tỉnh/phường trong template; phải bổ sung trước khi lấy báo giá.
+    ParcelItem:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        quantity:
+          type: integer
+          minimum: 1
+        price:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        code:
+          type: string
+          maxLength: 100
+          nullable: true
+      required:
+      - name
+      - quantity
+    Parcel:
+      type: object
+      properties:
+        description:
+          type: string
+          nullable: true
+        weightGrams:
+          type: integer
+          minimum: 1
+        lengthCm:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        widthCm:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        heightCm:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        declaredValue:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParcelItem'
+      required:
+      - weightGrams
+      description: D03 hiện giới hạn một parcel cho mỗi rate request.
+    QuoteInput:
+      type: object
+      properties:
+        sender:
+          $ref: '#/components/schemas/ContactAddress'
+        receiver:
+          $ref: '#/components/schemas/ContactAddress'
+        parcel:
+          $ref: '#/components/schemas/Parcel'
+        payer:
+          type: string
+          enum:
+          - SHOP
+          - RECEIVER
+        codAmount:
+          $ref: '#/components/schemas/Money'
+        occurrenceId:
+          $ref: '#/components/schemas/DbId'
+      required:
+      - sender
+      - receiver
+      - parcel
+      - payer
+      - codAmount
+      description: occurrenceId tùy chọn cho báo giá từ RepeatBox; USER phải sở hữu kỳ và nội dung báo giá phải
+        khớp draft_snapshot hiện tại.
+    CarrierAttempt:
+      type: object
+      properties:
+        carrier:
+          $ref: '#/components/schemas/CarrierCode'
+        status:
+          type: string
+          enum:
+          - PENDING
+          - SUCCESS
+          - NO_SERVICE
+          - FAILED
+          - TIMEOUT
+          - INVALID_RESPONSE
+        errorCode:
+          type: string
+          nullable: true
+        isMock:
+          type: boolean
+      required:
+      - carrier
+      - status
+      - errorCode
+      - isMock
+    Rate:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        carrier:
+          $ref: '#/components/schemas/CarrierCode'
+        serviceCode:
+          type: string
+        serviceName:
+          type: string
+        shippingFee:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        surchargeFee:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        serviceFee:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        totalFee:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        feeDataStatus:
+          type: string
+          enum:
+          - COMPLETE
+          - PARTIAL
+          - UNAVAILABLE
+        etaMinDays:
+          type: integer
+          minimum: 0
+          nullable: true
+        etaMaxDays:
+          type: integer
+          minimum: 0
+          nullable: true
+        etaExpectedAt:
+          type: string
+          format: date-time
+          example: '2026-12-09T09:30:00+07:00'
+          nullable: true
+        isAvailable:
+          type: boolean
+        quotedAt:
+          $ref: '#/components/schemas/DateTime'
+        expiresAt:
+          type: string
+          format: date-time
+          example: '2026-12-09T09:30:00+07:00'
+          nullable: true
+          description: Không muộn hơn 15 phút sau quotedAt; lấy mốc sớm hơn nếu hãng quy định. Rate khả dụng trả
+            qua API phải có expiresAt hiệu lực; với row cũ có expires_at null, backend suy ra mốc tối đa từ quoted_at
+            và không cho booking nếu đã quá hạn.
+      required:
+      - id
+      - carrier
+      - serviceCode
+      - serviceName
+      - shippingFee
+      - surchargeFee
+      - serviceFee
+      - totalFee
+      - feeDataStatus
+      - etaMinDays
+      - etaMaxDays
+      - etaExpectedAt
+      - isAvailable
+      - quotedAt
+      - expiresAt
+      description: ETA có thể thiếu/null mà báo giá vẫn được chọn nếu phí, dịch vụ, khả dụng và hiệu lực hợp lệ.
+    QuoteResult:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarrierAttempt'
+        rates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rate'
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - id
+      - attempts
+      - rates
+      - createdAt
+    BookingInput:
+      type: object
+      properties:
+        rateId:
+          $ref: '#/components/schemas/DbId'
+        bookingKey:
+          type: string
+          format: uuid
+          maxLength: 100
+          description: UUID ổn định cho cùng một lần xác nhận, tái sử dụng qua reload/retry.
+          example: 550e8400-e29b-41d4-a716-446655440000
+        occurrenceId:
+          $ref: '#/components/schemas/DbId'
+      required:
+      - rateId
+      - bookingKey
+      description: bookingKey là UUID bất biến cho một xác nhận. occurrenceId chỉ có khi USER chủ động tạo đơn từ
+        bản nháp RepeatBox; rate phải thuộc rate_request_id của kỳ và khớp draft_snapshot hiện tại.
+    Shipment:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        vietgoTrackingCode:
+          type: string
+        carrierTrackingCode:
+          type: string
+          nullable: true
+        carrier:
+          $ref: '#/components/schemas/CarrierCode'
+        rateId:
+          $ref: '#/components/schemas/DbId'
+        bookingKey:
+          type: string
+          maxLength: 100
+          description: UUID cho booking mới; bản ghi seed cũ có thể dùng khóa không phải UUID. Luôn giữ nguyên chuỗi
+            từ database.
+          example: 550e8400-e29b-41d4-a716-446655440000
+        bookingStatus:
+          $ref: '#/components/schemas/BookingStatus'
+        shipmentStatus:
+          type: string
+          enum:
+          - WAITING_PICKUP
+          - PICKED_UP
+          - IN_TRANSIT
+          - OUT_FOR_DELIVERY
+          - DELIVERY_FAILED
+          - REDELIVERY
+          - RETURNING
+          - NEEDS_ATTENTION
+          - DELIVERED
+          - RETURNED
+          - CANCELLED
+          - null
+          nullable: true
+        confirmedShippingFee:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        confirmedTotalFee:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        codAmount:
+          $ref: '#/components/schemas/Money'
+        statusUpdatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-09T09:30:00+07:00'
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - id
+      - vietgoTrackingCode
+      - carrierTrackingCode
+      - carrier
+      - rateId
+      - bookingKey
+      - bookingStatus
+      - shipmentStatus
+      - confirmedShippingFee
+      - confirmedTotalFee
+      - codAmount
+      - statusUpdatedAt
+      - createdAt
+    PageShipments:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shipment'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    TrackingSummary:
+      type: object
+      properties:
+        shipmentId:
+          $ref: '#/components/schemas/DbId'
+        shipmentStatus:
+          type: string
+          enum:
+          - WAITING_PICKUP
+          - PICKED_UP
+          - IN_TRANSIT
+          - OUT_FOR_DELIVERY
+          - DELIVERY_FAILED
+          - REDELIVERY
+          - RETURNING
+          - NEEDS_ATTENTION
+          - DELIVERED
+          - RETURNED
+          - CANCELLED
+          - null
+          nullable: true
+        statusUpdatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-09T09:30:00+07:00'
+          nullable: true
+        syncStatus:
+          type: string
+          nullable: true
+        lastCheckedAt:
+          type: string
+          format: date-time
+          example: '2026-12-09T09:30:00+07:00'
+          nullable: true
+        lastError:
+          type: string
+          nullable: true
+      required:
+      - shipmentId
+      - shipmentStatus
+      - statusUpdatedAt
+      - syncStatus
+      - lastCheckedAt
+      - lastError
+    TrackingEvent:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        carrierStatus:
+          type: string
+        normalizedStatus:
+          type: string
+          enum:
+          - WAITING_PICKUP
+          - PICKED_UP
+          - IN_TRANSIT
+          - OUT_FOR_DELIVERY
+          - DELIVERY_FAILED
+          - REDELIVERY
+          - RETURNING
+          - NEEDS_ATTENTION
+          - DELIVERED
+          - RETURNED
+          - CANCELLED
+          - null
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        eventTime:
+          type: string
+          format: date-time
+          example: '2026-12-09T09:30:00+07:00'
+          nullable: true
+        receivedAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - id
+      - carrierStatus
+      - normalizedStatus
+      - description
+      - eventTime
+      - receivedAt
+    CodInfo:
+      type: object
+      properties:
+        shipmentId:
+          $ref: '#/components/schemas/DbId'
+        amount:
+          $ref: '#/components/schemas/Money'
+        dataStatus:
+          type: string
+          enum:
+          - NOT_APPLICABLE
+          - PENDING
+          - AVAILABLE
+          - UNSUPPORTED
+          - ERROR
+        status:
+          type: string
+          description: Chỉ trạng thái có căn cứ từ carrier; chưa xác định thì null.
+          nullable: true
+        carrierStatus:
+          type: string
+          nullable: true
+        source:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-09T09:30:00+07:00'
+          nullable: true
+      required:
+      - shipmentId
+      - amount
+      - dataStatus
+      - status
+      - carrierStatus
+      - source
+      - updatedAt
+    DraftData:
+      type: object
+      properties:
+        sender:
+          $ref: '#/components/schemas/TemplateContact'
+        receiver:
+          $ref: '#/components/schemas/TemplateContact'
+        parcel:
+          $ref: '#/components/schemas/Parcel'
+        payer:
+          type: string
+          enum:
+          - SHOP
+          - RECEIVER
+        codAmount:
+          $ref: '#/components/schemas/Money'
+      required:
+      - sender
+      - receiver
+      - parcel
+      - payer
+      - codAmount
+    TemplateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        sender:
+          $ref: '#/components/schemas/TemplateContact'
+        receiver:
+          $ref: '#/components/schemas/TemplateContact'
+        parcel:
+          $ref: '#/components/schemas/Parcel'
+        payer:
+          type: string
+          enum:
+          - SHOP
+          - RECEIVER
+        codAmount:
+          $ref: '#/components/schemas/Money'
+      required:
+      - name
+      - sender
+      - receiver
+      - parcel
+      - payer
+      - codAmount
+    Template:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        name:
+          type: string
+        sender:
+          $ref: '#/components/schemas/TemplateContact'
+        receiver:
+          $ref: '#/components/schemas/TemplateContact'
+        parcel:
+          $ref: '#/components/schemas/Parcel'
+        payer:
+          type: string
+          enum:
+          - SHOP
+          - RECEIVER
+        codAmount:
+          $ref: '#/components/schemas/Money'
+        isActive:
+          type: boolean
+      required:
+      - id
+      - name
+      - sender
+      - receiver
+      - parcel
+      - payer
+      - codAmount
+      - isActive
+    PlanInput:
+      type: object
+      properties:
+        templateId:
+          $ref: '#/components/schemas/DbId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        frequency:
+          type: string
+          enum:
+          - WEEKLY
+          - MONTHLY
+        dayOfWeek:
+          type: integer
+          minimum: 1
+          maximum: 7
+        dayOfMonth:
+          type: integer
+          minimum: 1
+          maximum: 31
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+      required:
+      - templateId
+      - name
+      - frequency
+      - startDate
+      description: WEEKLY cần dayOfWeek 1–7; MONTHLY cần dayOfMonth 1–31. Nếu tháng thiếu ngày đã chọn, chạy vào
+        ngày cuối tháng theo Asia/Ho_Chi_Minh.
+    Plan:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        templateId:
+          $ref: '#/components/schemas/DbId'
+        name:
+          type: string
+        frequency:
+          type: string
+          enum:
+          - WEEKLY
+          - MONTHLY
+        dayOfWeek:
+          type: integer
+          nullable: true
+        dayOfMonth:
+          type: integer
+          nullable: true
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+        nextRunDate:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - PAUSED
+          - ENDED
+      required:
+      - id
+      - templateId
+      - name
+      - frequency
+      - dayOfWeek
+      - dayOfMonth
+      - startDate
+      - endDate
+      - nextRunDate
+      - status
+      description: Ngày chạy và nextRunDate diễn giải theo Asia/Ho_Chi_Minh.
+    Occurrence:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        planId:
+          $ref: '#/components/schemas/DbId'
+        scheduledFor:
+          type: string
+          format: date
+          description: Ngày kỳ gửi theo Asia/Ho_Chi_Minh.
+        status:
+          type: string
+          enum:
+          - DRAFT_READY
+          - SKIPPED
+          - SHIPMENT_CREATED
+        draft:
+          $ref: '#/components/schemas/DraftData'
+        rateRequestId:
+          type: string
+          pattern: ^-?[0-9]+$
+          example: '42'
+          description: BigInt PostgreSQL được tuần tự hóa thành chuỗi thập phân; seed demo hiện có ID âm.
+          nullable: true
+        shipmentId:
+          type: string
+          pattern: ^-?[0-9]+$
+          example: '42'
+          description: BigInt PostgreSQL được tuần tự hóa thành chuỗi thập phân; seed demo hiện có ID âm.
+          nullable: true
+      required:
+      - id
+      - planId
+      - scheduledFor
+      - status
+      - draft
+      - rateRequestId
+      - shipmentId
+      description: Unique (repeat_plan_id, scheduled_for); kỳ hợp lệ bị lỗi có thể xử lý lại nhưng không tạo draft
+        thứ hai.
+    ComplaintInput:
+      type: object
+      properties:
+        shipmentId:
+          $ref: '#/components/schemas/DbId'
+        category:
+          type: string
+          enum:
+          - DELAYED
+          - LOST
+          - DAMAGED
+          - OTHER
+        subject:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+      required:
+      - shipmentId
+      - category
+      - description
+    Complaint:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        code:
+          type: string
+        shipmentId:
+          $ref: '#/components/schemas/DbId'
+        category:
+          type: string
+          enum:
+          - DELAYED
+          - LOST
+          - DAMAGED
+          - OTHER
+        subject:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/ComplaintStatus'
+        forwardingMethod:
+          type: string
+          enum:
+          - GHN_API
+          - GHTK_MANUAL
+          description: Phương thức dự kiến theo carrier, không chứng minh kênh đã dùng; xem lịch sử để biết kênh
+            thực tế.
+        forwardingStatus:
+          $ref: '#/components/schemas/ForwardingStatus'
+        carrierTicketId:
+          type: string
+          nullable: true
+        assignedToUserId:
+          type: string
+          pattern: ^-?[0-9]+$
+          example: '42'
+          description: BigInt PostgreSQL được tuần tự hóa thành chuỗi thập phân; seed demo hiện có ID âm.
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - id
+      - code
+      - shipmentId
+      - category
+      - subject
+      - description
+      - status
+      - forwardingMethod
+      - forwardingStatus
+      - carrierTicketId
+      - assignedToUserId
+      - createdAt
+    ComplaintHistory:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        actorType:
+          type: string
+          enum:
+          - CUSTOMER
+          - ADMIN
+          - SYSTEM
+          - CARRIER
+        actorUserId:
+          type: string
+          pattern: ^-?[0-9]+$
+          example: '42'
+          description: BigInt PostgreSQL được tuần tự hóa thành chuỗi thập phân; seed demo hiện có ID âm.
+          nullable: true
+        eventType:
+          type: string
+        fromStatus:
+          type: string
+          enum:
+          - OPEN
+          - IN_REVIEW
+          - WAITING_CUSTOMER
+          - WAITING_CARRIER
+          - RESOLVED
+          - REJECTED
+          - CLOSED
+          - null
+          nullable: true
+        toStatus:
+          type: string
+          enum:
+          - OPEN
+          - IN_REVIEW
+          - WAITING_CUSTOMER
+          - WAITING_CARRIER
+          - RESOLVED
+          - REJECTED
+          - CLOSED
+          - null
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        actualForwardingChannel:
+          type: string
+          nullable: true
+          description: Kênh chuyển tiếp thực tế lấy từ complaint_history.event_metadata.actual_forwarding_channel;
+            null với sự kiện không chuyển tiếp. forwardingMethod trên ticket chỉ là phương thức dự kiến.
+        occurredAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - id
+      - actorType
+      - actorUserId
+      - eventType
+      - fromStatus
+      - toStatus
+      - message
+      - occurredAt
+    Evidence:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        fileName:
+          type: string
+        mimeType:
+          type: string
+          enum:
+          - application/pdf
+          - image/jpeg
+          - image/png
+        fileSizeBytes:
+          $ref: '#/components/schemas/FileSizeBytes'
+        note:
+          type: string
+          nullable: true
+        uploadedAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - id
+      - fileName
+      - mimeType
+      - fileSizeBytes
+      - note
+      - uploadedAt
+    ComplaintDetail:
+      type: object
+      properties:
+        ticket:
+          $ref: '#/components/schemas/Complaint'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComplaintHistory'
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+      required:
+      - ticket
+      - history
+      - evidence
+    PageComplaints:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Complaint'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    AdminComplaintAction:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - ASSIGN
+          - START_REVIEW
+          - REQUEST_INFORMATION
+          - MARK_RESOLVED
+          - MARK_REJECTED
+          - CLOSE
+        assignedToUserId:
+          $ref: '#/components/schemas/DbId'
+        message:
+          type: string
+      required:
+      - action
+      description: ASSIGN cần assignedToUserId thuộc ADMIN; các trạng thái chỉ đổi theo D02/D03.
+    ManualForwardInput:
+      type: object
+      properties:
+        channel:
+          type: string
+          minLength: 1
+          description: Kênh liên hệ thực tế, lưu vào complaint_history.event_metadata.actual_forwarding_channel.
+        reference:
+          type: string
+        message:
+          type: string
+          minLength: 1
+        contactedAt:
+          $ref: '#/components/schemas/DateTime'
+      required:
+      - channel
+      - message
+      - contactedAt
+    DashboardSummary:
+      type: object
+      properties:
+        shipmentCount:
+          type: integer
+          minimum: 0
+        pendingBookingCount:
+          type: integer
+          minimum: 0
+        unknownBookingCount:
+          type: integer
+          minimum: 0
+        integrationErrorCount:
+          type: integer
+          minimum: 0
+      required:
+      - shipmentCount
+      - pendingBookingCount
+      - unknownBookingCount
+      - integrationErrorCount
+      description: Số liệu vận hành toàn thời gian từ database hiện có; không có bảng thống kê riêng.
+    IntegrationIssue:
+      type: object
+      properties:
+        carrier:
+          $ref: '#/components/schemas/CarrierCode'
+        operation:
+          type: string
+          enum:
+          - QUOTE
+          - BOOKING
+          - TRACKING
+          - COMPLAINT
+        code:
+          type: string
+        message:
+          type: string
+        occurredAt:
+          $ref: '#/components/schemas/DateTime'
+        referenceId:
+          type: string
+          pattern: ^-?[0-9]+$
+          example: '42'
+          description: BigInt PostgreSQL được tuần tự hóa thành chuỗi thập phân; seed demo hiện có ID âm.
+          nullable: true
+      required:
+      - carrier
+      - operation
+      - code
+      - message
+      - occurredAt
+      - referenceId
+    BookingAttemptSummary:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        attemptNo:
+          type: integer
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        carrierReference:
+          type: string
+          nullable: true
+        errorCode:
+          type: string
+          nullable: true
+        attemptedAt:
+          $ref: '#/components/schemas/DateTime'
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - attemptNo
+      - status
+      - carrierReference
+      - errorCode
+      - attemptedAt
+      - completedAt
+      description: Lịch sử booking_attempts đã lược bỏ thông tin carrier nhạy cảm.
+    ShipmentDetail:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/DbId'
+        vietgoTrackingCode:
+          type: string
+        carrierTrackingCode:
+          type: string
+          nullable: true
+        carrier:
+          $ref: '#/components/schemas/CarrierCode'
+        rateId:
+          $ref: '#/components/schemas/DbId'
+        bookingKey:
+          type: string
+          maxLength: 100
+          description: UUID cho booking mới; bản ghi seed cũ có thể dùng khóa không phải UUID. Luôn giữ nguyên chuỗi
+            từ database.
+          example: 550e8400-e29b-41d4-a716-446655440000
+        bookingStatus:
+          $ref: '#/components/schemas/BookingStatus'
+        shipmentStatus:
+          type: string
+          enum:
+          - WAITING_PICKUP
+          - PICKED_UP
+          - IN_TRANSIT
+          - OUT_FOR_DELIVERY
+          - DELIVERY_FAILED
+          - REDELIVERY
+          - RETURNING
+          - NEEDS_ATTENTION
+          - DELIVERED
+          - RETURNED
+          - CANCELLED
+          - null
+          nullable: true
+        confirmedShippingFee:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        confirmedTotalFee:
+          type: string
+          pattern: ^[0-9]+$
+          example: '35000'
+          description: Số nguyên VND dạng chuỗi; không cộng hoặc làm tròn bằng Number khi vượt giới hạn an toàn.
+          nullable: true
+        codAmount:
+          $ref: '#/components/schemas/Money'
+        statusUpdatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-09T09:30:00+07:00'
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        ownerUserId:
+          $ref: '#/components/schemas/DbId'
+        quoteRequestId:
+          $ref: '#/components/schemas/DbId'
+        sender:
+          $ref: '#/components/schemas/ContactAddress'
+        receiver:
+          $ref: '#/components/schemas/ContactAddress'
+        parcel:
+          $ref: '#/components/schemas/Parcel'
+        payer:
+          type: string
+          enum:
+          - SHOP
+          - RECEIVER
+        selectedRate:
+          $ref: '#/components/schemas/Rate'
+        cod:
+          $ref: '#/components/schemas/CodInfo'
+        tracking:
+          $ref: '#/components/schemas/TrackingSummary'
+        bookingAttempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingAttemptSummary'
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - vietgoTrackingCode
+      - carrierTrackingCode
+      - carrier
+      - rateId
+      - bookingKey
+      - bookingStatus
+      - shipmentStatus
+      - confirmedShippingFee
+      - confirmedTotalFee
+      - codAmount
+      - statusUpdatedAt
+      - createdAt
+      - ownerUserId
+      - quoteRequestId
+      - sender
+      - receiver
+      - parcel
+      - payer
+      - selectedRate
+      - cod
+      - tracking
+      - bookingAttempts
+      - updatedAt
+      description: Chi tiết từ shipments snapshot, rate_requests/parcels, rates, booking_attempts và COD/tracking.
+        Không suy luận shipmentStatus hoặc COD khi booking còn PENDING/UNKNOWN.
+    BookingVerificationInput:
+      type: object
+      properties:
+        method:
+          type: string
+          enum:
+          - CARRIER_LOOKUP
+          - MANUAL_EVIDENCE
+        confirmedOutcome:
+          type: string
+          enum:
+          - SUCCESS
+          - FAILED
+          description: Chỉ với MANUAL_EVIDENCE; CARRIER_LOOKUP do backend kết luận.
+        carrierTrackingCode:
+          type: string
+          maxLength: 100
+          description: Bắt buộc khi MANUAL_EVIDENCE xác nhận SUCCESS.
+        carrierReference:
+          type: string
+          maxLength: 100
+        evidenceNote:
+          type: string
+          minLength: 1
+          description: Bắt buộc khi MANUAL_EVIDENCE; ghi nguồn và căn cứ hãng xác nhận.
+      required:
+      - method
+      description: Chỉ áp dụng shipment bookingStatus UNKNOWN. CARRIER_LOOKUP chỉ tra cứu carrier, không tạo booking.
+        MANUAL_EVIDENCE cần confirmedOutcome và evidenceNote; SUCCESS cần mã vận đơn hãng hợp lệ.
+    BookingVerificationResult:
+      type: object
+      properties:
+        verificationStatus:
+          type: string
+          enum:
+          - CONFIRMED_CREATED
+          - CONFIRMED_NOT_CREATED
+          - UNRESOLVED
+        method:
+          type: string
+          enum:
+          - CARRIER_LOOKUP
+          - MANUAL_EVIDENCE
+        shipment:
+          $ref: '#/components/schemas/ShipmentDetail'
+        verifiedAt:
+          $ref: '#/components/schemas/DateTime'
+        evidenceReference:
+          type: string
+          nullable: true
+        message:
+          type: string
+      required:
+      - verificationStatus
+      - method
+      - shipment
+      - verifiedAt
+      - evidenceReference
+      - message
+    PageTrackingEvents:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackingEvent'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    PageTemplates:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Template'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    PagePlans:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Plan'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    PageOccurrences:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Occurrence'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    PageIntegrationIssues:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationIssue'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total

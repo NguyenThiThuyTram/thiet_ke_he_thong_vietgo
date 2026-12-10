@@ -186,7 +186,7 @@
 - **E4 – Không có quyền truy cập:** Từ chối quản lý mẫu/kế hoạch của tài khoản khác.
 - **E5 – Kế hoạch đã tạm dừng/hủy:** Không tạo nháp mới cho kỳ bị chặn.
 
-**Business Rules / NFR:** RepeatBox chỉ lập lịch và tạo bản nháp P1; không tự đặt vận đơn GHN/GHTK, không giữ giá báo cũ, không tạo kỳ/bản nháp trùng. Scheduler là thành phần nội bộ, không phải actor ngoài hệ thống.
+**Business Rules / NFR:** RepeatBox chỉ lập lịch và tạo bản nháp P1; không tự đặt vận đơn GHN/GHTK, không giữ giá báo cũ, không tạo kỳ/bản nháp trùng. Khi người gửi xác nhận UC-02 cho một kỳ, VietGo kiểm tra quyền sở hữu, báo giá thuộc đúng kỳ và khớp bản nháp hiện tại; kỳ đã có booking `PENDING`, `UNKNOWN` hoặc `SUCCESS` không được phát sinh booking mới. Scheduler là thành phần nội bộ, không phải actor ngoài hệ thống.
 
 ---
 
@@ -205,28 +205,29 @@
 ### Main Flow
 
 1. Người gửi mở danh sách vận đơn, chọn vận đơn cần khiếu nại và nhấn **Tạo khiếu nại**.
-2. Người gửi chọn loại vấn đề (`DELAYED`, `LOST`, `DAMAGED`, `OTHER`), nhập mô tả và đính kèm chứng từ nếu có.
-3. VietGo xác thực tài khoản, kiểm tra quyền sở hữu vận đơn, dữ liệu bắt buộc, định dạng/kích thước file và yêu cầu gửi trùng.
-4. VietGo tạo ticket trong `complaint_tickets` với trạng thái `OPEN`, ghi lịch sử khởi tạo và trả mã ticket VietGo cho người gửi.
-5. Nhân viên CSKH tiếp nhận, phân loại và chuyển ticket sang trạng thái `IN_REVIEW`.
-6. Khi thông tin đầy đủ, CSKH chuyển tiếp khiếu nại đến hãng tương ứng: GHN qua Ticket API chính thức nếu có quyền hoặc GHTK qua kênh hỗ trợ thủ công.
-7. VietGo ghi nhận kết quả chuyển tiếp hợp lệ, lưu mã ticket hãng nếu được cấp và chuyển trạng thái sang `WAITING_CARRIER` khi chờ phản hồi.
-8. VietGo/CSKH tiếp nhận phản hồi từ hãng qua API/callback GHN (nếu được cấu hình) hoặc cập nhật thủ công phản hồi GHTK; lưu nội dung vào `complaint_history`.
-9. CSKH kiểm tra kết quả và cập nhật `RESOLVED` nếu đã giải quyết hoặc `REJECTED` nếu có kết quả từ chối.
-10. Khi xác nhận hoàn tất xử lý, CSKH chuyển ticket sang `CLOSED`; VietGo lưu lịch sử và hiển thị trạng thái, kết quả cho người gửi.
+2. Người gửi chọn loại vấn đề (`DELAYED`, `LOST`, `DAMAGED`, `OTHER`) và nhập mô tả; chứng từ được tải lên sau khi có ticket.
+3. VietGo xác thực tài khoản, kiểm tra quyền sở hữu vận đơn, dữ liệu ticket bắt buộc và yêu cầu gửi trùng.
+4. API tạo ticket lưu `complaint_tickets` ở trạng thái `OPEN` cùng lịch sử khởi tạo trong một giao dịch, rồi trả mã ticket VietGo.
+5. Nếu có chứng từ, người gửi gọi API upload riêng cho ticket đã tạo; VietGo kiểm tra quyền, định dạng PDF/JPG/JPEG/PNG, tối đa 5 MB/file và 5 file/ticket.
+6. Nhân viên CSKH tiếp nhận, phân loại và chuyển ticket sang trạng thái `IN_REVIEW`.
+7. Khi thông tin đầy đủ, CSKH chuyển tiếp khiếu nại đến hãng tương ứng: GHN qua Ticket API chính thức nếu có quyền; GHN thiếu quyền hoặc GHTK qua kênh hỗ trợ thủ công.
+8. VietGo ghi nhận kết quả chuyển tiếp hợp lệ, lưu mã ticket hãng nếu được cấp và chuyển trạng thái sang `WAITING_CARRIER` khi chờ phản hồi. `forwardingMethod` là phương thức dự kiến; kênh thực tế được ghi trong `complaint_history`.
+9. VietGo/CSKH tiếp nhận phản hồi từ hãng qua API/callback GHN (nếu được cấu hình) hoặc cập nhật thủ công phản hồi GHTK; lưu nội dung vào `complaint_history`.
+10. CSKH kiểm tra kết quả và cập nhật `RESOLVED` nếu đã giải quyết hoặc `REJECTED` nếu có kết quả từ chối.
+11. Khi xác nhận hoàn tất xử lý, CSKH chuyển ticket sang `CLOSED`; VietGo lưu lịch sử và hiển thị trạng thái, kết quả cho người gửi.
 
 ### Alternate Flow
 
-- **A1 — Thiếu thông tin/chứng từ:** Tại bước 5, CSKH yêu cầu bổ sung và chuyển ticket sang `WAITING_CUSTOMER`. Người gửi bổ sung thông tin/chứng từ; VietGo kiểm tra, lưu lịch sử và CSKH tiếp tục xử lý.
-- **A2 — Chuyển tiếp GHN:** Tại bước 6, khi có quyền API, VietGo gọi `POST /shiip/public-api/ticket/create`. Chỉ lưu mã ticket GHN khi có phản hồi hợp lệ. Việc phản hồi bổ sung, tra cứu hoặc nhận callback được thực hiện qua API tương ứng khi được hỗ trợ.
-- **A3 — Chuyển tiếp GHTK:** Tại bước 6, CSKH liên hệ kênh hỗ trợ chính thức của GHTK; ghi nhận kênh liên hệ, thời gian, nội dung trao đổi và mã tham chiếu nếu có. Không ghi nhận là đã tích hợp API GHTK.
+- **A1 — Thiếu thông tin/chứng từ:** Tại bước 6, CSKH yêu cầu bổ sung và chuyển ticket sang `WAITING_CUSTOMER`. Người gửi bổ sung thông tin qua ticket hoặc tải chứng từ bằng API riêng; VietGo kiểm tra, lưu lịch sử và CSKH tiếp tục xử lý.
+- **A2 — Chuyển tiếp GHN:** Tại bước 7, khi có quyền API, VietGo gọi `POST /shiip/public-api/ticket/create`. Chỉ lưu mã ticket GHN khi có phản hồi hợp lệ. Việc phản hồi bổ sung, tra cứu hoặc nhận callback được thực hiện qua API tương ứng khi được hỗ trợ.
+- **A3 — Chuyển tiếp GHTK:** Tại bước 7, CSKH liên hệ kênh hỗ trợ chính thức của GHTK; ghi nhận kênh liên hệ, thời gian, nội dung trao đổi và mã tham chiếu nếu có trong `complaint_history`. Không ghi nhận là đã tích hợp API GHTK.
 - **A4 — Người gửi theo dõi khiếu nại:** Người gửi mở danh sách/chi tiết ticket thuộc quyền sở hữu; VietGo hiển thị trạng thái và lịch sử xử lý. Khi được CSKH yêu cầu, người gửi có thể bổ sung chứng từ.
 - **A5 — Hãng chưa phản hồi:** Ticket duy trì `WAITING_CARRIER`; CSKH tiếp tục theo dõi, cập nhật lịch sử và không tự kết luận đã giải quyết.
 
 ### Exception Flow
 
 - **E1 — Không có quyền sở hữu vận đơn:** VietGo từ chối tạo hoặc xem ticket, không tiết lộ dữ liệu của tài khoản khác.
-- **E2 — Dữ liệu hoặc file không hợp lệ:** Thông báo rõ lý do, yêu cầu chỉnh sửa và không tạo ticket từ dữ liệu không hợp lệ.
+- **E2 — Dữ liệu ticket không hợp lệ:** Thông báo rõ lý do, yêu cầu chỉnh sửa và không tạo ticket từ dữ liệu không hợp lệ.
 - **E3 — Gửi yêu cầu trùng:** VietGo trả về ticket hiện hữu hoặc chặn yêu cầu gửi lặp; không tạo nhiều ticket cho cùng một lần gửi.
 - **E4 — GHN từ chối yêu cầu:** Giữ ticket VietGo, lưu phản hồi lỗi và thông báo CSKH xử lý tiếp; không ghi nhận hãng đã tiếp nhận.
 - **E5 — GHN timeout hoặc chưa xác định kết quả:** Giữ ticket VietGo, không tự đánh dấu tạo ticket hãng thành công và không tự gửi lại; cần tra cứu hoặc xác minh trước.
@@ -234,8 +235,9 @@
 - **E7 — GHTK chưa có API khiếu nại được xác minh:** CSKH chuyển tiếp thủ công qua kênh hỗ trợ chính thức và ghi lịch sử.
 - **E8 — Callback hoặc phản hồi lặp:** VietGo xử lý chống trùng, không ghi nhiều lịch sử cho cùng một sự kiện.
 - **E9 — Không lưu được ticket hoặc lịch sử:** VietGo thông báo thao tác chưa hoàn tất, ghi nhận lỗi và không trả kết quả tạo thành công khi dữ liệu chưa được lưu hợp lệ.
+- **E10 — Upload chứng từ không hợp lệ hoặc thất bại:** Từ chối file đó, thông báo lý do để người gửi tải lại qua API chứng từ; ticket đã tạo hợp lệ và lịch sử khởi tạo vẫn được giữ.
 
-**Business Rules / NFR:** Chỉ cho phép khiếu nại vận đơn thuộc quyền sở hữu; mỗi lần gửi yêu cầu hợp lệ tạo tối đa một ticket VietGo nhưng một vận đơn có thể có nhiều khiếu nại khác nhau. Ticket carrier ID có thể để trống. Trạng thái `ComplaintStatus` gồm `OPEN`, `IN_REVIEW`, `WAITING_CUSTOMER`, `WAITING_CARRIER`, `RESOLVED`, `REJECTED`, `CLOSED`, độc lập với `ShipmentStatus`, `BookingStatus` và COD. Không tự đóng ticket khi vận đơn `DELIVERED`, không tự bồi thường hoặc cam kết kết quả từ hãng. Mọi thao tác phải được phân quyền, bảo vệ chứng từ và lưu lịch sử có nguồn, người thực hiện, thời gian. NFR-06, NFR-07, NFR-08.
+**Business Rules / NFR:** Chỉ cho phép khiếu nại vận đơn thuộc quyền sở hữu; mỗi lần gửi yêu cầu hợp lệ tạo tối đa một ticket VietGo nhưng một vận đơn có thể có nhiều khiếu nại khác nhau. API tạo ticket và API upload chứng từ là hai giao dịch độc lập; upload thất bại không xóa ticket hợp lệ. `forwardingMethod` lưu phương thức dự kiến theo D03, còn kênh thực tế ghi trong `complaint_history.event_metadata.actual_forwarding_channel`. Ticket carrier ID có thể để trống. Trạng thái `ComplaintStatus` gồm `OPEN`, `IN_REVIEW`, `WAITING_CUSTOMER`, `WAITING_CARRIER`, `RESOLVED`, `REJECTED`, `CLOSED`, độc lập với `ShipmentStatus`, `BookingStatus` và COD. Không tự đóng ticket khi vận đơn `DELIVERED`, không tự bồi thường hoặc cam kết kết quả từ hãng. Mọi thao tác phải được phân quyền, bảo vệ chứng từ và lưu lịch sử có nguồn, người thực hiện, thời gian. NFR-06, NFR-07, NFR-08.
 
 **Traceability:** SI-14 → BR-09 → UR-15–UR-17 → FR-11–FR-14 → NFR-06–NFR-08 → AC-17–AC-23 → UC-06; BPMN WF-03; Sequence SEQ-03.
 
