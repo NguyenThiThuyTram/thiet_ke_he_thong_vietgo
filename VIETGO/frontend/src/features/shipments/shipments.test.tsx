@@ -1,0 +1,208 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/services/api-client'
+import { BookingFlow } from './BookingFlow'
+import { readConfirmation } from './booking-confirmation'
+import { ShipmentDetailPage } from './ShipmentDetailPage'
+import { ShipmentsPage } from './ShipmentsPage'
+import { formatMoney } from './shipment-display'
+import { createPreviewQuote, makePreviewShipment } from './shipment.fixtures'
+import { shipmentApiService, type ShipmentService } from './shipment.service'
+import type { BookingInput, BookingStatus, ShipmentFilters } from './shipment.types'
+
+const scope = 'mock:shop-session:11'
+const labels = {
+  SUCCESS: 'Tạo vận đơn thành công', FAILED: 'Tạo vận đơn thất bại',
+  PENDING: 'Đang xử lý yêu cầu', UNKNOWN: 'Đang xác minh kết quả tạo vận đơn',
+} as const
+
+function setup(status: BookingStatus = 'SUCCESS', scenario: 'success' | 'expired' = 'success') {
+  const clock = Date.now()
+  const quote = createPreviewQuote(scenario, clock)
+  quote.input.occurrenceId = '42'
+  const shipment = makePreviewShipment({ quote, rate: quote.result.rates[0]!, id: '901', status,
+    createdAt: new Date(clock).toISOString(), bookingKey: crypto.randomUUID() })
+  const service = {
+    book: vi.fn(async (input: BookingInput) => ({ ...shipment, bookingKey: input.bookingKey })),
+    detail: vi.fn(async () => shipment),
+    list: vi.fn(async ({ page, pageSize }: ShipmentFilters) => ({ page, pageSize, items: [shipment], total: 28 })),
+  } satisfies ShipmentService
+  return { quote, service, shipment }
+}
+
+function inPortal(view: ReactNode, entry = '/app/van-don') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false, gcTime: 0 } } })
+  return { ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}>{view}</MemoryRouter></QueryClientProvider>), client }
+}
+
+function bookingView(quote: ReturnType<typeof setup>['quote'], service: ShipmentService, initialRateId?: string) {
+  return <BookingFlow quote={quote} service={service} scope={scope} initialRateId={initialRateId}
+    onEditQuote={vi.fn()} onOpenShipments={vi.fn()} onOpenShipment={vi.fn()} />
+}
+
+beforeEach(() => sessionStorage.clear())
+
+describe('Booking flow', () => {
+  it('chặn Rate không khả dụng và Rate hết hạn, kể cả khi mở thẳng bước xác nhận', async () => {
+    const { quote, service } = setup('SUCCESS', 'expired')
+    const user = userEvent.setup()
+    const view = inPortal(bookingView(quote, service))
+    expect(screen.getByRole('button', { name: 'Chọn GHN Giao hàng tiêu chuẩn' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Chọn GHN Giao nhanh' })).toBeDisabled()
+    expect(screen.getAllByText('Hết hạn')).toHaveLength(2)
+    view.unmount()
+    inPortal(bookingView(quote, service, '31'))
+    const confirm = screen.getByRole('button', { name: 'Xác nhận tạo vận đơn' })
+    expect(confirm).toBeDisabled()
+    await user.click(confirm)
+    expect(service.book).not.toHaveBeenCalled()
+  })
+
+  it.each(Object.entries(labels))('hiển thị kết quả %s và chỉ gửi một lần', async (state, label) => {
+    const { quote, service } = setup(state as BookingStatus)
+    const user = userEvent.setup()
+    inPortal(bookingView(quote, service))
+    await user.click(screen.getByRole('button', { name: 'Chọn GHN Giao hàng tiêu chuẩn' }))
+    expect(screen.getByRole('heading', { name: 'Kiểm tra và xác nhận' })).toHaveFocus()
+    expect(screen.getByText('Shop Mộc Nhiên · 0900000001')).toBeInTheDocument()
+    expect(screen.getByText('Tiền thu hộ (COD)')).toBeInTheDocument()
+    await user.dblClick(screen.getByRole('button', { name: 'Xác nhận tạo vận đơn' }))
+    expect(await screen.findByText(label, { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText('Trạng thái tạo đơn')).toBeInTheDocument()
+    expect(screen.getByText('Mã vận đơn hãng')).toBeInTheDocument()
+    if (state === 'UNKNOWN') {
+      expect(screen.getByText('VietGo chưa xác định được kết quả tạo vận đơn từ hãng vận chuyển. Vui lòng kiểm tra lại trạng thái yêu cầu và không tạo lại đơn để tránh phát sinh vận đơn trùng.')).toBeInTheDocument()
+    }
+    expect(service.book).toHaveBeenCalledTimes(1)
+    expect(service.book.mock.calls[0]?.[0]).toMatchObject({ rateId: '31', occurrenceId: '42', bookingKey: expect.stringMatching(/^[\da-f-]{36}$/) })
+    if (state === 'PENDING' || state === 'UNKNOWN') {
+      await user.click(screen.getByRole('button', { name: 'Tải lại trạng thái' }))
+      expect(service.detail).toHaveBeenCalled()
+      expect(screen.queryByRole('button', { name: 'Gửi lại cùng yêu cầu' })).not.toBeInTheDocument()
+      expect(service.book).toHaveBeenCalledTimes(1)
+    }
+    if (state !== 'SUCCESS') expect(screen.queryByText('Tạo vận đơn thành công')).not.toBeInTheDocument()
+  })
+
+  it('giữ UUID và payload qua reload trước khi gửi và sau khi mất phản hồi', async () => {
+    const { quote, service } = setup('UNKNOWN')
+    const user = userEvent.setup()
+    service.book.mockRejectedValueOnce(new ApiError('network', 'offline'))
+    let view = inPortal(bookingView(quote, service))
+    await user.click(screen.getByRole('button', { name: 'Chọn GHN Giao hàng tiêu chuẩn' }))
+    const input = readConfirmation(scope, quote.result.id)?.input
+    expect(input).toBeDefined()
+    view.unmount()
+    view = inPortal(bookingView(quote, service))
+    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo vận đơn' }))
+    expect(await screen.findByRole('button', { name: 'Gửi lại cùng yêu cầu' })).toBeEnabled()
+    view.unmount()
+    inPortal(bookingView(quote, service))
+    expect(service.book).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu' }))
+    expect(await screen.findByText(labels.UNKNOWN, { selector: 'strong' })).toBeInTheDocument()
+    expect(service.book.mock.calls).toEqual([[input], [input]])
+  })
+
+  it('invalidate danh sách khi tạo booking và khi GET nhận kết luận xác minh mới', async () => {
+    const { quote, service, shipment } = setup('UNKNOWN')
+    const user = userEvent.setup()
+    const { client } = inPortal(bookingView(quote, service, '31'))
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo vận đơn' }))
+    expect(await screen.findByText(labels.UNKNOWN, { selector: 'strong' })).toBeInTheDocument()
+    const listQuery = { queryKey: ['shop-shipments', scope, 'list'] }
+    expect(invalidate).toHaveBeenCalledWith(listQuery)
+    invalidate.mockClear()
+    service.detail.mockResolvedValue({ ...shipment, bookingStatus: 'SUCCESS', carrierTrackingCode: 'GHN-VERIFIED' })
+    await user.click(screen.getByRole('button', { name: 'Tải lại trạng thái' }))
+    expect(await screen.findByText('GHN-VERIFIED')).toBeInTheDocument()
+    expect(invalidate).toHaveBeenCalledWith(listQuery)
+    expect(service.book).toHaveBeenCalledTimes(1)
+    invalidate.mockRestore()
+  })
+
+  it.each([
+    ['QUOTE_EXPIRED', 'Báo giá đã hết hạn. Vui lòng lấy báo giá mới.'],
+    ['RATE_NOT_BOOKABLE', 'Dịch vụ này không thể dùng để tạo vận đơn. Vui lòng chọn lại dịch vụ hoặc lấy báo giá mới.'],
+  ])('giữ lỗi %s qua reload và hướng về báo giá', async (code, message) => {
+    const { quote, service } = setup()
+    const user = userEvent.setup()
+    service.book.mockRejectedValueOnce(new ApiError('http', 'Request failed', 422, { error: { code } }))
+    const view = inPortal(bookingView(quote, service, '31'))
+    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo vận đơn' }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    const sent = readConfirmation(scope, quote.result.id)?.input
+    view.unmount()
+    inPortal(bookingView(quote, service, '31'))
+    expect(screen.getByText(message)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Về báo giá' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Gửi lại cùng yêu cầu' })).not.toBeInTheDocument()
+    expect(readConfirmation(scope, quote.result.id)?.input).toEqual(sent)
+    expect(service.book).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Danh sách và chi tiết', () => {
+  it('đổi trang, lọc đúng trường trong contract, tải rỗng và báo lỗi', async () => {
+    const { service } = setup()
+    const user = userEvent.setup()
+    service.list.mockResolvedValueOnce({ page: 1, pageSize: 20, items: [], total: 28 })
+    inPortal(<ShipmentsPage service={service} scope={scope} onCreate={vi.fn()} onOpenShipment={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: 'Sau' }))
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 2, pageSize: 20, carrier: undefined, shipmentStatus: undefined }))
+    expect(await screen.findByRole('columnheader', { name: 'Cước phí đã xác nhận' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Trạng thái vận chuyển' })).toBeInTheDocument()
+    service.list.mockResolvedValueOnce({ page: 1, pageSize: 20, items: [], total: 0 })
+    await user.selectOptions(screen.getByLabelText('Hãng vận chuyển'), 'GHTK')
+    expect(await screen.findByText('Không tìm thấy vận đơn phù hợp')).toBeInTheDocument()
+    service.list.mockRejectedValueOnce(new ApiError('network', 'offline'))
+    await user.selectOptions(screen.getByLabelText('Trạng thái vận chuyển'), 'DELIVERED')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải danh sách vận đơn')
+    expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 1, pageSize: 20, carrier: 'GHTK', shipmentStatus: 'DELIVERED' })
+  })
+
+  it('hiển thị dữ liệu thiếu, mở điểm nối Tracking chủ động và chuyển ID sang Khiếu nại', async () => {
+    const { service, shipment } = setup('UNKNOWN')
+    const renderTrackingHistory = vi.fn(() => <p>Timeline minh họa</p>)
+    const user = userEvent.setup()
+    inPortal(<ShipmentDetailPage id={shipment.id} service={service} scope={scope} onBack={vi.fn()} renderTrackingHistory={renderTrackingHistory} />)
+    expect(await screen.findByRole('heading', { name: 'Lịch sử đặt vận đơn' })).toBeInTheDocument()
+    expect(screen.getByText('Cập nhật trạng thái vận chuyển')).toBeInTheDocument()
+    expect(screen.getByText('Cập nhật lần cuối')).toBeInTheDocument()
+    expect(screen.getAllByText('Chưa có dữ liệu').length).toBeGreaterThan(3)
+    expect(screen.getByRole('link', { name: 'Tạo khiếu nại' })).toHaveAttribute('href', '/app/khieu-nai?shipmentId=901')
+    expect(renderTrackingHistory).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Xem lịch sử vận chuyển' }))
+    expect(screen.getByText('Timeline minh họa')).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary')).getByRole('heading', { name: 'Thông tin COD' })).toBeInTheDocument()
+    expect(formatMoney(null)).toBe('Chưa có dữ liệu')
+    expect(formatMoney('0')).toBe('0 ₫')
+    expect(formatMoney('9007199254740993').replace(/\D/g, '')).toBe('9007199254740993')
+  })
+})
+
+it('chuyển request đúng OpenAPI và giữ nguyên lỗi ở chế độ API', async () => {
+  const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    .mockResolvedValueOnce(new Response('{"error":{"code":"QUOTE_EXPIRED"}}', { status: 422 }))
+  try {
+    await shipmentApiService.list({ page: 2, pageSize: 20, shipmentStatus: 'DELIVERED', carrier: 'GHN' })
+    await shipmentApiService.detail('-11')
+    const input = { rateId: '31', occurrenceId: '42', bookingKey: crypto.randomUUID() }
+    await expect(shipmentApiService.book(input)).rejects.toMatchObject({ status: 422 })
+    const [listUrl, detailUrl, bookingUrl] = transport.mock.calls.map(([url]) => new URL(String(url)))
+    expect(listUrl!.pathname).toMatch(/\/shipments$/)
+    expect(Object.fromEntries(listUrl!.searchParams)).toEqual({ page: '2', pageSize: '20', carrier: 'GHN', shipmentStatus: 'DELIVERED' })
+    expect(detailUrl!.pathname).toMatch(/\/shipments\/-11$/)
+    expect(bookingUrl!.pathname).toMatch(/\/shipments\/bookings$/)
+    expect(transport.mock.calls[2]?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify(input) })
+    expect(transport).toHaveBeenCalledTimes(3)
+  } finally {
+    transport.mockRestore()
+  }
+})
