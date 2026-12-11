@@ -1,0 +1,52 @@
+✔ HTTP: real JWT/RBAC guards, DTO validation, authenticated owner and 201 contract (317.8841ms)
+▶ PostgreSQL 16 + real Quotes HTTP acceptance
+  ✔ HTTP 201/GET 200 and all six tables persist exact input and BigInt (341.8442ms)
+  ✔ JWT, USER role, ownership, invalid/missing ID and request validation over HTTP (105.8101ms)
+  ✔ GHN failure keeps the other carrier rate and persists both attempts (59.4945ms)
+  ✔ GHTK failure keeps the other carrier rate and persists both attempts (70.1475ms)
+  ✔ two failures →503, request/parcel/items/two FAILED attempts remain committed (57.8034ms)
+  ✔ NO_SERVICE →201 rates=[]; invalid carrier response does not become no-service (89.9905ms)
+  ✔ expired legacy database rows are not revived by GET (27.8595ms)
+  ✔ short carrier validity is preserved; missing total is not synthesized or selectable (62.0649ms)
+  ✔ unknown service is rejected without writing the shared carrier catalogue (63.5757ms)
+  ✔ two genuinely pending carrier calls time out around 10 seconds; HTTP 503 and persisted TIMEOUT rows (10138.0908ms)
+  ✔ existing unimplemented GHN/GHTK foundation adapters fail closed over real HTTP (102.2816ms)
+  ✔ RepeatBox ownership, draft mismatch and atomic rate_request_id linkage (275.2873ms)
+  ✔ RepeatBox carrier failures still commit request link; missing/skipped occurrence denied (189.8045ms)
+  ✔ RepeatBox booking PENDING blocks relinking even without shipment_id (183.2141ms)
+  ✔ RepeatBox booking UNKNOWN blocks relinking even without shipment_id (152.3195ms)
+  ✔ RepeatBox booking SUCCESS blocks relinking even without shipment_id (111.1114ms)
+  ✔ real concurrent quote transactions: row lock and serialization produce one 201 and one 409 (218.7922ms)
+  ✔ real FK and unique constraints reject inconsistent rates, with no duplicate rows (28.7332ms)
+✔ PostgreSQL 16 + real Quotes HTTP acceptance (16352.1377ms)
+ℹ PostgreSQL 16.16: request=1; parcels=1; items=1; attempts=2; rates=2; BigInt exact; fee/ETA null preserved
+ℹ Parallel carrier timeout over real HTTP/PostgreSQL: 10123ms; two TIMEOUT attempts committed
+ℹ pg_stat_activity observed 2 lock waiters; concurrent outcomes=[201,409]; occurrence links only committed winner
+✔ DTO valid input, nested validation and unknown fields (7.4959ms)
+✔ bigint IDs include negative demo IDs; reject invalid/overflow (0.6279ms)
+✔ fees preserve missing data; expiry capped at 15 minutes or shorter (0.3229ms)
+✔ invalid carrier fields rejected; valid siblings retained (0.5588ms)
+✔ both succeed (2.1611ms)
+✔ GHN fails (0.5355ms)
+✔ GHTK fails (0.6437ms)
+✔ both failures persist attempts before 503 without leaking error text (0.7739ms)
+✔ no service is successful empty result (0.4234ms)
+✔ both hanging adapters time out independently at 10 seconds and persist attempts (10011.7659ms)
+✔ serializable conflict maps to 409 without retrying carriers (2.0869ms)
+✔ Prisma adapter-pg raw-query serialization/deadlock map to conflict; other DB errors do not (0.7875ms)
+✔ ownership and expired legacy rates on GET (1.9584ms)
+✔ RepeatBox locks, checks draft, links request (4.7115ms)
+✔ RepeatBox rejects PENDING (0.9151ms)
+✔ RepeatBox rejects UNKNOWN (0.5478ms)
+✔ RepeatBox rejects SUCCESS (0.3201ms)
+✔ RepeatBox missing (0.4295ms)
+✔ RepeatBox foreign (0.5612ms)
+✔ RepeatBox draft changed (0.4388ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17938.8781

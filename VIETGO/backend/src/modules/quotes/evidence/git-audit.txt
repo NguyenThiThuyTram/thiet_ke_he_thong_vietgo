@@ -1,0 +1,7 @@
+﻿Branch: feature/quotes
+Only Quotes backend/frontend paths changed: PASS
+Forbidden .env/node_modules/dist/generated paths absent from diff: PASS
+Actual local development password/JWT secret absent from text diff: PASS
+git diff --check: PASS
+No staged content; files have intent-to-add only
+No commit, push, or PR created

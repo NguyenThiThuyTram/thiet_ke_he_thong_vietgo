@@ -1,0 +1,14 @@
+﻿Docker Engine 29.4.1
+NAME              IMAGE                COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+vietgo-postgres   postgres:16-alpine   "docker-entrypoint.s…"   postgres   12 minutes ago   Up 12 minutes (healthy)   127.0.0.1:5433->5432/tcp
+16.16
+
+> db:status
+> prisma migrate status
+
+Datasource "db": PostgreSQL database "vietgo", schema "public" at "127.0.0.1:5433"
+
+1 migration found in prisma/migrations
+
+Database schema is up to date!
+remaining_fixture_databases=0
