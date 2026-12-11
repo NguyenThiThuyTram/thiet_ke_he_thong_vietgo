@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
-const text = (max?: number) => max ? z.string().min(1, 'Vui lòng nhập thông tin').max(max) : z.string().min(1, 'Vui lòng nhập thông tin')
+const text = (max?: number) => {
+  const value = z.string().min(1, 'Vui lòng nhập thông tin').regex(/\S/u, 'Vui lòng nhập nội dung, không chỉ khoảng trắng')
+  return max ? value.max(max) : value
+}
 const money = z.string().regex(/^[0-9]+$/, 'Nhập số nguyên VND').refine(v => /^[0-9]+$/.test(v) && BigInt(v) <= 9223372036854775807n, 'Vượt giới hạn VND')
 const id = z.string().regex(/^-?[0-9]+$/).refine(v => /^-?[0-9]+$/.test(v) && BigInt(v) >= -9223372036854775808n && BigInt(v) <= 9223372036854775807n)
 const contact = z.object({ name: text(100), phone: text(20), address: text(), provinceCode: text(40), wardCode: text(40) }).strict()

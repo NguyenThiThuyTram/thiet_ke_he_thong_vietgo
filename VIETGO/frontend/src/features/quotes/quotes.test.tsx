@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QuotesPage } from './QuotesPage'
 import { canSelect, formatMoney, quoteInputSchema, type QuoteInput, type QuoteResult } from './schema'
 import * as service from './service'
+import { carrierStatusLabels, feeStatusLabels } from './presentation'
 
 const input: QuoteInput = { sender: { name: 'Sender', phone: '0900000001', address: 'Test A', provinceCode: '79', wardCode: '26734' },
   receiver: { name: 'Receiver', phone: '0900000002', address: 'Test B', provinceCode: '01', wardCode: '00001' },
@@ -21,6 +22,39 @@ function mount(onSelectRate = vi.fn(), initialInput: QuoteInput = input) {
 }
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
 describe('Quotes', () => {
+  it('rejects whitespace consistently without rewriting snapshot text', () => {
+    for (const side of ['sender', 'receiver'] as const) for (const key of ['name', 'phone', 'address', 'provinceCode', 'wardCode'] as const) {
+      expect(quoteInputSchema.safeParse({ ...input, [side]: { ...input[side], [key]: ' \t\n\u00a0' } }).success).toBe(false)
+    }
+    expect(quoteInputSchema.safeParse({ ...input, parcel: { ...input.parcel, items: [{ name: ' \t', quantity: 1 }] } }).success).toBe(false)
+    const padded = { ...input, sender: { ...input.sender, name: ' Sender ' } }
+    expect(quoteInputSchema.parse(padded)).toEqual(padded)
+  })
+  it('localizes every carrier/fee enum without modifying API values', () => {
+    expect(Object.keys(carrierStatusLabels)).toEqual(['PENDING', 'SUCCESS', 'NO_SERVICE', 'FAILED', 'TIMEOUT', 'INVALID_RESPONSE'])
+    expect(Object.keys(feeStatusLabels)).toEqual(['COMPLETE', 'PARTIAL', 'UNAVAILABLE'])
+    expect(carrierStatusLabels.TIMEOUT).toBe('Hết thời gian chờ')
+  })
+  it.each(['success-failed', 'success-no-service', 'failed-no-service', 'unavailable-rates', 'both-no-service'] as const)('renders truthful notices for %s', async scenario => {
+    const quote = result()
+    if (scenario === 'success-no-service') quote.attempts[1]!.status = 'NO_SERVICE'
+    if (scenario === 'failed-no-service') { quote.attempts[0]!.status = 'NO_SERVICE'; quote.rates = [] }
+    if (scenario === 'unavailable-rates') quote.rates[0]!.isAvailable = false
+    if (scenario === 'both-no-service') { quote.attempts.forEach(a => { a.status = 'NO_SERVICE' }); quote.rates = [] }
+    vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
+    mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await screen.findByRole('heading', { name: 'Kết quả báo giá' })
+    const canChoose = ['success-failed', 'success-no-service'].includes(scenario)
+    if (canChoose) expect(screen.getByText(/Bạn có thể chọn dịch vụ/)).toBeInTheDocument()
+    else expect(screen.queryByText(/Bạn có thể chọn dịch vụ/)).toBeNull()
+    if (canChoose) expect(screen.getByRole('button', { name: 'Chọn dịch vụ' })).toBeEnabled()
+    else screen.queryAllByRole('button', { name: 'Chọn dịch vụ' }).forEach(button => expect(button).toBeDisabled())
+    if (scenario === 'failed-no-service') { expect(screen.getByText('Chưa có báo giá để chọn')).toBeInTheDocument(); expect(screen.queryByText('Không có dịch vụ phù hợp')).toBeNull() }
+    if (scenario === 'both-no-service') expect(screen.getByText(/Cả hai hãng không có dịch vụ phù hợp/)).toBeInTheDocument()
+    if (scenario === 'unavailable-rates') expect(screen.getByText('Không có báo giá khả dụng')).toBeInTheDocument()
+    if (scenario === 'success-no-service') expect(screen.getByText('Chỉ một hãng có dịch vụ')).toBeInTheDocument()
+    expect(screen.queryByText(/GHN: SUCCESS|GHTK: FAILED|PARTIAL/)).toBeNull()
+  })
   it('validates nested data and exact bigint VND', () => {
     expect(quoteInputSchema.safeParse(input).success).toBe(true)
     expect(quoteInputSchema.safeParse({ ...input, sender: { ...input.sender, name: '' } }).success).toBe(false)
@@ -58,6 +92,7 @@ describe('Quotes', () => {
     expect(selected).toHaveBeenCalledWith(expect.objectContaining({ quoteId: '21', rateId: '42', isMock: true, input: expect.objectContaining({ codAmount: '0', payer: 'SHOP' }) }))
     fireEvent.change(screen.getByLabelText('COD (VND) *'), { target: { value: '1' } })
     expect(choose).toBeDisabled()
+    expect(screen.queryByText(/Bạn có thể chọn dịch vụ/)).toBeNull()
   })
   it('shows pending and errors without stale selectable quotes', async () => {
     let reject!: (reason: Error) => void
@@ -69,11 +104,13 @@ describe('Quotes', () => {
     expect(screen.queryByRole('button', { name: 'Chọn dịch vụ' })).not.toBeInTheDocument()
   })
   it('disables rate when it expires while page remains open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
     const quote = result(); quote.rates[0]!.expiresAt = new Date(Date.now() + 1500).toISOString()
     vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
     const choose = await screen.findByRole('button', { name: 'Chọn dịch vụ' })
     expect(choose).toBeEnabled()
+    vi.setSystemTime(Date.now() + 2000)
     await waitFor(() => expect(choose).toBeDisabled(), { timeout: 4000 })
     expect(screen.getByText(/Báo giá hết hạn/)).toBeInTheDocument()
   })

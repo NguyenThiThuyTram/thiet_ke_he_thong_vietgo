@@ -60,6 +60,26 @@ test('bigint IDs include negative demo IDs; reject invalid/overflow', () => {
   assert.equal(dbId('-9007199254740993'), -9007199254740993n);
   assert.throws(() => dbId('1x')); assert.throws(() => dbId('9223372036854775808'));
 });
+test('required contact/item fields reject whitespace without trimming meaningful data', async () => {
+  for (const side of ['sender', 'receiver'] as const) for (const key of ['name', 'phone', 'address', 'provinceCode', 'wardCode'] as const) {
+    const value = input(); value[side][key] = ' \t\n\u00a0';
+    assert.ok((await validate(plainToInstance(QuoteInputDto, value))).length > 0, `${side}.${key}`);
+  }
+  const blankItem = input(); blankItem.parcel.items![0].name = ' \t';
+  assert.ok((await validate(plainToInstance(QuoteInputDto, blankItem))).length > 0);
+  const padded = input(); padded.sender.name = ' Sender ';
+  const dto = plainToInstance(QuoteInputDto, padded); assert.equal((await validate(dto)).length, 0); assert.equal(dto.sender.name, ' Sender ');
+});
+test('normalized safe carrier error codes survive API mapping and persistence double', async () => {
+  for (const [status, code, expected] of [
+    ['TIMEOUT', 'CARRIER_TIMEOUT', 'CARRIER_TIMEOUT'], ['FAILED', 'CARRIER_INACTIVE', 'CARRIER_INACTIVE'],
+    ['FAILED', null, 'CARRIER_ERROR'], ['TIMEOUT', null, 'CARRIER_TIMEOUT'],
+    ['INVALID_RESPONSE', null, 'INVALID_RESPONSE'], ['FAILED', 'unsafe token=fixture', 'CARRIER_ERROR'],
+  ] as const) {
+    const h = harness({ status, errorCode: code, rates: [], rawReference: null }, success());
+    const q = await h.service.create('7', input()); assert.equal(q.attempts[0].errorCode, expected); assert.equal(h.attempts[0].error_code, expected);
+  }
+});
 test('fees preserve missing data; expiry capped at 15 minutes or shorter', () => {
   assert.equal(feeStatus([null, null, null, null]), 'UNAVAILABLE');
   assert.equal(feeStatus(['1', null, null, '1']), 'PARTIAL'); assert.equal(feeStatus(['1', '0', '0', '1']), 'COMPLETE');

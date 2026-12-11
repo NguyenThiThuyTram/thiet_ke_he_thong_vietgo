@@ -2,14 +2,14 @@ import { Type } from 'class-transformer';
 import { IsArray, IsDefined, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Matches, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 
 export class ContactDto {
-  @IsString() @MinLength(1) @MaxLength(100) name!: string;
-  @IsString() @MinLength(1) @MaxLength(20) phone!: string;
-  @IsString() @MinLength(1) address!: string;
-  @IsString() @MinLength(1) @MaxLength(40) provinceCode!: string;
-  @IsString() @MinLength(1) @MaxLength(40) wardCode!: string;
+  @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(100) name!: string;
+  @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(20) phone!: string;
+  @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) address!: string;
+  @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(40) provinceCode!: string;
+  @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(40) wardCode!: string;
 }
 export class ParcelItemDto {
-  @IsString() @MinLength(1) @MaxLength(255) name!: string;
+  @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(255) name!: string;
   @IsInt() @Min(1) quantity!: number;
   @IsOptional() @Matches(/^[0-9]+$/) price?: string | null;
   @IsOptional() @IsString() @MaxLength(100) code?: string | null;

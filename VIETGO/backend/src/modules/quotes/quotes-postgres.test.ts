@@ -30,12 +30,14 @@ function address() { return { sender_name: input.sender.name, sender_phone: inpu
 function success(): CarrierRateResult { return { status: 'SUCCESS', errorCode: null, rawReference: null, rates: [{ serviceCode: 'QUOTES-ACCEPTANCE', serviceName: 'Acceptance fixture (not live carrier)',
   shippingFeeVnd: '30000', surchargeFeeVnd: null, serviceFeeVnd: null, totalFeeVnd: '9007199254740993', etaMinDays: null, etaMaxDays: null,
   etaExpectedAt: null, available: true, carrierRateId: null, carrierExpiresAt: null }] }; }
-const modes: Record<CarrierCode, 'success' | 'fail' | 'none' | 'invalid' | 'timeout' | 'short' | 'missing-total' | 'foundation' | 'unknown-service'> = { GHN: 'success', GHTK: 'success' };
+const modes: Record<CarrierCode, 'success' | 'fail' | 'none' | 'invalid' | 'timeout' | 'short' | 'missing-total' | 'foundation' | 'unknown-service' | 'normalized-timeout' | 'unsafe-error' | 'missing-error'> = { GHN: 'success', GHTK: 'success' };
 function adapter(carrier: CarrierCode): CarrierAdapter { return { carrier, getRates: async request => {
   const mode = modes[carrier];
   if (mode === 'foundation') return (carrier === 'GHN' ? new GhnAdapter() : new GhtkAdapter()).getRates(request);
   if (mode === 'fail') throw new Error('carrier error - do not expose');
   if (mode === 'timeout') return new Promise(() => {});
+  if (mode === 'normalized-timeout') return { status: 'TIMEOUT', rates: [], errorCode: 'CARRIER_TIMEOUT', rawReference: null };
+  if (mode === 'unsafe-error' || mode === 'missing-error') return { status: 'FAILED', rates: [], errorCode: mode === 'unsafe-error' ? 'unsafe token=fixture' : null, rawReference: null };
   if (mode === 'none') return { status: 'NO_SERVICE', rates: [], errorCode: null, rawReference: null };
   const result = success();
   if (mode === 'invalid') result.rates[0].totalFeeVnd = '-1';
@@ -117,6 +119,24 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
       modes[carrier] = 'fail'; const q = await read(await post()); assert.equal(q.rates.length, 1);
       assert.equal(q.attempts.find(a => a.carrier === carrier)!.status, 'FAILED'); assert.equal(q.rates[0].isAvailable, true); modes[carrier] = 'success';
     });
+    await t.test('safe error codes retained in POST, GET and real DB; unsafe/missing codes replaced', async () => {
+      for (const [mode, expected] of [['normalized-timeout', 'CARRIER_TIMEOUT'], ['unsafe-error', 'CARRIER_ERROR'], ['missing-error', 'CARRIER_ERROR']] as const) {
+        modes.GHN = mode; const q = await read(await post());
+        assert.equal(q.attempts.find(a => a.carrier === 'GHN')!.errorCode, expected);
+        const loaded = await read(await get(q.id), 200); assert.equal(loaded.attempts.find(a => a.carrier === 'GHN')!.errorCode, expected);
+        const attempts = await store.quoteAttempts.findMany({ where: { rate_request_id: BigInt(q.id) }, include: { relation_carrier_id: true } });
+        assert.equal(attempts.find(a => a.relation_carrier_id.carrier_code === 'GHN')!.error_code, expected);
+      }
+      modes.GHN = 'success';
+    });
+    await t.test('HTTP whitespace validation rejects all required fields without creating records', async () => {
+      const count = await store.rateRequests.count();
+      for (const side of ['sender', 'receiver'] as const) for (const key of ['name', 'phone', 'address', 'provinceCode', 'wardCode'] as const) {
+        assert.equal((await post({ ...input, [side]: { ...input[side], [key]: ' \t\u00a0' } })).status, 400);
+      }
+      assert.equal((await post({ ...input, parcel: { ...input.parcel, items: [{ name: ' \t', quantity: 1 }] } })).status, 400);
+      assert.equal(await store.rateRequests.count(), count);
+    });
     await t.test('two failures →503, request/parcel/items/two FAILED attempts remain committed', async () => {
       modes.GHN = modes.GHTK = 'fail'; const response = await post(); assert.equal(response.status, 503);
       assert.equal((await response.json() as { error: { code: string } }).error.code, 'CARRIERS_UNAVAILABLE');
@@ -152,7 +172,9 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
       modes.GHN = modes.GHTK = 'timeout'; const started = Date.now(); const response = await post();
       assert.equal(response.status, 503); const elapsed = Date.now() - started; assert.ok(elapsed >= 9900 && elapsed < 15000);
       const row = await store.rateRequests.findFirstOrThrow({ orderBy: { rate_request_id: 'desc' }, include: { quote_attempts_rate_request_id: true } });
-      assert.ok(row.quote_attempts_rate_request_id.every(a => a.request_status === 'TIMEOUT' && a.completed_at !== null));
+      assert.ok(row.quote_attempts_rate_request_id.every(a => a.request_status === 'TIMEOUT' && a.error_code === 'CARRIER_TIMEOUT' && a.completed_at !== null));
+      const loaded = await read(await get(row.rate_request_id.toString()), 200);
+      assert.ok(loaded.attempts.every(a => a.errorCode === 'CARRIER_TIMEOUT'));
       t.diagnostic(`Parallel carrier timeout over real HTTP/PostgreSQL: ${elapsed}ms; two TIMEOUT attempts committed`);
       modes.GHN = modes.GHTK = 'success';
     });
@@ -181,6 +203,14 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
       assert.equal((await post({ ...input, occurrenceId: '9223372036854775807' })).status, 404);
       await store.repeatOccurrences.update({ where: { occurrence_id: occ.occurrence_id }, data: { occurrence_status: 'SKIPPED' } });
       assert.equal((await post(body)).status, 409);
+    });
+    await t.test('RepeatBox padded valid text remains exact; no automatic trimming or snapshot migration', async () => {
+      const occ = await occurrence(); const padded = { ...input, sender: { ...input.sender, name: ' Quotes Test Sender ' } };
+      await store.repeatOccurrences.update({ where: { occurrence_id: occ.occurrence_id }, data: { draft_snapshot: JSON.parse(JSON.stringify(padded)) } });
+      const q = await read(await post({ ...padded, occurrenceId: occ.occurrence_id.toString() }));
+      assert.equal((await store.rateRequests.findUniqueOrThrow({ where: { rate_request_id: BigInt(q.id) } })).sender_name, padded.sender.name);
+      assert.equal((await post({ ...input, occurrenceId: occ.occurrence_id.toString() })).status, 422);
+      assert.deepEqual((await store.repeatOccurrences.findUniqueOrThrow({ where: { occurrence_id: occ.occurrence_id } })).draft_snapshot, padded);
     });
     for (const status of ['PENDING', 'UNKNOWN', 'SUCCESS']) await t.test(`RepeatBox booking ${status} blocks relinking even without shipment_id`, async () => {
       const occ = await occurrence(); const body = { ...input, occurrenceId: occ.occurrence_id.toString() }; const q = await read(await post(body));

@@ -33,7 +33,7 @@ Props:
 
 `useQuote(quoteId)` hỗ trợ GET và `getQuote` kiểm tra Zod runtime. QuotesPage tạo báo giá mới trong phiên, chưa có yêu cầu khôi phục quote qua URL. Mock GET chỉ đọc quote đã tạo trong cùng phiên module.
 
-Hiện không có nguồn địa chỉ dùng chung; form cho nhập provinceCode/wardCode đã xác minh, không bịa danh mục. 11 unit/component/service test đạt, lint feature/typecheck/build đạt. Chrome acceptance 12 tình huống đạt, 12 ảnh thật ở [evidence](./evidence/README.md). Backend đã qua PostgreSQL/HTTP thật; carrier live vẫn chưa sẵn sàng.
+Hiện không có nguồn địa chỉ dùng chung; form cho nhập provinceCode/wardCode đã xác minh, không bịa danh mục. Sau review: 18/18 unit/component/service test, lint feature/typecheck/build đạt. `presentation.ts` Việt hóa trạng thái và thông báo, giữ DTO enum gốc. Validation chặn whitespace-only nhưng không trim snapshot. Kết quả lịch sử 11 test/12 browser scenario giữ nguyên ở [evidence](./evidence/README.md); kết quả/ảnh mới ở `evidence/review-feedback/`. Backend đã qua PostgreSQL/HTTP thật; carrier live vẫn chưa sẵn sàng. Commit cơ sở 0f8ab61 đã push; chưa mở PR, chưa merge.
 
 Browser script không thêm dependency vào package/lockfile. Cài Playwright trong thư mục tạm, dùng Chrome có sẵn:
 
@@ -45,3 +45,5 @@ node src/features/quotes/browser.acceptance.mjs
 ```
 
 Khởi động Vite tại cổng 5178 trước (`npm.cmd run dev -- --port 5178 --strictPort`) nếu chưa chạy. Browser scenario chỉ intercept module service trong page **mock mode** để tái tạo partial/loading/expiry/error; form, React Query, UI/DOM và browser đều thực. Case default mock và Booking callback dùng service mock hiện có, không intercept. Không dùng ảnh này để tuyên bố báo giá từ GHN/GHTK thật.
+
+Để giữ nguyên bằng chứng lịch sử khi chạy review: đặt `$env:QUOTES_EVIDENCE_DIR=Join-Path (Get-Location) 'src/features/quotes/evidence/review-feedback'` trước khi chạy browser script. Node hiện vẫn 24.13.0; xem hướng dẫn runtime trong HANDOVER backend, chưa đáp ứng README `>=24.14.1 <25`.

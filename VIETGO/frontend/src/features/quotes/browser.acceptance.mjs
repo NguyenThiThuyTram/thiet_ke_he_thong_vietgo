@@ -12,7 +12,7 @@ import console from 'node:console'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 const { chromium } = await import(process.env.QUOTES_PLAYWRIGHT_PATH ? pathToFileURL(path.join(process.env.QUOTES_PLAYWRIGHT_PATH, 'index.mjs')).href : 'playwright')
 const base = process.env.QUOTES_PREVIEW_URL || 'http://127.0.0.1:5178/src/features/quotes/preview.html'
-const evidence = path.join(path.dirname(fileURLToPath(import.meta.url)), 'evidence')
+const evidence = process.env.QUOTES_EVIDENCE_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'evidence')
 const checks = []
 const consoleErrors = []
 let browser
@@ -29,8 +29,8 @@ export async function createQuote() {
   ${scenario === 'loading' ? 'await new Promise(resolve => setTimeout(resolve, 2200));' : ''}
   ${scenario === 'error' ? "throw new ApiError('http', 'Acceptance fixture: both carriers unavailable', 503);" : ''}
   const now = Date.now();
-  const rate = {id:'42',carrier:'GHN',serviceCode:'TEST',serviceName:'Dịch vụ kiểm thử trình duyệt',shippingFee:'30000',surchargeFee:null,serviceFee:null,totalFee:'30000',feeDataStatus:'PARTIAL',etaMinDays:null,etaMaxDays:null,etaExpectedAt:null,isAvailable:true,quotedAt:new Date(now).toISOString(),expiresAt:new Date(now+${scenario === 'expired' ? '1800' : '900000'}).toISOString()};
-  return {id:'21',createdAt:new Date(now).toISOString(),attempts:[{carrier:'GHN',status:'${scenario === 'empty' ? 'NO_SERVICE' : 'SUCCESS'}',errorCode:null,isMock:true},{carrier:'GHTK',status:'${scenario === 'empty' ? 'NO_SERVICE' : 'FAILED'}',errorCode:${scenario === 'empty' ? 'null' : "'CARRIER_ERROR'"},isMock:true}],rates:${scenario === 'empty' ? '[]' : "[rate,{...rate,id:'43',serviceCode:'UNAVAILABLE',serviceName:'Dịch vụ không khả dụng',isAvailable:false,totalFee:null}]"}};
+  const rate = {id:'42',carrier:'GHN',serviceCode:'TEST',serviceName:'Dịch vụ kiểm thử trình duyệt',shippingFee:'30000',surchargeFee:null,serviceFee:null,totalFee:'30000',feeDataStatus:'PARTIAL',etaMinDays:null,etaMaxDays:null,etaExpectedAt:null,isAvailable:${scenario === 'unavailable-rates' ? 'false' : 'true'},quotedAt:new Date(now).toISOString(),expiresAt:new Date(now+${scenario === 'expired' ? '1800' : '900000'}).toISOString()};
+  return {id:'21',createdAt:new Date(now).toISOString(),attempts:[{carrier:'GHN',status:'${['empty', 'failed-no-service'].includes(scenario) ? 'NO_SERVICE' : 'SUCCESS'}',errorCode:null,isMock:true},{carrier:'GHTK',status:'${['empty', 'success-no-service'].includes(scenario) ? 'NO_SERVICE' : 'FAILED'}',errorCode:${['empty', 'success-no-service'].includes(scenario) ? 'null' : "'CARRIER_ERROR'"},isMock:true}],rates:${['empty', 'failed-no-service'].includes(scenario) ? '[]' : "[rate,{...rate,id:'43',serviceCode:'UNAVAILABLE',serviceName:'Dịch vụ không khả dụng',isAvailable:false,totalFee:null}]"}};
 }
 export async function getQuote() { throw new Error('Not used by browser fixture'); }`
 }
@@ -98,13 +98,31 @@ async function check(name, run) { await run(); checks.push({ name, status: 'PASS
   })
   await check('empty service result is distinct from carrier errors', async () => {
     const page = await pageFor('empty'); await fill(page); await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
-    await page.getByText('Không có dịch vụ phù hợp').waitFor(); assert.equal(await page.getByRole('button', { name: 'Chọn dịch vụ' }).count(), 0)
+    await page.getByText('Không có dịch vụ phù hợp', { exact: true }).waitFor(); assert.equal(await page.getByRole('button', { name: 'Chọn dịch vụ' }).count(), 0)
     await screenshot(page, 'no-service.png'); await page.close()
   })
   await check('503 error displayed, no selectable result or silent fallback', async () => {
     const page = await pageFor('error'); await fill(page); await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
     await page.getByText('Hai hãng hiện không khả dụng').waitFor(); assert.equal(await page.getByRole('button', { name: 'Chọn dịch vụ' }).count(), 0)
     await screenshot(page, 'carriers-error.png'); await page.close()
+  })
+  await check('whitespace-only contact rejected without requesting quote', async () => {
+    const page = await pageFor(); await fill(page); await page.locator('[id="sender.name"]').fill('   ')
+    await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
+    await page.getByText('Vui lòng nhập nội dung, không chỉ khoảng trắng').waitFor()
+    assert.equal(await page.getByRole('heading', { name: 'Kết quả báo giá' }).count(), 0)
+    await screenshot(page, 'whitespace-validation.png'); await page.close()
+  })
+  for (const scenario of ['success-no-service', 'failed-no-service', 'unavailable-rates']) await check(`review notice: ${scenario}`, async () => {
+    const page = await pageFor(scenario); await fill(page); await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
+    await page.getByRole('heading', { name: 'Kết quả báo giá' }).waitFor()
+    const title = scenario === 'success-no-service' ? 'Chỉ một hãng có dịch vụ' : scenario === 'failed-no-service' ? 'Chưa có báo giá để chọn' : 'Không có báo giá khả dụng'
+    await page.getByText(title, { exact: true }).waitFor()
+    const choices = page.getByRole('button', { name: 'Chọn dịch vụ' })
+    if (scenario === 'success-no-service') assert.ok(await choices.first().isEnabled())
+    else { for (let i = 0; i < await choices.count(); i++) assert.ok(await choices.nth(i).isDisabled()); assert.equal(await page.getByText(/Bạn có thể chọn dịch vụ/).count(), 0) }
+    assert.equal(await page.getByText(/GHN: SUCCESS|GHTK: FAILED|PARTIAL/).count(), 0)
+    await screenshot(page, `${scenario}.png`); await page.close()
   })
   assert.deepEqual(consoleErrors, [])
   await fs.writeFile(path.join(evidence, 'browser-results.json'), JSON.stringify({ executedAt: new Date().toISOString(), browser: browser.version(), mode: 'mock preview; scenario service module intercepted only in browser test', checks, consoleErrors }, null, 2))

@@ -1,6 +1,9 @@
 # Nghiệm thu UC-01 — bằng chứng ngày 11/12/2026
 
-Kết quả cuối: [40/40 backend tests, 0 skip](./evidence/backend-results.txt), 11/11 frontend unit/component/service tests, [12/12 Chrome scenarios](../../../../frontend/src/features/quotes/evidence/browser-results.json). PostgreSQL 16.16 và Chrome 158.0.8127.108 thực. Carrier responses trong test được kiểm soát bằng double, không phải API GHN/GHTK live.
+Kết quả sau review GitHub: [45/45 backend tests, 0 skip](./evidence/review-feedback-backend-results.txt), [18/18 frontend tests](../../../../frontend/src/features/quotes/evidence/review-feedback/frontend-results.json), typecheck/build hai phía và lint frontend đạt. Mã lỗi an toàn được kiểm tra ở POST/GET/DB; whitespace validation đồng bộ, không trim hoặc đổi RepeatBox snapshot; 5 trường hợp thông báo và nhãn tiếng Việt được component-test. Chưa mở PR, chưa merge.
+Chrome sau review: [16/16 scenario và 16 ảnh mới](../../../../frontend/src/features/quotes/evidence/review-feedback/README.md); log/ảnh cũ giữ nguyên. Expiry, BigInt, ownership, RepeatBox, concurrency và callback đã chạy regression, không thay HTTP status/API enum.
+
+Kết quả lịch sử tại commit `0f8ab61`: [40/40 backend tests, 0 skip](./evidence/backend-results.txt), 11/11 frontend unit/component/service tests, [12/12 Chrome scenarios](../../../../frontend/src/features/quotes/evidence/browser-results.json). Giữ nguyên log/ảnh lịch sử. PostgreSQL 16.16 và Chrome 158.0.8127.108 thực. Carrier responses trong test được kiểm soát bằng double, không phải API GHN/GHTK live.
 
 | Tiêu chí | Kết quả | Bằng chứng thực tế |
 | --- | --- | --- |

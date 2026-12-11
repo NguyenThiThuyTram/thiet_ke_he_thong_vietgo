@@ -6,6 +6,7 @@ import { env } from '@/config/env'
 import { ApiError } from '@/services/api-client'
 import { canSelect, formatMoney, inputFingerprint, quoteInputSchema, type BookingSelection, type QuoteInput, type QuoteResult } from './schema'
 import { useCreateQuote } from './useQuotes'
+import { carrierStatusLabels, feeStatusLabels, quoteNotices } from './presentation'
 
 const emptyContact = { name: '', phone: '', address: '', provinceCode: '', wardCode: '' }
 export function QuotesPage({ initialInput, onSelectRate }: { initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void }) {
@@ -40,7 +41,6 @@ export function QuotesPage({ initialInput, onSelectRate }: { initialInput?: Quot
   })
   const changed = result ? inputFingerprint(currentInput) !== inputFingerprint(result.input) : false
   const quote = result?.quote
-  const failed = quote?.attempts.filter(a => ['FAILED', 'TIMEOUT', 'INVALID_RESPONSE'].includes(a.status)).length ?? 0
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-bold">Tạo vận đơn · Tra cứu cước</h1><p className="text-muted-foreground">Nhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.</p></div>
     {env.apiMode === 'mock' && <Alert title="Mock / Demo">Dữ liệu mô phỏng để kiểm tra giao diện, không phải giá carrier thật.</Alert>}
@@ -71,14 +71,13 @@ export function QuotesPage({ initialInput, onSelectRate }: { initialInput?: Quot
     {quote && <section aria-label="So sánh báo giá" className="space-y-4">
       <h2 className="text-xl font-semibold">Kết quả báo giá</h2>
       {changed && <Alert tone="warning" title="Thông tin gửi hàng đã thay đổi">Hãy lấy báo giá mới trước khi chọn dịch vụ.</Alert>}
-      {failed > 0 && <Alert tone="warning" title="Kết quả chưa đầy đủ">Một hãng đang gặp lỗi; bạn vẫn có thể chọn báo giá hợp lệ của hãng còn lại.</Alert>}
-      <div className="flex flex-wrap gap-3">{quote.attempts.map(a => <Badge key={a.carrier}>{a.carrier}: {a.status}{a.isMock ? ' · Mock / Demo' : ''}{a.errorCode ? ` · ${a.errorCode}` : ''}</Badge>)}</div>
-      {quote.rates.length === 0 && <Alert title="Không có dịch vụ phù hợp">Bạn có thể sửa thông tin và lấy báo giá mới.</Alert>}
+      {quoteNotices(quote, now, !changed && !!onSelectRate && !mutation.isPending).map(notice => <Alert key={notice.title} tone={notice.tone} title={notice.title}>{notice.message}</Alert>)}
+      <div className="flex flex-wrap gap-3">{quote.attempts.map(a => <Badge key={a.carrier}>{a.carrier}: {carrierStatusLabels[a.status]}{a.isMock ? ' · Mock / Demo' : ''}</Badge>)}</div>
       <div className="grid gap-4 lg:grid-cols-2">{quote.rates.map(rate => {
         const selectable = canSelect(rate, now)
         const mock = quote.attempts.some(a => a.carrier === rate.carrier && a.isMock)
         return <Card key={rate.id}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{rate.carrier} · {rate.serviceName}</h3>{mock && <Badge>Mock / Demo</Badge>}</div>
-          <dl className="my-4 grid grid-cols-2 gap-2 text-sm">{[['Phí vận chuyển', formatMoney(rate.shippingFee)], ['Phụ phí', formatMoney(rate.surchargeFee)], ['Phí dịch vụ', formatMoney(rate.serviceFee)], ['Tổng phí', formatMoney(rate.totalFee)], ['Dữ liệu phí', rate.feeDataStatus],
+          <dl className="my-4 grid grid-cols-2 gap-2 text-sm">{[['Phí vận chuyển', formatMoney(rate.shippingFee)], ['Phụ phí', formatMoney(rate.surchargeFee)], ['Phí dịch vụ', formatMoney(rate.serviceFee)], ['Tổng phí', formatMoney(rate.totalFee)], ['Dữ liệu phí', feeStatusLabels[rate.feeDataStatus]],
             ['ETA', rate.etaExpectedAt ? new Date(rate.etaExpectedAt).toLocaleString('vi-VN') : rate.etaMinDays !== null && rate.etaMaxDays !== null ? `${rate.etaMinDays}–${rate.etaMaxDays} ngày` : 'Chưa có dữ liệu ETA'],
             ['Hiệu lực đến', new Date(Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000)).toLocaleString('vi-VN')]].map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>
           <p className="mb-3 text-sm">{selectable ? 'Khả dụng' : now >= Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000) ? 'Báo giá hết hạn — hãy lấy báo giá mới' : 'Dịch vụ không khả dụng hoặc thiếu phí cần thiết'}</p>

@@ -3,6 +3,7 @@
 Ngày thực hiện: 11/12/2026 (Asia/Saigon). Nhánh: `feature/quotes`.
 Kết quả từng tiêu chí và liên kết bằng chứng: [ACCEPTANCE.md](./ACCEPTANCE.md).
 Nguồn nền tảng: `main` tại `b665bc4`, clone trực tiếp repository chính thức.
+Trạng thái: commit cơ sở `0f8ab612a583829aecc4421e8acb1969b4bbc6f4` đã push lên `origin/feature/quotes` và được review trên GitHub. Feedback được xử lý bổ sung trên cùng branch; chưa mở PR, chưa merge. Không thay Router/AppModule hoặc carrier adapter thật.
 Repository local: `C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO`; mã ứng dụng nằm trong thư mục con `VIETGO/` của repository.
 
 ## Phạm vi và trạng thái
@@ -90,7 +91,7 @@ RepeatBox kiểm tra cả shipment_id đã liên kết và booking qua rate_requ
 
 Port adapter hiện không truyền item price/code (chỉ name/quantity) và không có isMock/nguồn mock. Quotes vẫn lưu đủ price/code từ API vào DB; snapshot gửi adapter theo đúng port dùng chung. `description` tùy chọn ở OpenAPI nhưng bắt buộc string trong port: thiếu được chuyển thành chuỗi rỗng chỉ ở adapter request, không suy diễn nội dung. Không sửa port; nếu mock adapter server được bổ sung, nhóm trưởng phải thống nhất nguồn isMock trước khi sử dụng; hiện backend chỉ inject hai adapter thật/fail-closed và lưu is_mock=false.
 
-## Kết quả kiểm tra thực tế và giới hạn
+## Kết quả nghiệm thu lịch sử tại commit 0f8ab61
 
 - Dependencies frontend/backend cài bằng lockfile thành công, không đổi package/lockfile.
 - Prisma generate thành công; cần truy cập binaries.prisma.sh khi máy chưa có engine.
@@ -129,3 +130,18 @@ Unit/persistence doubles trước đây chỉ chứng minh orchestration và án
 Test carrier doubles chỉ kiểm soát mạng ngoài để tái tạo success/failure/timeout; không thay persistence/application/controller. Trường is_mock=false trong DB integration là nhánh service production, không phải bằng chứng carrier thật; fixture nằm trong database quotes_test_* rồi được xóa. Riêng test foundation adapter gọi đúng GhnAdapter/GhtkAdapter có sẵn, nhận 503 và hai FAILED attempts, không có thành công giả. Browser scenario thay service module **chỉ trong page mock-mode của test**, luôn có nhãn bằng chứng và Mock/Demo; không sửa apiClient hoặc thêm fallback production.
 
 Đã đạt nghiệp vụ Quotes trong phạm vi adapter contract và harness độc lập. Chưa đạt nghiệm thu carrier live/end-to-end toàn hệ thống vì adapter thực, login UI, danh mục địa chỉ và tích hợp module/router chưa hoàn thành. Chưa kiểm tra screen reader hoặc đa trình duyệt; browser acceptance hiện chỉ Chrome.
+
+## Sau review GitHub: validation, lỗi carrier và thông báo
+
+`normalizeResult` không ghi đè errorCode bằng status. Chỉ giữ bốn mã ứng dụng đã xét an toàn: CARRIER_TIMEOUT, CARRIER_ERROR, INVALID_RESPONSE, CARRIER_INACTIVE. Mã thiếu/khác allowlist được thay bằng CARRIER_TIMEOUT cho TIMEOUT, INVALID_RESPONSE cho INVALID_RESPONSE, CARRIER_ERROR cho FAILED. Không dùng regex để coi một token bất kỳ là mã an toàn. Regression kiểm tra POST response, GET response và quote_attempts.error_code trong PostgreSQL thật; timeout do timer cũng được kiểm tra qua GET sau HTTP 503.
+
+Các trường bắt buộc contact và item.name dùng cùng điều kiện `/\S/u` ở class-validator và Zod. Không trim, không thay body hoặc cấu trúc JSON snapshot: chuỗi có nội dung với khoảng trắng đầu/cuối giữ nguyên và phải khớp draft chính xác. Test HTTP/DB chứng minh padded text được lưu nguyên, input bỏ khoảng trắng không khớp draft trả 422. Draft cũ chỉ có khoảng trắng không tự migrate; chủ module RepeatBox cần cho người dùng sửa trước khi quote.
+
+`presentation.ts` chỉ ánh xạ enum sang tiếng Việt và tạo thông báo theo attempts/rate khả dụng. Rate hợp lệ vẫn dùng canSelect (isAvailable, totalFee, expiresAt≤quotedAt+15 phút); dữ liệu form đổi, request pending hoặc chưa nối callback thì không mời chọn. FAILED+NO_SERVICE không bị thông báo sai rằng cả hai hãng không hỗ trợ. Enum/DTO/status HTTP giữ nguyên.
+
+Kết quả mới đã chạy: backend typecheck/build đạt; **45/45 test, 0 skip**, gồm 21 PostgreSQL/HTTP subtest + parent, 22 unit và 1 HTTP smoke. Frontend **18/18 test**, lint feature, typecheck/build đạt. [Log backend mới](./evidence/review-feedback-backend-results.txt), [JSON frontend mới](../../../../frontend/src/features/quotes/evidence/review-feedback/frontend-results.json). Log/ảnh gốc của commit cơ sở không bị sửa.
+Chrome thực sau review: **16/16 scenario đạt**, không pageerror. Đã xem ảnh FAILED+NO_SERVICE xác nhận nhãn tiếng Việt và không mời chọn khi không có rate; ảnh mới và các tổ hợp còn lại tại [evidence/review-feedback](../../../../frontend/src/features/quotes/evidence/review-feedback/README.md). Browser fixture vẫn chỉ chạy ở mock mode, không đại diện carrier live.
+
+Các test expiry/legacy expiry, giới hạn deadline hãng, BigInt, ownership/JWT/USER, RepeatBox locking/booking conflict và callback Booking đều đã chạy lại. Carrier live và tích hợp toàn hệ thống vẫn chưa đạt do dependency chưa sẵn sàng.
+
+Runtime đã kiểm tra: chỉ tìm thấy Node 24.13.0 tại `D:\Program Files\nodejs\node.exe`, thấp hơn `>=24.14.1 <25`; không tự cài Node, không đổi engines/package/lockfile. Người dùng cần tải bản Windows Node 24.x thỏa yêu cầu từ nguồn chính thức Node.js (MSI hoặc ZIP). Với ZIP, giải nén vào thư mục cá nhân, đưa thư mục chứa node.exe mới lên trước đường dẫn Node cũ trong PATH của terminal, mở terminal mới và chạy `Get-Command node -All`, `node --version`, `npm.cmd --version`. Xác nhận major=24 và phiên bản≥24.14.1 trước khi chạy lại các lệnh kiểm thử. Không chọn Node 25 hoặc đổi engines để né yêu cầu. Kết quả hiện tại chỉ xác nhận trên runtime 24.13.0, chưa chứng nhận runtime README.
