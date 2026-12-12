@@ -1,0 +1,27 @@
+{
+  "checkedAt": "2026-12-12T05:15:40.074Z",
+  "runtime": "Node v24.24.0 portable (system remains24.13.0)",
+  "backend": {
+    "tests": 70,
+    "passed": 70,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "buildCommand": "tsc -p tsconfig.json",
+    "lint": "NOT_CONFIGURED"
+  },
+  "frontend": {
+    "tests": 23,
+    "passed": 23,
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "lintExit": 0,
+    "lintScope": "src/features/quotes src/routes/router.tsx"
+  },
+  "browser": {
+    "mockScenarios": 16,
+    "passed": 16,
+    "live": "production quote4; both selectable; desktop/mobile; callbacks; no booking"
+  },
+  "note": "Initial backend build invocation used nonexistent tsconfig.build.json and failed; rerun using repository tsconfig.json passed. Historical logs preserved."
+}

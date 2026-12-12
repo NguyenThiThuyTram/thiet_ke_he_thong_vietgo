@@ -1,4 +1,32 @@
+> **B?n giao cu?i 12/12/2026:** xem [FINAL_HANDOVER.md](./FINAL_HANDOVER.md) cho tr?ng th?i hi?n h?nh, ma tr?n to?n b? UC-01, file d?ng chung, k?t qu? 70/70 backend +23/23 frontend +16/16 Chrome mock v? b?ng ch?ng production quote4 (GHN21001/GHTK23210). C?c ph?n ph?a d??i gi? nguy?n l?ch s?; kh?ng d?ng c?c m?c ch?a c? credential/ch?a t?ch h?p l?m tr?ng th?i hi?n t?i. Nh?nh b?n giao `feature/quotes-live-integration`; PR6 gi? nguy?n, ch?a m? PR t?ch h?p, ch?a merge.
+
 # Nghiệm thu UC-01 — bằng chứng ngày 11/12/2026
+
+## Đạt hai báo giá production cùng tuyến — 12/12/2026
+
+[Bằng chứng GHTK và đối chiếu đủ tiêu chí](./GHTK_LIVE_VERIFICATION.md): quoteId3 có GHN21001VND(rate3), GHTK23210VND(rate4), cả haidelivery/availability hợp lệ; haiSUCCESS,isMock=false. POST201/GET200 và DB/UI khớp, expiry<=15phút, callback chọn cả hai không tạoBooking. 20/20adapter+HTTP regression và23/23frontend đạt. **Đạt mục tiêu một tuyến so sánh live**, không tuyên bố AuthloginE2E/BookingFlow hoặc catalog toànquốc hoàn tất. TuyếnTrấnBiên vẫnNO_SERVICE theo response cũ; log không sửa. Xem ảnh và DBproof trong báo cáo mới; các blocker tổngGHTK/credential bên dưới thuộc lịch sử.
+
+## Production live mới nhất — 12/12/2026
+
+Sau khi bổ sung Đường Đồng Khởi: [quoteId2/rateId2 và DBproof](./evidence/production-dong-khoi-postgres-proof.json), GHN31501VND/GHTKNO_SERVICE; POST201/GET200 và lựa chọnGHN trênUI, bookingsForSelectedRate=0. [Ảnh mới nhất](../../../../frontend/src/features/quotes/evidence/production-live/dong-khoi/requested-live-result.png). Chưa đạt hai rate khả dụng; xem báo cáo live để phân biệt quoteId1 trước đó.
+
+Đạt: kết nối đọc tài khoản hai hãng; GHN quote thật31501VND; POST201/GET200, quoteId1/rateId1, DB phí khớp HTTP/UI, USER test session qua guard/ownership, callback chọn GHN không gọi Booking. GHTK HTTP200/success=true nhưng delivery=false cho tuyến Thủ Đức→Trấn Biên: NO_SERVICE, không giả rate. **Partial live**, chưa đạt hai rate hợp lệ. KhoGHN API vẫn địa chỉ/mã rỗng nên chưa xác minh kho tương đương. Xem [báo cáo/bằng chứng đầy đủ](./PRODUCTION_LIVE_RUN.md). Targeted regression16/16 backend+23/23 frontend, typecheck hai phía/frontend build+lint đạt. Bộ60 backend trước đó không được tuyên bố chạy lại ở lượt này. Credential đã có; Auth E2E/Booking/tổngGHTK/mappingreceiver vẫn mở.
+
+## Kết quả branch tích hợp — 12/12/2026
+
+- getRates GHN/GHTK, mapping resolver/config, AppModule/router: đã triển khai trên `feature/quotes-live-integration`, chưa commit/push; PR6 không thay đổi. Không còn chờ quyền sửa shared code.
+- Backend60/60 business tests: [37/37 compiled unit/HTTP/adapter](./evidence/live-integration-compiled-tests.txt), [23/23 PostgreSQL gồm22 tình huống con + parent](./evidence/live-integration-postgres-final.txt). Sau điều chỉnh margin deadline: [15/15 adapter + HTTP qua tsx](./evidence/live-adapter-http-final.txt). JWT test fixture là credential kiểm thử nội bộ, không phải đăng nhập E2E.
+- Readiness5/5; [Node24.24.0 được hỗ trợ, credential/catalog thiếu](./evidence/live-readiness-current.txt), [connection probe không gửi request](./evidence/live-connection-results.txt).
+- Frontend [19/19](../../../../frontend/src/features/quotes/evidence/live-integration-tests-passed.txt); typecheck/build hai phía đạt; lint feature/router0 lỗi; [frontend build log](../../../../frontend/src/features/quotes/evidence/live-integration-build.txt) có cảnh báo bundle>500kB, exit0.
+- Browser [16/16 mock regression](../../../../frontend/src/features/quotes/evidence/live-integration/mock-regression/browser-results.json); [4/4 main-route và HTTP401 thật](../../../../frontend/src/features/quotes/evidence/live-integration/browser-results.json). [Ảnh desktop validation](../../../../frontend/src/features/quotes/evidence/live-integration/main-validation-desktop.png), [API yêu cầu đăng nhập](../../../../frontend/src/features/quotes/evidence/live-integration/main-api-auth-required.png), [mobile390px](../../../../frontend/src/features/quotes/evidence/live-integration/main-mobile.png). Không có ảnh giá live.
+- Validation tsx và optional null RepeatBox đã sửa theo regression. Schema/API/snapshot giữ nguyên. Adapter/HTTPclient→DB đã kiểm tra bằng carrier transport double, không lấy isMock=false làm bằng chứng live.
+- Live GHN/GHTK, so sánh cùng shipment, DB giá nguồn hãng và đăng nhập→Booking: **chưa đạt/chờ credential, mapping và tích hợp Auth/Booking**. Tổng GHTK còn chờ căn cứ inclusive; GHN>=20kg còn thiếu metric item. Không có số giá thực để lập bảng.
+
+Lệnh/hướng dẫn đầy đủ: [LIVE_SETUP.md](./LIVE_SETUP.md). Các log lần đầu thất bại được giữ để truy vết lỗi đã sửa; đoạn trạng thái ngày11/12 và cập nhật khảo sát bên dưới là lịch sử.
+
+## Cập nhật 12/12/2026 — chưa nghiệm thu live
+
+[PR #6](https://github.com/NguyenThiThuyTram/thiet_ke_he_thong_vietgo/pull/6) đã mở tại HEAD `8fdc9b7401f2d75cbbdfc5e386cbb4e10aae73e5`, chưa merge. Trạng thái “chưa mở PR” bên dưới thuộc lịch sử. [LIVE_INTEGRATION.md](./LIVE_INTEGRATION.md) ghi nguồn chính thức, mapping cần duyệt và blocker. [Readiness tests/log](./evidence/live-readiness-results.txt): 5/5 đạt; kiểm tra env kết luận NOT_LIVE_VERIFIED, không phải carrier acceptance. Chưa chạy lại45/18/16; không có kết quả giá production/staging, DB rates nguồn hãng hoặc ảnh E2E live. Các tiêu chí live đều chờ credential, quyền sửa shared code và dependency; Node vẫn24.13.0. Không coi số test lịch sử là hoàn thành mục tiêu mới.
 
 Kết quả sau review GitHub: [45/45 backend tests, 0 skip](./evidence/review-feedback-backend-results.txt), [18/18 frontend tests](../../../../frontend/src/features/quotes/evidence/review-feedback/frontend-results.json), typecheck/build hai phía và lint frontend đạt. Mã lỗi an toàn được kiểm tra ở POST/GET/DB; whitespace validation đồng bộ, không trim hoặc đổi RepeatBox snapshot; 5 trường hợp thông báo và nhãn tiếng Việt được component-test. Chưa mở PR, chưa merge.
 Chrome sau review: [16/16 scenario và 16 ảnh mới](../../../../frontend/src/features/quotes/evidence/review-feedback/README.md); log/ảnh cũ giữ nguyên. Expiry, BigInt, ownership, RepeatBox, concurrency và callback đã chạy regression, không thay HTTP status/API enum.

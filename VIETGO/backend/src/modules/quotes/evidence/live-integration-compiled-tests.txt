@@ -1,0 +1,45 @@
+✔ GHN request mapping, fee total and official ETA units (41.4055ms)
+✔ GHN new address mapping avoids forwarding VietGo codes and leaves ETA null (1.6644ms)
+✔ GHTK uses names and grams; preserves missing total and ETA, never sums fee components (1.9905ms)
+✔ explicit verified GHTK inclusive-fee evidence permits direct total, not a sum (0.7192ms)
+✔ GHTK delivery false is NO_SERVICE (1.0693ms)
+✔ GHN genuine empty service array is NO_SERVICE (1.2906ms)
+✔ authentication and business failures never leak message or fall back to mock (3.1506ms)
+✔ invalid JSON, malformed response and unsafe numeric fees fail closed (1.6126ms)
+✔ string BigInt fees preserved exactly (0.7295ms)
+✔ unknown address, service mapping or credential never sends a carrier request (0.6739ms)
+✔ unmapped service does not invent or upsert a service code (0.6265ms)
+✔ absolute carrier deadline includes service discovery and fee, no retry (63.9018ms)
+✔ catalog rejects ambiguous duplicate mappings and missing provenance (1.1767ms)
+✔ other carrier operations remain unavailable (0.4276ms)
+✔ HTTP: real JWT/RBAC guards, DTO validation, authenticated owner and 201 contract (452.8065ms)
+✔ DTO valid input, nested validation and unknown fields (12.3485ms)
+✔ bigint IDs include negative demo IDs; reject invalid/overflow (0.9385ms)
+✔ required contact/item fields reject whitespace without trimming meaningful data (6.2803ms)
+✔ normalized safe carrier error codes survive API mapping and persistence double (6.0054ms)
+✔ fees preserve missing data; expiry capped at 15 minutes or shorter (0.2847ms)
+✔ invalid carrier fields rejected; valid siblings retained (0.273ms)
+✔ both succeed (0.4588ms)
+✔ GHN fails (0.3421ms)
+✔ GHTK fails (0.3663ms)
+✔ both failures persist attempts before 503 without leaking error text (0.7991ms)
+✔ no service is successful empty result (0.3207ms)
+✔ both hanging adapters time out independently at 10 seconds and persist attempts (10004.9598ms)
+✔ serializable conflict maps to 409 without retrying carriers (0.6736ms)
+✔ Prisma adapter-pg raw-query serialization/deadlock map to conflict; other DB errors do not (1.2097ms)
+✔ ownership and expired legacy rates on GET (2.5354ms)
+✔ RepeatBox locks, checks draft, links request (3.1677ms)
+✔ RepeatBox rejects PENDING (0.3768ms)
+✔ RepeatBox rejects UNKNOWN (0.1712ms)
+✔ RepeatBox rejects SUCCESS (0.1471ms)
+✔ RepeatBox missing (0.1896ms)
+✔ RepeatBox foreign (0.1094ms)
+✔ RepeatBox draft changed (0.8ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11299.1189

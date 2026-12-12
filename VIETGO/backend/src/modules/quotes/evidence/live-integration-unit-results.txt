@@ -1,0 +1,70 @@
+✔ GHN request mapping, fee total and official ETA units (186.8674ms)
+✔ GHN new address mapping avoids forwarding VietGo codes and leaves ETA null (18.8097ms)
+✔ GHTK uses names and grams; preserves missing total and ETA, never sums fee components (8.5853ms)
+✔ explicit verified GHTK inclusive-fee evidence permits direct total, not a sum (1.6711ms)
+✔ GHTK delivery false is NO_SERVICE (3.0858ms)
+✔ GHN genuine empty service array is NO_SERVICE (1.289ms)
+✔ authentication and business failures never leak message or fall back to mock (4.9044ms)
+✔ invalid JSON, malformed response and unsafe numeric fees fail closed (3.092ms)
+✔ string BigInt fees preserved exactly (0.9493ms)
+✔ unknown address, service mapping or credential never sends a carrier request (1.5955ms)
+✔ unmapped service does not invent or upsert a service code (4.283ms)
+✔ absolute carrier deadline includes service discovery and fee, no retry (82.7911ms)
+✔ catalog rejects ambiguous duplicate mappings and missing provenance (1.2989ms)
+✔ other carrier operations remain unavailable (5.0808ms)
+✔ README runtime boundaries (1.0702ms)
+✔ missing and whitespace credentials are unavailable (0.2761ms)
+✔ official environments classified independently (0.6802ms)
+✔ never disclose secret or arbitrary configured URL (0.1502ms)
+✔ credentials and supported Node cannot imply live acceptance (0.1864ms)
+✖ HTTP: real JWT/RBAC guards, DTO validation, authenticated owner and 201 contract (11824.054ms)
+✔ DTO valid input, nested validation and unknown fields (26.4301ms)
+✔ bigint IDs include negative demo IDs; reject invalid/overflow (2.7033ms)
+✔ required contact/item fields reject whitespace without trimming meaningful data (8.4768ms)
+✔ normalized safe carrier error codes survive API mapping and persistence double (10.6379ms)
+✔ fees preserve missing data; expiry capped at 15 minutes or shorter (0.4104ms)
+✔ invalid carrier fields rejected; valid siblings retained (0.4261ms)
+✔ both succeed (0.8773ms)
+✔ GHN fails (0.8964ms)
+✔ GHTK fails (1.0376ms)
+✔ both failures persist attempts before 503 without leaking error text (1.7603ms)
+✔ no service is successful empty result (0.5168ms)
+✔ both hanging adapters time out independently at 10 seconds and persist attempts (10007.8468ms)
+✔ serializable conflict maps to 409 without retrying carriers (1.0007ms)
+✔ Prisma adapter-pg raw-query serialization/deadlock map to conflict; other DB errors do not (0.402ms)
+✔ ownership and expired legacy rates on GET (0.8648ms)
+✔ RepeatBox locks, checks draft, links request (2.8106ms)
+✔ RepeatBox rejects PENDING (0.5655ms)
+✔ RepeatBox rejects UNKNOWN (0.3015ms)
+✔ RepeatBox rejects SUCCESS (0.287ms)
+✔ RepeatBox missing (0.3192ms)
+✔ RepeatBox foreign (0.2604ms)
+✔ RepeatBox draft changed (0.3413ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 41
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48023.682
+
+✖ failing tests:
+
+test at src\modules\quotes\quotes-http.test.ts:1:1765
+✖ HTTP: real JWT/RBAC guards, DTO validation, authenticated owner and 201 contract (11824.054ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  201 !== 400
+  
+      at TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\quotes\quotes-http.test.ts:38:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 400,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

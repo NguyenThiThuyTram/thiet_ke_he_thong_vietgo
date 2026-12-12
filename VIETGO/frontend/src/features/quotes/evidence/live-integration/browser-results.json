@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-12-12T04:00:04.111Z",
+  "node": "v24.24.0",
+  "source": "Main route and actual HTTP backend; no JWT session, no carrier request or mock response",
+  "checks": [
+    "Main router renders QuotesPage in api mode",
+    "Blank form validation prevents HTTP request",
+    "Real backend POST returns401 without JWT; no fallback rates",
+    "390px responsive main route has no horizontal overflow"
+  ],
+  "responses": [
+    {
+      "path": "/api/v1/quotes",
+      "status": 401
+    }
+  ],
+  "liveQuotes": "NOT_RUN"
+}

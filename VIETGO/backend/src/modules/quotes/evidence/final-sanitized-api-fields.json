@@ -1,0 +1,38 @@
+{
+  "checkedAt": "2026-12-12T05:15:05.809Z",
+  "responseFields": [
+    {
+      "carrier": "GHN",
+      "code": 200,
+      "total": 21001,
+      "service_fee": 21001
+    },
+    {
+      "carrier": "GHTK",
+      "success": true,
+      "delivery": true,
+      "fee": 23210,
+      "ship_fee_only": 22000,
+      "insurance_fee": 0,
+      "extFees": [
+        {
+          "amount": 1210,
+          "type": "short_exp"
+        }
+      ]
+    }
+  ],
+  "scope": "Read-only shipping fee; all other raw fields discarded",
+  "normalizedTotals": [
+    {
+      "carrier": "GHN",
+      "status": "SUCCESS",
+      "totalFeeVnd": "21001"
+    },
+    {
+      "carrier": "GHTK",
+      "status": "SUCCESS",
+      "totalFeeVnd": "23210"
+    }
+  ]
+}

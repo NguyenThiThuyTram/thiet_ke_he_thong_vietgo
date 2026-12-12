@@ -1,0 +1,76 @@
+▶ PostgreSQL 16 + real Quotes HTTP acceptance
+  ✔ HTTP 201/GET 200 and all six tables persist exact input and BigInt (2694.4425ms)
+  ✖ JWT, USER role, ownership, invalid/missing ID and request validation over HTTP (169.7235ms)
+  ✔ GHN failure keeps the other carrier rate and persists both attempts (77.7477ms)
+  ✔ GHTK failure keeps the other carrier rate and persists both attempts (73.1653ms)
+  ✔ safe error codes retained in POST, GET and real DB; unsafe/missing codes replaced (316.7903ms)
+  ✖ HTTP whitespace validation rejects all required fields without creating records (87.3618ms)
+  ✔ two failures →503, request/parcel/items/two FAILED attempts remain committed (89.1057ms)
+  ✔ NO_SERVICE →201 rates=[]; invalid carrier response does not become no-service (151.1975ms)
+  ✔ expired legacy database rows are not revived by GET (30.854ms)
+  ✔ short carrier validity is preserved; missing total is not synthesized or selectable (79.6122ms)
+  ✔ unknown service is rejected without writing the shared carrier catalogue (79.6836ms)
+  ✔ two genuinely pending carrier calls time out around 10 seconds; HTTP 503 and persisted TIMEOUT rows (10756.0105ms)
+  ✔ real GHN/GHTK adapters without configuration fail closed over real HTTP (874.7685ms)
+  ✔ RepeatBox ownership, draft mismatch and atomic rate_request_id linkage (744.0814ms)
+  ✔ RepeatBox carrier failures still commit request link; missing/skipped occurrence denied (212.3296ms)
+  ✔ RepeatBox padded valid text remains exact; no automatic trimming or snapshot migration (792.4338ms)
+  ✔ RepeatBox booking PENDING blocks relinking even without shipment_id (163.946ms)
+  ✔ RepeatBox booking UNKNOWN blocks relinking even without shipment_id (143.1814ms)
+  ✔ RepeatBox booking SUCCESS blocks relinking even without shipment_id (131.8128ms)
+  ✔ real concurrent quote transactions: row lock and serialization produce one 201 and one 409 (270.4132ms)
+  ✔ real FK and unique constraints reject inconsistent rates, with no duplicate rows (25.4989ms)
+✖ PostgreSQL 16 + real Quotes HTTP acceptance (93543.235ms)
+ℹ PostgreSQL 16.16: request=1; parcels=1; items=1; attempts=2; rates=2; BigInt exact; fee/ETA null preserved
+ℹ Parallel carrier timeout over real HTTP/PostgreSQL: 10333ms; two TIMEOUT attempts committed
+ℹ pg_stat_activity observed 2 lock waiters; concurrent outcomes=[201,409]; occurrence links only committed winner
+ℹ tests 22
+ℹ suites 0
+ℹ pass 19
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 94670.7082
+
+✖ failing tests:
+
+test at src\modules\quotes\quotes-postgres.test.ts:1:8851
+✖ JWT, USER role, ownership, invalid/missing ID and request validation over HTTP (169.7235ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  201 !== 400
+  
+      at TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\quotes\quotes-postgres.test.ts:121:182)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\quotes\quotes-postgres.test.ts:115:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 400,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\quotes\quotes-postgres.test.ts:1:10680
+✖ HTTP whitespace validation rejects all required fields without creating records (87.3618ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  201 !== 400
+  
+      at TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\quotes\quotes-postgres.test.ts:141:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\quotes\quotes-postgres.test.ts:138:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 400,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

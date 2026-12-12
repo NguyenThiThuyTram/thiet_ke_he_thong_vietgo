@@ -1,0 +1,41 @@
+{
+  "checkedAt": "2026-12-12T04:27:05.438Z",
+  "source": "Production GHN/GHTK via main router and actual backend; JWT local test session, not Auth E2E",
+  "httpStatus": 201,
+  "quoteId": "2",
+  "attempts": [
+    {
+      "carrier": "GHN",
+      "status": "SUCCESS",
+      "errorCode": null,
+      "isMock": false
+    },
+    {
+      "carrier": "GHTK",
+      "status": "NO_SERVICE",
+      "errorCode": null,
+      "isMock": false
+    }
+  ],
+  "rates": [
+    {
+      "id": "2",
+      "carrier": "GHN",
+      "serviceCode": "GHN-TYPE-2",
+      "serviceName": "Hàng nhẹ",
+      "shippingFee": "31501",
+      "surchargeFee": null,
+      "serviceFee": null,
+      "totalFee": "31501",
+      "feeDataStatus": "PARTIAL",
+      "etaMinDays": null,
+      "etaMaxDays": null,
+      "etaExpectedAt": null,
+      "isAvailable": true,
+      "quotedAt": "2026-12-12T04:27:04.181Z",
+      "expiresAt": "2026-12-12T04:42:04.181Z"
+    }
+  ],
+  "bookingCreated": false,
+  "selectedRateId": "2"
+}

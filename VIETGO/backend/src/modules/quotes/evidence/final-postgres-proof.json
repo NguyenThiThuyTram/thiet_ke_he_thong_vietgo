@@ -1,0 +1,58 @@
+{
+  "checkedAt": "2026-12-12T05:12:19.279Z",
+  "quoteId": "4",
+  "getStatus": 200,
+  "ownershipMatchesSession": true,
+  "parcel": {
+    "weightGrams": 500,
+    "lengthCm": "20",
+    "widthCm": "15",
+    "heightCm": "10",
+    "declaredValue": "200000",
+    "itemCount": 1
+  },
+  "payer": "SHOP",
+  "codAmount": "0",
+  "attempts": [
+    {
+      "carrier": "GHN",
+      "status": "SUCCESS",
+      "isMock": false,
+      "completed": true,
+      "rates": [
+        {
+          "rateId": "5",
+          "shippingFee": "21001",
+          "serviceFee": null,
+          "surchargeFee": null,
+          "totalFee": "21001",
+          "feeMatchesGetAndBrowser": true,
+          "selectable": true,
+          "expiresAt": "2026-12-12T05:27:02.450Z",
+          "expiryWithin15Minutes": true
+        }
+      ]
+    },
+    {
+      "carrier": "GHTK",
+      "status": "SUCCESS",
+      "isMock": false,
+      "completed": true,
+      "rates": [
+        {
+          "rateId": "6",
+          "shippingFee": "22000",
+          "serviceFee": "0",
+          "surchargeFee": null,
+          "totalFee": "23210",
+          "feeMatchesGetAndBrowser": true,
+          "selectable": true,
+          "expiresAt": "2026-12-12T05:27:04.317Z",
+          "expiryWithin15Minutes": true
+        }
+      ]
+    }
+  ],
+  "bookingsCreated": 0,
+  "sessionExpiresAt": "2026-12-12T05:26:24.943Z"
+}

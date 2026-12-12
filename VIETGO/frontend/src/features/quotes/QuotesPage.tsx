@@ -9,7 +9,8 @@ import { useCreateQuote } from './useQuotes'
 import { carrierStatusLabels, feeStatusLabels, quoteNotices } from './presentation'
 
 const emptyContact = { name: '', phone: '', address: '', provinceCode: '', wardCode: '' }
-export function QuotesPage({ initialInput, onSelectRate }: { initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void }) {
+export type QuoteAddressOption = { provinceCode: string; wardCode: string; provinceName: string; wardName: string }
+export function QuotesPage({ initialInput, onSelectRate, addresses }: { initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void; addresses?: QuoteAddressOption[] }) {
   const form = useForm<QuoteInput>({ resolver: zodResolver(quoteInputSchema), defaultValues: initialInput ?? {
     sender: { ...emptyContact }, receiver: { ...emptyContact }, parcel: { weightGrams: 500, description: '', items: [] }, payer: 'SHOP', codAmount: '0',
   } })
@@ -24,7 +25,7 @@ export function QuotesPage({ initialInput, onSelectRate }: { initialInput?: Quot
     const error = form.getFieldState(name, form.formState).error
     return <div key={name}><Label htmlFor={name}>{label} {optional ? '(tùy chọn)' : '*'}</Label><Input id={name} type={type}
       step={type === 'number' ? 'any' : undefined} aria-invalid={!!error} aria-describedby={error ? `${name}-error` : undefined}
-      {...form.register(name, { setValueAs: (v: unknown) => optional && v === '' ? null : type === 'number' ? Number(v) : v })} />
+      {...form.register(name, { setValueAs: (v: unknown) => optional && (v === '' || v == null) ? null : type === 'number' ? Number(v) : v })} />
       {error && <p id={`${name}-error`} className="text-sm text-error-foreground">{error.message}</p>}</div>
   }
   const submit = form.handleSubmit(async input => {
@@ -48,9 +49,17 @@ export function QuotesPage({ initialInput, onSelectRate }: { initialInput?: Quot
       <fieldset disabled={mutation.isPending} className="space-y-5">
         <div className="grid gap-5 md:grid-cols-2">{(['sender', 'receiver'] as const).map(side => <Card key={side}><h2 className="mb-4 font-semibold">{side === 'sender' ? 'Người gửi' : 'Người nhận'}</h2><div className="grid gap-3">
           {field(`${side}.name`, 'Họ tên')}{field(`${side}.phone`, 'Điện thoại')}{field(`${side}.address`, 'Địa chỉ')}
-          {field(`${side}.provinceCode`, 'Mã tỉnh/thành')}{field(`${side}.wardCode`, 'Mã phường/xã')}
+          {addresses?.length ? <div><Label htmlFor={`${side}.area`}>Tỉnh/thành · Phường/xã *</Label><Select id={`${side}.area`}
+            value={JSON.stringify([currentInput[side]?.provinceCode ?? '', currentInput[side]?.wardCode ?? ''])}
+            onChange={event => {
+              const selected = addresses.find(a => JSON.stringify([a.provinceCode, a.wardCode]) === event.target.value)
+              form.setValue(`${side}.provinceCode`, selected?.provinceCode ?? '', { shouldDirty: true, shouldValidate: true })
+              form.setValue(`${side}.wardCode`, selected?.wardCode ?? '', { shouldDirty: true, shouldValidate: true })
+            }}><option value='["",""]'>Chọn khu vực đã xác minh</option>{addresses.map(a => <option key={JSON.stringify([a.provinceCode, a.wardCode])} value={JSON.stringify([a.provinceCode, a.wardCode])}>{a.provinceName} · {a.wardName}</option>)}</Select>
+            {(errors[side]?.provinceCode || errors[side]?.wardCode) && <p role="alert">Vui lòng chọn khu vực đã xác minh.</p>}</div>
+            : <>{field(`${side}.provinceCode`, 'Mã tỉnh/thành')}{field(`${side}.wardCode`, 'Mã phường/xã')}</>}
         </div></Card>)}</div>
-        <p className="text-sm text-muted-foreground">Nhập mã khu vực đã được xác minh. Danh mục địa chỉ dùng chung đang chờ nhóm tích hợp.</p>
+        <p className="text-sm text-muted-foreground">{addresses?.length ? 'Chọn tỉnh/thành và phường/xã từ danh mục được cung cấp.' : 'Nhập mã khu vực đã được xác minh. Danh mục địa chỉ dùng chung đang chờ nhóm tích hợp.'}</p>
         <Card><h2 className="mb-4 font-semibold">Kiện hàng</h2><div className="grid gap-3 md:grid-cols-2">
           {field('parcel.description', 'Mô tả hàng hóa', 'text', true)}{field('parcel.weightGrams', 'Trọng lượng (g)', 'number')}
           {field('parcel.lengthCm', 'Dài (cm)', 'number', true)}{field('parcel.widthCm', 'Rộng (cm)', 'number', true)}{field('parcel.heightCm', 'Cao (cm)', 'number', true)}

@@ -1,0 +1,5 @@
+{"type":"carrier-read","path":"/shiip/public-api/v2/shipping-order/available-services","method":"POST","startedAt":"2026-12-12T04:26:22.940Z","elapsedMs":764,"transport":"HTTP_2XX"}
+{"type":"carrier-read","path":"/shiip/public-api/v2/shipping-order/fee","method":"POST","startedAt":"2026-12-12T04:26:23.704Z","elapsedMs":197,"transport":"HTTP_2XX"}
+{"type":"normalized-quote","carrier":"GHN","source":"configured-carrier-api","status":"SUCCESS","rates":[{"serviceCode":"GHN-TYPE-2","serviceName":"Hàng nhẹ","shippingFeeVnd":"31501","surchargeFeeVnd":null,"serviceFeeVnd":null,"totalFeeVnd":"31501","etaMinDays":null,"etaMaxDays":null,"etaExpectedAt":null,"available":true,"carrierRateId":null,"carrierExpiresAt":null}],"errorCode":null,"rawReference":null}
+{"type":"carrier-read","path":"/services/shipment/fee","method":"GET","startedAt":"2026-12-12T04:26:22.963Z","elapsedMs":1128,"transport":"HTTP_2XX"}
+{"type":"normalized-quote","carrier":"GHTK","source":"configured-carrier-api","status":"NO_SERVICE","rates":[],"errorCode":null,"rawReference":null}

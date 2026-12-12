@@ -1,0 +1,28 @@
+✔ GHN request mapping, fee total and official ETA units (27.3147ms)
+✔ GHN new address mapping avoids forwarding VietGo codes and leaves ETA null (0.8751ms)
+✔ GHTK uses names and grams; preserves missing total and ETA, never sums fee components (2.3527ms)
+✔ explicit verified GHTK inclusive-fee evidence permits direct total, not a sum (0.5381ms)
+✔ GHTK delivery false is NO_SERVICE (0.5562ms)
+✔ documented pro response maps authoritative total directly without adding extFees twice (0.6476ms)
+✔ pro response preserves missing freight and insurance; never derives totals or ETA (0.9332ms)
+✔ registered pickup ID only applies to exact normalized sender address and matching area (1.4245ms)
+✔ verified street is sent separately while full address remains intact (0.632ms)
+✔ GHTK token-only account does not require or fabricate a partner header (0.6145ms)
+✔ GHN genuine empty service array is NO_SERVICE (0.3176ms)
+✔ authentication and business failures never leak message or fall back to mock (1.4298ms)
+✔ invalid JSON, malformed response and unsafe numeric fees fail closed (0.998ms)
+✔ string BigInt fees preserved exactly (0.43ms)
+✔ unknown address, service mapping or credential never sends a carrier request (0.2777ms)
+✔ unmapped service does not invent or upsert a service code (0.2864ms)
+✔ absolute carrier deadline includes service discovery and fee, no retry (74.8258ms)
+✔ catalog rejects ambiguous duplicate mappings and missing provenance (0.6972ms)
+✔ other carrier operations remain unavailable (0.2168ms)
+✔ HTTP: real JWT/RBAC guards, DTO validation, authenticated owner and 201 contract (560.8871ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2408.1799

@@ -1,0 +1,22 @@
+{
+  "checkedAt": "2026-12-12T05:11:54.591Z",
+  "ghn": {
+    "httpStatus": 200,
+    "businessCode": 200,
+    "configuredShopFound": true,
+    "active": true,
+    "addressPresent": false,
+    "addressV2Present": false,
+    "districtId": 0,
+    "wardId": null,
+    "provinceId": null,
+    "wardIdV2": 0
+  },
+  "ghtk": {
+    "httpStatus": 200,
+    "success": true,
+    "registeredPickupCount": 1
+  },
+  "registeredWarehousesEquivalent": "NOT_VERIFIABLE_WITH_RETURNED_GHN_METADATA",
+  "quotePoints": "Same explicit public pickup and delivery supplied to both carriers; not a warehouse-equivalence claim"
+}
