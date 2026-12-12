@@ -22,6 +22,7 @@ export class EnvService {
   readonly jwtSecret = required('JWT_SECRET');
   readonly port = integerInRange('BACKEND_PORT', 3000, 1, 65535);
   readonly carrierRequestTimeoutMs = integerInRange('CARRIER_REQUEST_TIMEOUT_MS', 10000, 1, 10000);
+  readonly carrierMode = process.env.CARRIER_MODE ?? 'live';
   readonly ghnBaseUrl = process.env.GHN_BASE_URL?.trim() ?? '';
   readonly ghnToken = process.env.GHN_TOKEN?.trim() ?? '';
   readonly ghnShopId = process.env.GHN_SHOP_ID?.trim() ?? '';
@@ -35,6 +36,12 @@ export class EnvService {
     .filter(Boolean);
 
   constructor() {
+    if (this.carrierMode !== 'live' && this.carrierMode !== 'demo') {
+      throw new Error('CARRIER_MODE must be live or demo');
+    }
+    if (this.carrierMode === 'demo' && process.env.NODE_ENV === 'production') {
+      throw new Error('CARRIER_MODE=demo is disabled in production');
+    }
     if (Buffer.byteLength(this.jwtSecret, 'utf8') < 32 || this.jwtSecret.includes('REPLACE_WITH')) {
       throw new Error('JWT_SECRET must be at least 32 bytes');
     }

@@ -11,7 +11,7 @@ import { ComplaintService } from '../application/complaint.service.js';
 import { EvidenceService, maxEvidenceBytes, type EvidenceUpload } from '../application/evidence.service.js';
 import { CreateComplaintDto, CustomerUpdateDto, EvidenceDto } from './complaint.dto.js';
 import { complaintDetailDto, complaintDto, evidenceDto, historyDto } from './complaint.mapper.js';
-import { ContractPipe, PageQuery, dbId, invalid } from './contract-validation.js';
+import { ContractPipe, PageQuery, dbId, invalid } from '../../../common/pipes/contract-validation.js';
 
 const EvidenceMultipart = FileInterceptor('file', { limits: { fileSize: maxEvidenceBytes + 1, files: 1, fields: 1 } });
 const evidenceMultipart = new EvidenceMultipart();

@@ -20,7 +20,7 @@ export function readEnvironment(values: { VITE_API_MODE?: string; VITE_API_BASE_
   return { apiMode, apiBaseUrl: url.toString().replace(/\/$/, '') } as const
 }
 
-export const env = readEnvironment({
+export const env = { ...readEnvironment({
   VITE_API_MODE: import.meta.env.VITE_API_MODE,
   VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
-})
+}), carrierDemo: import.meta.env.VITE_CARRIER_DEMO === '1' }

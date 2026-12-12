@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator.js';
-import { ContractPipe, PageQuery } from '../complaints/presentation/contract-validation.js';
+import { ContractPipe, PageQuery } from '../../common/pipes/contract-validation.js';
 import { AdminMonitoringRepository } from './infrastructure/admin-monitoring.repository.js';
 
 @Controller('admin')

@@ -15,7 +15,7 @@ import { AdminMonitoringModule } from '../../admin/admin-monitoring.module.js';
 import { AuthFoundationModule } from '../../auth/auth-foundation.module.js';
 import { AdminDashboardModule } from '../../dashboard/admin-dashboard.module.js';
 import { ComplaintsModule } from '../complaints.module.js';
-import { invalid } from '../presentation/contract-validation.js';
+import { invalid } from '../../../common/pipes/contract-validation.js';
 
 const address = {
   sender_name: 'Integration sender', sender_phone: '0900000000', sender_address: 'Integration address',

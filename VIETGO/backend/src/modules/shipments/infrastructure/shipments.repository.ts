@@ -122,7 +122,7 @@ export class ShipmentsRepository {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
-  prepare(actor: AuthenticatedUser, command: BookingCommand, activate: () => void): Promise<PreparedBooking> {
+  prepare(actor: AuthenticatedUser, command: BookingCommand, activate: () => void, demoBooking = false): Promise<PreparedBooking> {
     return this.db.$transaction(async (tx) => {
       const lockName = `vietgo:booking:${command.bookingKey}`;
       await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${lockName}::text, 0::bigint))`;
@@ -154,7 +154,7 @@ export class ShipmentsRepository {
       const carrier = attempt.relation_carrier_id.carrier_code;
       const parcel = quoteParcel(quote);
       if (!rate.is_available || !attempt.relation_carrier_id.is_active || !rate.relation_service_id_carrier_id.is_active
-        || attempt.is_mock || attempt.request_status !== 'SUCCESS' || (carrier !== 'GHN' && carrier !== 'GHTK')
+        || attempt.is_mock !== demoBooking || attempt.request_status !== 'SUCCESS' || (carrier !== 'GHN' && carrier !== 'GHTK')
         || !parcel || parcel.weightGrams < 1 || (quote.payer !== 'SHOP' && quote.payer !== 'RECEIVER')) throw rateNotBookable();
 
       const associatedOccurrences = await occurrencesByQuote(tx, quote.rate_request_id);

@@ -46,6 +46,9 @@ export const complaintService = {
   async act(id: string, input: ActionInput) {
     return env.apiMode === 'mock' ? demoComplaints.act(id, input) : apiClient.request<ComplaintDetail>(`/admin/complaints/${idPath(id)}/actions`, jsonPost(input))
   },
+  manualForward(id: string, input: { channel: string; message: string; contactedAt: string; reference?: string }) {
+    return apiClient.request<ComplaintDetail>(`/admin/complaints/${idPath(id)}/manual-forward`, jsonPost(input))
+  },
   async carrierUpdate(id: string, input: CarrierUpdate) {
     return env.apiMode === 'mock' ? demoComplaints.carrierUpdate(id, input) : apiClient.request<History>(`/admin/complaints/${idPath(id)}/carrier-updates`, jsonPost(input))
   },

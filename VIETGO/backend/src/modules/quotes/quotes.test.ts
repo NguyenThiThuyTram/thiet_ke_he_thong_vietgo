@@ -32,22 +32,29 @@ function harness(ghn = success() as CarrierRateResult | Error, ghtk = success() 
   let booking: unknown = null;
   let linked = false;
   let locked = false;
+  let invalidatedQuoteId: bigint | undefined;
   const db = {
     carriers: { findMany: async () => carriers },
     rateRequests: { create: async ({ data }: { data: unknown }) => { created = data; return row; }, findUnique: async () => row },
     carrierServices: { findMany: async ({ where }: { where: { carrier_id: bigint } }) => [{ carrier_id: where.carrier_id, service_code: 'TEST', service_name: 'Test', service_id: where.carrier_id, is_active: true }] },
-    rates: { create: async ({ data }: { data: Record<string, unknown> }) => {
+    rates: { updateMany: async ({ where }: { where: { relation_quote_attempt_id_carrier_id: { rate_request_id: bigint } } }) => {
+      invalidatedQuoteId = where.relation_quote_attempt_id_carrier_id.rate_request_id;
+    }, create: async ({ data }: { data: Record<string, unknown> }) => {
       const a = attempts.find(a => a.quote_attempt_id === data.quote_attempt_id)!;
       a.rates_quote_attempt_id_carrier_id.push({ ...data, rate_id: BigInt(a.rates_quote_attempt_id_carrier_id.length + 1), relation_service_id_carrier_id: { service_code: 'TEST', service_name: 'Test', is_active: true } });
     } },
     quoteAttempts: { update: async ({ where, data }: { where: { quote_attempt_id: bigint }; data: Record<string, unknown> }) => Object.assign(attempts.find(a => a.quote_attempt_id === where.quote_attempt_id)!, data) },
-    repeatOccurrences: { findUnique: async () => occurrence, update: async () => { linked = true; } },
+    repeatOccurrences: { findUnique: async () => occurrence, update: async ({ data }: { data: Record<string, unknown> }) => {
+      linked = true;
+      Object.assign(occurrence!, data);
+    } },
     shipments: { findFirst: async () => booking },
     $queryRaw: async () => { locked = true; return []; },
     $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(db),
   };
   return { service: new QuotesService(db as unknown as PrismaService, adapter('GHN', ghn), adapter('GHTK', ghtk)), attempts, row,
     get created() { return created as Record<string, unknown>; }, get linked() { return linked; }, get locked() { return locked; },
+    get invalidatedQuoteId() { return invalidatedQuoteId; },
     setOccurrence: (value: Record<string, unknown> | null) => { occurrence = value; }, setBooking: (value: unknown) => { booking = value; } };
 }
 test('DTO valid input, nested validation and unknown fields', async () => {
@@ -140,7 +147,12 @@ test('ownership and expired legacy rates on GET', async () => {
 const occurrence = () => ({ occurrence_id: 9n, relation_repeat_plan_id: { user_id: 7n }, relation_shipment_id: null,
   shipment_id: null, rate_request_id: 20n, occurrence_status: 'DRAFT_READY', draft_snapshot: input() });
 test('RepeatBox locks, checks draft, links request', async () => {
-  const h = harness(); h.setOccurrence(occurrence()); await h.service.create('7', plainToInstance(QuoteInputDto, { ...input(), occurrenceId: '9' })); assert.ok(h.locked && h.linked);
+  const h = harness();
+  h.setOccurrence(occurrence());
+  const quote = await h.service.create('7', plainToInstance(QuoteInputDto, { ...input(), occurrenceId: '9' }));
+  assert.ok(h.locked && h.linked);
+  assert.equal(h.invalidatedQuoteId, 20n);
+  assert.ok(quote.rates.every(rate => rate.isAvailable));
 });
 for (const state of ['PENDING', 'UNKNOWN', 'SUCCESS']) test(`RepeatBox rejects ${state}`, async () => {
   const h = harness(); h.setOccurrence(occurrence()); h.setBooking({ booking_status: state });
