@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VietGo · Nghiệm thu Complaint &amp; Admin</title>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import '@fontsource/be-vietnam-pro/400.css'
+    import '@fontsource/be-vietnam-pro/600.css'
+    import '@fontsource/be-vietnam-pro/700.css'
+    import '/src/styles/globals.css'
+    import { createElement as h } from 'react'
+    import { createRoot } from 'react-dom/client'
+    import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+    import { MemoryRouter, Route, Routes } from 'react-router-dom'
+    import { env } from '/src/config/env.ts'
+    import { ApiError, setAuthTokenProvider } from '/src/services/api-client.ts'
+    import { PortalLayout } from '/src/components/layout/PortalLayout.tsx'
+    import { ComplaintsPage } from '../complaints/ComplaintsPage.tsx'
+    import { AdminComplaintsPage } from './AdminComplaintsPage.tsx'
+    import { AdminDashboardPage } from './AdminDashboardPage.tsx'
+    import { AdminIntegrationPage } from './AdminIntegrationPage.tsx'
+    import { AdminShipmentsPage } from './AdminShipmentsPage.tsx'
+
+    const root = document.getElementById('root')
+    const apiUrl = new URL(env.apiBaseUrl)
+    const browserTest = import.meta.env.DEV && import.meta.env.VITE_COMPLAINT_E2E === '1'
+      && env.apiMode === 'api' && location.hostname === '127.0.0.1' && apiUrl.hostname === '127.0.0.1'
+      ? window.__vietgoComplaintE2E : undefined
+    delete window.__vietgoComplaintE2E
+    if (!import.meta.env.DEV || (env.apiMode !== 'mock' && !browserTest)) {
+      root.textContent = 'Trang này chỉ dành cho bản xem trước hoặc bộ kiểm thử E2E cục bộ.'
+    } else {
+      const props = {}
+      if (browserTest) {
+        setAuthTokenProvider(() => browserTest.token)
+        props.session = { userId: browserTest.userId, sessionKey: browserTest.sessionKey }
+        // Test adapter only. Production supplies the authenticated Blob method on the shared API client.
+        props.downloadBlob = async (path, options) => {
+          const url = new URL(path.replace(/^\/+/, ''), `${env.apiBaseUrl}/`)
+          if (url.origin !== apiUrl.origin || !url.pathname.startsWith(`${apiUrl.pathname}/`)) throw new Error('Invalid test download path')
+          const headers = new Headers(options?.headers)
+          headers.set('Authorization', `Bearer ${browserTest.token}`)
+          const response = await fetch(url, { ...options, headers })
+          if (!response.ok) throw new ApiError('http', 'Evidence download failed', response.status)
+          return response.blob()
+        }
+      }
+      const paths = { shop: `/app/khieu-nai?shipmentId=${browserTest ? '-11' : '41'}`, complaints: '/admin/khieu-nai', shipments: '/admin/van-don', integration: '/admin/tich-hop', dashboard: '/admin' }
+      const screen = new URLSearchParams(location.search).get('screen') ?? 'dashboard'
+      const initial = Object.hasOwn(paths, screen) ? paths[screen] : paths.dashboard
+      createRoot(root).render(h(QueryClientProvider, { client: new QueryClient() },
+        h(MemoryRouter, { initialEntries: [initial] }, h(Routes, null,
+          h(Route, { path: '/app', element: h(PortalLayout, { portal: 'shop' }) },
+            h(Route, { path: 'khieu-nai', element: h(ComplaintsPage, props) })),
+          h(Route, { path: '/admin', element: h(PortalLayout, { portal: 'admin' }) },
+            h(Route, { index: true, element: h(AdminDashboardPage, props) }),
+            h(Route, { path: 'van-don', element: h(AdminShipmentsPage, props) }),
+            h(Route, { path: 'tich-hop', element: h(AdminIntegrationPage, props) }),
+            h(Route, { path: 'khieu-nai', element: h(AdminComplaintsPage, props) }))
+        ))
+      ))
+    }
+  </script>
+</body>
+</html>
