@@ -254,7 +254,10 @@ function BookingResult({ shipment, onOpenShipment, onOpenShipments, onEditQuote,
   fetching: boolean
   refreshError?: string
 }) {
-  const state = outcome[shipment.bookingStatus]
+  const simulated = shipment.carrierTrackingCode?.startsWith('DEMO-')
+  const state = simulated && shipment.bookingStatus === 'SUCCESS'
+    ? { title: 'Đã tạo vận đơn mô phỏng', text: 'VietGo đã lưu vận đơn trong cơ sở dữ liệu demo.', tone: 'success' as const }
+    : outcome[shipment.bookingStatus]
   const active = shipment.bookingStatus === 'PENDING' || shipment.bookingStatus === 'UNKNOWN'
   const errorCode = shipment.bookingAttempts.at(-1)?.errorCode
   return <Card className="space-y-4">

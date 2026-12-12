@@ -9,10 +9,19 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health.controller.js';
 import { CarrierIntegrationModule } from './integrations/carriers/carrier-integration.module.js';
 import { AuthFoundationModule } from './modules/auth/auth-foundation.module.js';
+import { AdminMonitoringModule } from './modules/admin/admin-monitoring.module.js';
+import { ComplaintsModule } from './modules/complaints/complaints.module.js';
+import { AdminDashboardModule } from './modules/dashboard/admin-dashboard.module.js';
+import { ShipmentsModule } from './modules/shipments/shipments.module.js';
+import { RepeatBoxModule } from './modules/repeatbox/repeatbox.module.js';
+import { TrackingModule } from './modules/tracking/tracking.module.js';
 import { QuotesModule } from './modules/quotes/quotes.module.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthFoundationModule, CarrierIntegrationModule, QuotesModule],
+  imports: [
+    ConfigModule, DatabaseModule, AuthFoundationModule, CarrierIntegrationModule,
+    QuotesModule, ShipmentsModule, TrackingModule, RepeatBoxModule, ComplaintsModule, AdminMonitoringModule, AdminDashboardModule,
+  ],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

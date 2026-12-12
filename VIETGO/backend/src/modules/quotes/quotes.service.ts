@@ -25,9 +25,10 @@ export class QuotesService {
     }
     const carriers = await this.db.carriers.findMany({ where: { carrier_code: { in: ['GHN', 'GHTK'] } } });
     if (carriers.length !== 2) throw new ApiException(503, 'CARRIERS_UNAVAILABLE', 'Thiếu danh mục carrier');
+    const occurrenceId = input.occurrenceId === undefined ? undefined : dbId(input.occurrenceId);
     const request = await this.db.$transaction(async tx => {
-      if (input.occurrenceId !== undefined) {
-        const id = dbId(input.occurrenceId);
+      if (occurrenceId !== undefined) {
+        const id = occurrenceId;
         await tx.$queryRaw`SELECT occurrence_id FROM repeat_occurrences WHERE occurrence_id = ${id} FOR UPDATE`;
         const occurrence = await tx.repeatOccurrences.findUnique({ where: { occurrence_id: id }, include: { relation_repeat_plan_id: true, relation_shipment_id: true } });
         if (!occurrence) throw new ApiException(404, 'NOT_FOUND', 'Không tìm thấy kỳ gửi');
@@ -38,6 +39,10 @@ export class QuotesService {
             ...(occurrence.rate_request_id !== null ? [{ relation_rate_id_carrier_id: { relation_quote_attempt_id_carrier_id: { rate_request_id: occurrence.rate_request_id } } }] : []) ] } });
         if (booking || occurrence.occurrence_status !== 'DRAFT_READY') throw new ApiException(409, 'CONFLICT', 'Kỳ gửi đã khóa hoặc không còn bản nháp');
         if (!isDeepStrictEqual(draftContent(occurrence.draft_snapshot), draftContent(input))) throw new ApiException(422, 'BUSINESS_RULE_VIOLATION', 'Dữ liệu không khớp bản nháp hiện tại');
+        if (occurrence.rate_request_id !== null) {
+          await tx.rates.updateMany({ where: { relation_quote_attempt_id_carrier_id: { rate_request_id: occurrence.rate_request_id } },
+            data: { is_available: false } });
+        }
       }
       const row = await tx.rateRequests.create({ data: {
         user_id: owner, sender_name: input.sender.name, sender_phone: input.sender.phone, sender_address: input.sender.address,
@@ -49,9 +54,9 @@ export class QuotesService {
           length_cm: input.parcel.lengthCm, width_cm: input.parcel.widthCm, height_cm: input.parcel.heightCm,
           declared_value: input.parcel.declaredValue == null ? null : money(input.parcel.declaredValue),
           parcel_items_parcel_id: { create: (input.parcel.items ?? []).map(i => ({ item_name: i.name, quantity: i.quantity, item_price: i.price == null ? null : money(i.price), item_code: i.code })) } } },
-        quote_attempts_rate_request_id: { create: carriers.map(c => ({ carrier_id: c.carrier_id, request_status: 'PENDING', is_mock: false })) },
+        quote_attempts_rate_request_id: { create: carriers.map(c => ({ carrier_id: c.carrier_id, request_status: 'PENDING', is_mock: (c.carrier_code === 'GHN' ? this.ghn : this.ghtk).isMock === true })) },
       }, include: { quote_attempts_rate_request_id: true } });
-      if (input.occurrenceId !== undefined) await tx.repeatOccurrences.update({ where: { occurrence_id: dbId(input.occurrenceId) }, data: { rate_request_id: row.rate_request_id, updated_at: new Date() } });
+      if (occurrenceId !== undefined) await tx.repeatOccurrences.update({ where: { occurrence_id: occurrenceId }, data: { rate_request_id: row.rate_request_id, updated_at: new Date() } });
       return row;
     }, { isolationLevel: 'Serializable' }).catch((error: unknown) => {
       if (isTransactionConflict(error)) throw new ApiException(409, 'CONFLICT', 'Bản nháp đã thay đổi đồng thời; hãy tải lại');
@@ -72,6 +77,12 @@ export class QuotesService {
       if (knownRates.length !== result.rates.length) result = { ...result, rates: knownRates, status: knownRates.length ? 'SUCCESS' : 'INVALID_RESPONSE', errorCode: 'INVALID_RESPONSE' };
       const quotedAt = new Date();
       await this.db.$transaction(async tx => {
+        let stillCurrent = true;
+        if (occurrenceId !== undefined) {
+          await tx.$queryRaw`SELECT occurrence_id FROM repeat_occurrences WHERE occurrence_id = ${occurrenceId} FOR UPDATE`;
+          const current = await tx.repeatOccurrences.findUnique({ where: { occurrence_id: occurrenceId } });
+          stillCurrent = current?.rate_request_id === request.rate_request_id && current.occurrence_status === 'DRAFT_READY';
+        }
         for (const rate of result.rates) {
           const service = services.find(s => s.service_code === rate.serviceCode)!;
           const expiry = expiresAt(quotedAt, rate.carrierExpiresAt ? new Date(rate.carrierExpiresAt) : null);
@@ -81,7 +92,7 @@ export class QuotesService {
             total_fee: rate.totalFeeVnd === null ? null : money(rate.totalFeeVnd),
             fee_data_status: feeStatus([rate.shippingFeeVnd, rate.surchargeFeeVnd, rate.serviceFeeVnd, rate.totalFeeVnd]),
             eta_min_days: rate.etaMinDays, eta_max_days: rate.etaMaxDays, eta_expected_at: rate.etaExpectedAt ? new Date(rate.etaExpectedAt) : null,
-            is_available: rate.available && service.is_active && rate.totalFeeVnd !== null && expiry > quotedAt,
+            is_available: stillCurrent && rate.available && service.is_active && rate.totalFeeVnd !== null && expiry > quotedAt,
             quoted_at: quotedAt, expires_at: expiry } });
         }
         await tx.quoteAttempts.update({ where: { quote_attempt_id: attempt.quote_attempt_id }, data: { request_status: result.status, error_code: result.errorCode, completed_at: new Date() } });

@@ -80,6 +80,7 @@ export interface CarrierTrackingResult {
 
 export interface CarrierAdapter {
   readonly carrier: CarrierCode;
+  readonly isMock?: boolean;
   getRates(input: NormalizedRateRequest): Promise<CarrierRateResult>;
   createBooking(input: NormalizedBookingRequest): Promise<CarrierBookingResult>;
   /** A null result alone is not proof that a booking was never created. */

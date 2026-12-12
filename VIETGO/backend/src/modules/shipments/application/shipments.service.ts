@@ -66,7 +66,7 @@ export class ShipmentsService {
       occurrenceId: input.occurrenceId === undefined ? undefined : dbId(input.occurrenceId, 'occurrenceId') };
     const owner = Symbol(key);
     try {
-      const prepared = await this.repository.prepare(user, command, () => this.activeBookings.set(key, owner));
+      const prepared = await this.repository.prepare(user, command, () => this.activeBookings.set(key, owner), this.ghn.isMock === true);
       if (prepared.kind === 'replay') {
         const row = prepared.row.booking_status === 'PENDING'
           ? await this.repository.recover(prepared.row.shipment_id, (value) => this.activeBookings.has(value)) : prepared.row;

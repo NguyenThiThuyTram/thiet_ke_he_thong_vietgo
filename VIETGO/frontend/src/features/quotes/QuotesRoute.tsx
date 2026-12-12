@@ -7,7 +7,7 @@ import { canSelect, quoteInputSchema, type BookingSelection, type QuoteInput } f
 
 // The composition owner can mount the existing BookingFlow using this callback.
 // No booking request, token storage or replacement Auth implementation lives here.
-export function QuotesRoute({ onSelectRate }: { onSelectRate?: (selection: BookingSelection) => void }) {
+export function QuotesRoute({ onSelectRate, prefill }: { onSelectRate?: (selection: BookingSelection) => void; prefill?: QuoteInput }) {
   const [selection, setSelection] = useState<BookingSelection>()
   const invalidateSelection = useCallback(() => setSelection(undefined), [])
   useEffect(() => {
@@ -67,11 +67,11 @@ export function QuotesRoute({ onSelectRate }: { onSelectRate?: (selection: Booki
   if (env.apiMode !== 'api') return <Alert tone="warning" title="Chưa bật API thật">Đặt VITE_API_MODE=api và khởi động lại frontend để dùng trang tra cứu cước của ứng dụng. Bản preview mock được giữ riêng.</Alert>
   if (localSessionUrl && sessionStatus !== 'ready') return <Alert tone="warning" title="Phiên USER kiểm thử cục bộ">{sessionStatus === 'loading' ? 'Đang kết nối phiên ngắn hạn trên localhost…' : 'Phiên chưa sẵn sàng hoặc đã hết hạn. Khởi động lại công cụ phiên kiểm thử; không có fallback mock.'}</Alert>
   return <>
-    <Alert title={localSessionUrl ? 'Phiên USER kiểm thử · API carrier thật' : 'Kết nối Backend VietGo'}>{localSessionUrl
+    <Alert title={localSessionUrl ? 'Phiên USER kiểm thử · API carrier thật' : env.carrierDemo ? 'Vận chuyển mô phỏng' : 'Kết nối hãng vận chuyển'}>{localSessionUrl
       ? 'Xác thực kiểm thử cục bộ 15 phút; vẫn qua JWT, role USER và ownership. Chưa phải đăng nhập E2E qua Auth chính thức. Không tạo vận đơn.'
-      : 'Trang sử dụng API thật, không chuyển sang mock khi lỗi. Phiên JWT do module Auth cung cấp qua setAuthTokenProvider; đăng nhập chưa được tích hợp ở foundation hiện tại.'}</Alert>
-    <QuotesPage initialInput={initialInput} addresses={addresses} onInvalidateSelection={invalidateSelection} onSelectRate={value => {
-      if (value.isMock || !canSelect(value.rate)) return
+      : env.carrierDemo ? 'Báo giá và vận đơn trong phiên demo dùng dữ liệu mô phỏng.' : 'VietGo yêu cầu báo giá từ GHN và GHTK theo cấu hình của hệ thống.'}</Alert>
+    <QuotesPage initialInput={prefill ?? initialInput} addresses={addresses} onInvalidateSelection={invalidateSelection} onSelectRate={value => {
+      if ((value.isMock && !env.carrierDemo) || !canSelect(value.rate)) return
       setSelection(value)
       onSelectRate?.(value)
     }}/>

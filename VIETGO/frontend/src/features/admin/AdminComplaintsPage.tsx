@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { env } from '@/config/env'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Alert, Button, Card, EmptyState, Input, Select, Textarea } from '@/components/ui'
 import { ComplaintDetailPanel, ComplaintList } from '../complaints/complaint-view'
@@ -30,7 +31,12 @@ function AdminComplaints({ scope, downloadBlob }: { scope: FeatureScope; downloa
       }}><option value="">Tất cả trạng thái</option>{Object.entries(complaintStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>}</Field></Card>
       <ComplaintList scope={scope} admin status={status || undefined} page={page} setPage={setPage} selected={selected} onSelect={setSelected} /></div>
       {selected ? <ComplaintDetailPanel key={selected} scope={scope} id={selected} admin downloadBlob={downloadBlob}>
-        {(detail) => <><AdminActions key={detail.ticket.status} scope={scope} detail={detail} /><CarrierResponse scope={scope} id={selected} /></>}
+        {(detail) => <>
+          <AdminActions key={detail.ticket.status} scope={scope} detail={detail} />
+          {env.apiMode === 'api' && detail.ticket.status === 'IN_REVIEW' && ['NOT_SENT', 'FAILED'].includes(detail.ticket.forwardingStatus)
+            && <ManualForward scope={scope} id={selected} />}
+          <CarrierResponse scope={scope} id={selected} />
+        </>}
       </ComplaintDetailPanel> : <EmptyState title="Chọn ticket để xử lý" description="Xem trạng thái, lịch sử, chứng từ và các thao tác hiện có." />}
     </div>
   </div>
@@ -62,7 +68,8 @@ function AdminActions({ scope, detail }: { scope: FeatureScope; detail: Complain
     {detail.ticket.status === 'WAITING_CARRIER' && !choices.includes('MARK_RESOLVED') && <Alert title="Cần phản hồi hãng đã xác minh">Ghi nhận phản hồi trước khi chốt kết quả.</Alert>}
     {detail.ticket.status !== 'CLOSED' && <div className="space-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
       <p>Phân công ADMIN đang chờ nguồn danh sách tài khoản từ nhóm Auth.</p>
-      <p>Chuyển tiếp API và ghi nhận chuyển tiếp thủ công chưa khả dụng.</p>
+      <p>{env.apiMode === 'mock' ? 'Chuyển tiếp API và ghi nhận chuyển tiếp thủ công chưa khả dụng.' :
+        'Chuyển tiếp tự động qua GHN Ticket API đang chờ xác minh quyền tài khoản.'}</p>
       {detail.ticket.status === 'IN_REVIEW' && detail.ticket.forwardingStatus === 'SENT' && <p>Ticket đã chuyển hãng. Luồng quay lại chờ phản hồi sau bổ sung đang chờ thống nhất.</p>}
       {detail.ticket.forwardingStatus === 'UNKNOWN' && <p>Kết quả chuyển tiếp chưa xác định. Cần xác minh trước khi gửi lại.</p>}
     </div>}
@@ -92,5 +99,27 @@ function CarrierResponse({ scope, id }: { scope: FeatureScope; id: string }) {
     </form>
     {record.error && <Alert title="Không thể lưu phản hồi" tone="error">{errorText(record.error)}</Alert>}
     {record.isSuccess && <Alert title="Đã ghi nhận phản hồi hãng" tone="success" />}
+  </Card>
+}
+
+function ManualForward({ scope, id }: { scope: FeatureScope; id: string }) {
+  const [channel, setChannel] = useState('')
+  const [reference, setReference] = useState('')
+  const [message, setMessage] = useState('')
+  const invalidate = useInvalidateComplaints(scope)
+  const forward = useOperation(() => complaintService.manualForward(id, {
+    channel: channel.trim(), message: message.trim(), reference: reference.trim() || undefined,
+    contactedAt: new Date().toISOString(),
+  }), invalidate)
+  return <Card className="space-y-3">
+    <h3 className="font-bold">Ghi nhận chuyển tiếp thủ công</h3>
+    {env.carrierDemo && <Alert title="Phiên demo">Dùng nội dung và kênh liên hệ mô phỏng.</Alert>}
+    <form className="space-y-3" onSubmit={event => { event.preventDefault(); forward.submit(undefined) }}>
+      <Field label="Kênh đã liên hệ">{field => <Input id={field} required value={channel} onChange={event => setChannel(event.target.value)} />}</Field>
+      <Field label="Mã tham chiếu chuyển tiếp (tùy chọn)">{field => <Input id={field} value={reference} onChange={event => setReference(event.target.value)} />}</Field>
+      <Field label="Nội dung và căn cứ đã chuyển">{field => <Textarea id={field} required value={message} onChange={event => setMessage(event.target.value)} />}</Field>
+      <Button type="submit" loading={forward.isPending} disabled={!channel.trim() || !message.trim()}>Lưu chuyển tiếp</Button>
+    </form>
+    {forward.error && <Alert title="Không ghi nhận được chuyển tiếp" tone="error">{errorText(forward.error)}</Alert>}
   </Card>
 }

@@ -3,9 +3,9 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator.j
 import { Roles } from '../../../common/decorators/roles.decorator.js';
 import type { AuthenticatedUser } from '../../../common/guards/jwt-auth.guard.js';
 import { ComplaintService } from '../application/complaint.service.js';
-import { AdminActionDto, AdminComplaintQuery, CarrierUpdateDto } from './complaint.dto.js';
+import { AdminActionDto, AdminComplaintQuery, CarrierUpdateDto, ManualForwardDto } from './complaint.dto.js';
 import { complaintDetailDto, complaintDto, historyDto } from './complaint.mapper.js';
-import { ContractPipe, dbId, invalid } from './contract-validation.js';
+import { ContractPipe, dbId, invalid } from '../../../common/pipes/contract-validation.js';
 
 @Controller('admin/complaints')
 @Roles('ADMIN')
@@ -26,6 +26,17 @@ export class AdminComplaintController {
       action: body.action, message: body.message,
       assignedToUserId: body.assignedToUserId === undefined ? undefined : dbId(body.assignedToUserId, 'assignedToUserId'),
     }));
+  }
+
+  @Post(':complaintId/manual-forward')
+  @HttpCode(200)
+  async recordManualForward(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string,
+    @Body(new ContractPipe(ManualForwardDto)) body: ManualForwardDto) {
+    const contactedAt = new Date(body.contactedAt);
+    if (!Number.isFinite(contactedAt.getTime()) || contactedAt > new Date()) {
+      throw invalid('contactedAt', 'Thời điểm liên hệ phải hợp lệ và không nằm trong tương lai');
+    }
+    return complaintDetailDto(await this.complaints.recordManualForward(dbId(id, 'complaintId'), BigInt(user.id), { ...body, contactedAt }));
   }
 
   @Post(':complaintId/carrier-updates')

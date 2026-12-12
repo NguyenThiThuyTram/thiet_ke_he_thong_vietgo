@@ -5,7 +5,7 @@ import { ComplaintService } from '../application/complaint.service.js';
 import { maxEvidenceBytes, validateEvidence } from '../application/evidence.service.js';
 import type { ComplaintRepository } from '../infrastructure/complaint.repository.js';
 import { CreateComplaintDto, AdminComplaintQuery } from '../presentation/complaint.dto.js';
-import { ContractPipe, dbId } from '../presentation/contract-validation.js';
+import { ContractPipe, dbId } from '../../../common/pipes/contract-validation.js';
 import { complaintDetailDto } from '../presentation/complaint.mapper.js';
 
 test('Validates and normalizes DTOs and accepts signed PostgreSQL bigint boundaries', async () => {

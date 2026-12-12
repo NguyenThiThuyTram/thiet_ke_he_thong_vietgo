@@ -143,6 +143,25 @@ export class ComplaintService {
     }));
   }
 
+  async recordManualForward(complaintId: bigint, adminId: bigint, input: {
+    channel: string; reference?: string; message: string; contactedAt: Date;
+  }) {
+    return requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx, ticket) => {
+      if (ticket.status !== 'IN_REVIEW' || !['NOT_SENT', 'FAILED'].includes(ticket.forwarding_status)) {
+        throw new ApiException(422, 'FORWARDING_NOT_ALLOWED', 'Ticket phải đang xử lý và chưa được chuyển hãng');
+      }
+      await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: {
+        status: 'WAITING_CARRIER', forwarding_status: 'SENT', last_forwarded_at: input.contactedAt, updated_at: new Date(),
+      } });
+      await tx.complaintHistory.create({ data: {
+        complaint_id: complaintId, actor_user_id: adminId, actor_type: 'ADMIN', event_type: 'FORWARDED_MANUAL',
+        from_status: 'IN_REVIEW', to_status: 'WAITING_CARRIER', message: input.message, occurred_at: input.contactedAt,
+        event_metadata: { actual_forwarding_channel: input.channel, reference: input.reference || null },
+      } });
+      return this.repository.readDetailInTransaction(tx, complaintId);
+    }));
+  }
+
   async recordCarrierUpdate(complaintId: bigint, adminId: bigint, input: {
     message: string; source: string; reference?: string; occurredAt: Date;
   }) {

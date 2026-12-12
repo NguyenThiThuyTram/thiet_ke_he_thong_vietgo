@@ -34,14 +34,20 @@ export const quoteResultSchema = z.object({ id, createdAt: z.iso.datetime({ offs
 })
 export type QuoteResult = z.infer<typeof quoteResultSchema>
 export type Rate = z.infer<typeof rateSchema>
-export type BookingSelection = { quoteId: string; rateId: string; rate: Rate; input: QuoteInput; isMock: boolean }
+export type BookingSelection = { quoteId: string; rateId: string; rate: Rate; input: QuoteInput; isMock: boolean; result: QuoteResult }
 export function canSelect(rate: Rate, now = Date.now()) {
   const expires = Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000)
   return rate.isAvailable && rate.totalFee !== null && Number.isFinite(expires) && expires > now
 }
 export function formatMoney(value: string | null) { return value === null ? 'Chưa có dữ liệu' : `${new Intl.NumberFormat('vi-VN').format(BigInt(value))} đ` }
 export function inputFingerprint(value: unknown): string {
-  const canonical = (v: unknown): unknown => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object'
-    ? Object.fromEntries(Object.entries(v).filter(([, item]) => item != null).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)])) : v
+  const canonical = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.length ? value.map(canonical) : undefined
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).filter(([, item]) => item != null)
+        .sort(([first], [second]) => first.localeCompare(second)).map(([key, item]) => [key, canonical(item)]))
+    }
+    return value
+  }
   return JSON.stringify(canonical(value))
 }

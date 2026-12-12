@@ -45,7 +45,8 @@ function ShipmentContent({ shipment, renderTrackingHistory, renderCod }: Pick<Sh
     <Card className="space-y-3 border-l-4 border-l-brand">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 [overflow-wrap:anywhere]"><p className="text-xs font-semibold text-muted-foreground">Mã VietGo</p><h2 className="mt-1 text-xl font-bold">{shipment.vietgoTrackingCode}</h2></div>
-        <CarrierBadge name={shipment.carrier} />
+        <div className="flex flex-wrap items-center gap-2"><CarrierBadge name={shipment.carrier} />
+          {shipment.carrierTrackingCode?.startsWith('DEMO-') && <span className="rounded bg-accent px-2 py-1 text-xs font-semibold">Mô phỏng</span>}</div>
       </div>
       <div className="grid gap-3 @2xl:grid-cols-2">
         <div className="space-y-1.5 rounded-lg bg-muted p-3"><p className="text-xs font-medium text-muted-foreground">Trạng thái tạo đơn</p><BookingStatusBadge status={shipment.bookingStatus} /></div>

@@ -1,6 +1,6 @@
 import { IsISO8601, IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import type { AdminComplaintAction, ComplaintCategory, ComplaintStatus } from '../domain/complaint.types.js';
-import { OptionalField, PageQuery, TrimText } from './contract-validation.js';
+import { OptionalField, PageQuery, TrimText } from '../../../common/pipes/contract-validation.js';
 
 export class CreateComplaintDto {
   @IsString() @Matches(/^-?\d+$/)
@@ -52,4 +52,16 @@ export class CarrierUpdateDto extends CustomerUpdateDto {
   @IsISO8601({ strict: true, strictSeparator: true })
   @Matches(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
   occurredAt!: string;
+}
+
+export class ManualForwardDto extends CustomerUpdateDto {
+  @TrimText() @IsString() @MinLength(1)
+  channel!: string;
+
+  @OptionalField() @TrimText() @IsString()
+  reference?: string;
+
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+  contactedAt!: string;
 }

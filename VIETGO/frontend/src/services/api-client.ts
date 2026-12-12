@@ -42,7 +42,7 @@ export function installLocalTestTokenProvider(provider: TokenProvider, apiBaseUr
 
 export type ApiRequestOptions = RequestInit & { timeoutMs?: number }
 
-async function request<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+async function request<T>(path: string, options: ApiRequestOptions = {}, read?: (response: Response) => Promise<T>): Promise<T> {
   const baseUrl = `${env.apiBaseUrl}/`
   const url = new URL(path.replace(/^\/+/, ''), baseUrl)
   if (url.origin !== new URL(baseUrl).origin || !url.pathname.startsWith(new URL(baseUrl).pathname)) {
@@ -73,6 +73,7 @@ async function request<T>(path: string, options: ApiRequestOptions = {}): Promis
 
   try {
     const response = await fetch(url, { ...init, headers, signal: controller.signal, ...(provider?.localOrigin ? { redirect: 'error' } : {}) })
+    if (response.ok && read) return await read(response)
     const text = await response.text()
     let data: unknown
     if (text) {
@@ -96,4 +97,7 @@ async function request<T>(path: string, options: ApiRequestOptions = {}): Promis
 }
 
 // The caller supplies method/body; requests are never retried automatically.
-export const apiClient = { request }
+export const apiClient = {
+  request,
+  download: (path: string, options?: ApiRequestOptions) => request<Blob>(path, options, response => response.blob()),
+}

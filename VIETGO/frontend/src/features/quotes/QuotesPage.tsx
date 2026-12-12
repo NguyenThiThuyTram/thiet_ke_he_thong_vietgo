@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useFieldArray, useForm, useWatch, type FieldPath } from 'react-hook-form'
+import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Badge, Button, Card, Input, Label, Select, Spinner } from '@/components/ui'
 import { env } from '@/config/env'
@@ -10,13 +11,18 @@ import { carrierStatusLabels, feeStatusLabels, quoteNotices } from './presentati
 
 const emptyContact = { name: '', phone: '', address: '', provinceCode: '', wardCode: '' }
 export type QuoteAddressOption = { provinceCode: string; wardCode: string; provinceName: string; wardName: string }
-export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, addresses }: { initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void; onInvalidateSelection?: () => void; addresses?: QuoteAddressOption[] }) {
+export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, addresses, save }: {
+  initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void; onInvalidateSelection?: () => void;
+  addresses?: QuoteAddressOption[]; save?: { title: string; button: string; submit(input: QuoteInput): Promise<void> };
+}) {
   const form = useForm<QuoteInput>({ resolver: zodResolver(quoteInputSchema), defaultValues: initialInput ?? {
     sender: { ...emptyContact }, receiver: { ...emptyContact }, parcel: { weightGrams: 500, description: '', items: [] }, payer: 'SHOP', codAmount: '0',
   } })
   const items = useFieldArray({ control: form.control, name: 'parcel.items' })
   const currentInput = useWatch({ control: form.control })
   const mutation = useCreateQuote()
+  const saveMutation = useMutation({ mutationFn: async (input: QuoteInput) => { await save?.submit(input) } })
+  const pending = mutation.isPending || saveMutation.isPending
   const [result, setResult] = useState<{ quote: QuoteResult; input: QuoteInput }>()
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
@@ -30,7 +36,13 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
   }
   const submit = form.handleSubmit(async input => {
     setResult(undefined)
-    try { const quote = await mutation.mutateAsync(input); setResult({ quote, input: structuredClone(input) }) }
+    try {
+      if (save) await saveMutation.mutateAsync(input)
+      else {
+        const quote = await mutation.mutateAsync(input)
+        setResult({ quote, input: structuredClone(input) })
+      }
+    }
     catch (error) {
       if (error instanceof ApiError) {
         const body = error.details as { error?: { details?: { field: string; reason: string }[] } } | undefined
@@ -44,10 +56,11 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
   useEffect(() => { if (changed) onInvalidateSelection?.() }, [changed, onInvalidateSelection])
   const quote = result?.quote
   return <div className="space-y-6">
-    <div><h1 className="text-2xl font-bold">Tạo vận đơn · Tra cứu cước</h1><p className="text-muted-foreground">Nhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.</p></div>
+    <div><h1 className="text-2xl font-bold">{save?.title ?? 'Tạo vận đơn · Tra cứu cước'}</h1>
+      <p className="text-muted-foreground">{save ? 'Trường * là bắt buộc.' : 'Nhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.'}</p></div>
     {env.apiMode === 'mock' && <Alert title="Mock / Demo">Dữ liệu mô phỏng để kiểm tra giao diện, không phải giá carrier thật.</Alert>}
     <form onSubmit={event => { onInvalidateSelection?.(); void submit(event) }} className="space-y-5" noValidate>
-      <fieldset disabled={mutation.isPending} className="space-y-5">
+      <fieldset disabled={pending} className="space-y-5">
         <div className="grid gap-5 md:grid-cols-2">{(['sender', 'receiver'] as const).map(side => <Card key={side}><h2 className="mb-4 font-semibold">{side === 'sender' ? 'Người gửi' : 'Người nhận'}</h2><div className="grid gap-3">
           {field(`${side}.name`, 'Họ tên')}{field(`${side}.phone`, 'Điện thoại')}{field(`${side}.address`, 'Địa chỉ')}
           {addresses?.length ? <div><Label htmlFor={`${side}.area`}>Tỉnh/thành · Phường/xã *</Label><Select id={`${side}.area`}
@@ -71,13 +84,14 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
           {field(`parcel.items.${index}.price`, 'Giá (VND)', 'text', true)}{field(`parcel.items.${index}.code`, 'Mã hàng', 'text', true)}
           <Button type="button" variant="outline" onClick={() => items.remove(index)}>Xóa mặt hàng {index + 1}</Button>
         </div>)}</div><Button type="button" variant="outline" className="mt-3" onClick={() => items.append({ name: '', quantity: 1 })}>Thêm mặt hàng</Button></Card>
-        <Button type="submit">{mutation.isPending ? 'Đang lấy báo giá…' : 'Lấy báo giá mới'}</Button>
+        <Button type="submit">{pending ? 'Đang xử lý…' : save?.button ?? 'Lấy báo giá mới'}</Button>
       </fieldset>
       {errors.occurrenceId && <p role="alert">{errors.occurrenceId.message}</p>}
     </form>
+    {saveMutation.isError && <Alert title="Chưa lưu được thông tin gửi hàng" tone="error" />}
     {mutation.isPending && <Spinner label="Đang lấy báo giá độc lập từ GHN/GHTK" />}
     {mutation.isError && <Alert tone="error" title={mutation.error instanceof ApiError && mutation.error.status === 503 ? 'Hai hãng hiện không khả dụng' : 'Không lấy được báo giá'}>Vui lòng kiểm tra thông tin, phiên đăng nhập hoặc thử lấy báo giá mới.</Alert>}
-    {!quote && !mutation.isPending && !mutation.isError && <p>Chưa có báo giá. Nhập thông tin và chọn Lấy báo giá mới.</p>}
+    {!save && !quote && !mutation.isPending && !mutation.isError && <p>Chưa có báo giá. Nhập thông tin và chọn Lấy báo giá mới.</p>}
     {quote && <section aria-label="So sánh báo giá" className="space-y-4">
       <h2 className="text-xl font-semibold">Kết quả báo giá</h2>
       {changed && <Alert tone="warning" title="Thông tin gửi hàng đã thay đổi">Hãy lấy báo giá mới trước khi chọn dịch vụ.</Alert>}
@@ -92,7 +106,7 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
             ['Hiệu lực đến', new Date(Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000)).toLocaleString('vi-VN')]].map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>
           <p className="mb-3 text-sm">{selectable ? 'Khả dụng' : now >= Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000) ? 'Báo giá hết hạn — hãy lấy báo giá mới' : 'Dịch vụ không khả dụng hoặc thiếu phí cần thiết'}</p>
           <Button type="button" disabled={!selectable || changed || !onSelectRate || mutation.isPending} onClick={() => {
-            if (canSelect(rate) && !changed && result) onSelectRate?.({ quoteId: quote.id, rateId: rate.id, rate, input: result.input, isMock: mock })
+            if (canSelect(rate) && !changed && result) onSelectRate?.({ quoteId: quote.id, rateId: rate.id, rate, input: result.input, isMock: mock, result: quote })
           }}>Chọn dịch vụ</Button>
         </Card>
       })}</div>

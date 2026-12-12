@@ -2,7 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import type { Type } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsInt, Max, Min, ValidateIf } from 'class-validator';
-import { ApiException } from '../../../common/filters/api-exception.filter.js';
+import { ApiException } from '../filters/api-exception.filter.js';
 
 export function invalid(field: string, reason: string) {
   return new ApiException(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ', [{ field, reason }]);

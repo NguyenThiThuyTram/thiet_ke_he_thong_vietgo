@@ -1,37 +1,44 @@
 import { PublicLayout } from '@/components/layout/PublicLayout'
-import { PortalLayout } from '@/components/layout/PortalLayout'
 import { LandingPage, PublicInfo } from '@/features/preview/PublicPages'
-import { DashboardPreview, PlaceholderPage } from '@/features/preview/PortalPages'
+import { RepeatBoxPage } from '@/features/repeatbox/RepeatBoxPage'
 import { DesignSystemPage } from '@/features/showcase/DesignSystemPage'
 import { NotFoundPage, RouteError } from '@/features/foundation/RouteStates'
-import { QuotesRoute } from '@/features/quotes/QuotesRoute'
+import { AccountPage, AuthPage, ProtectedPortal } from '@/features/auth/AuthPages'
+import { AdminComplaintsPage } from '@/features/admin/AdminComplaintsPage'
+import { AdminIntegrationPage } from '@/features/admin/AdminIntegrationPage'
+import { AdminShipmentsPage } from '@/features/admin/AdminShipmentsPage'
+import { ComplaintsPage } from '@/features/complaints/ComplaintsPage'
+import { CreateShipmentPage, ShipmentBrowser } from '@/features/shipments/ShipmentRoutes'
+import { TrackingPage } from '@/features/tracking/TrackingPage'
+import { AdminHome, OperationsPage, ShopHome } from './IntegratedPages'
 
 export const routes = [
   { element: <PublicLayout/>, errorElement: <RouteError/>, children: [
     { path: '/', element: <LandingPage/> },
     { path: '/gioi-thieu', element: <PublicInfo type="about"/> },
     { path: '/tinh-nang', element: <PublicInfo type="features"/> },
-    { path: '/dang-nhap', element: <PublicInfo type="login"/> },
-    { path: '/dang-ky', element: <PublicInfo type="register"/> },
+    { path: '/dang-nhap', element: <AuthPage key="login"/> },
+    { path: '/dang-ky', element: <AuthPage register key="register"/> },
     { path: '/design-system', element: <DesignSystemPage/> },
     { path: '*', element: <NotFoundPage/> },
   ]},
-  { path: '/app', element: <PortalLayout portal="shop"/>, errorElement: <RouteError/>, children: [
-    { index: true, element: <DashboardPreview/> },
-    { path: 'tao-van-don', element: <QuotesRoute/> },
-    { path: 'van-don', element: <PlaceholderPage title="Quản lý vận đơn" description="Xem và lọc các vận đơn của bạn."/> },
-    { path: 'theo-doi', element: <PlaceholderPage title="Theo dõi vận đơn" description="Xem tiến trình và lịch sử vận chuyển."/> },
-    { path: 'cod', element: <PlaceholderPage title="Thông tin COD" description="Theo dõi thông tin thu hộ do hãng cung cấp."/> },
-    { path: 'repeatbox', element: <PlaceholderPage title="RepeatBox" description="Chuẩn bị bản nháp gửi hàng định kỳ." priority="P1"/> },
-    { path: 'khieu-nai', element: <PlaceholderPage title="Khiếu nại" description="Theo dõi yêu cầu hỗ trợ cho vận đơn." priority="P1"/> },
-    { path: 'cai-dat', element: <PlaceholderPage title="Tài khoản" description="Thông tin tài khoản và cài đặt."/> },
+  { path: '/app', element: <ProtectedPortal portal="shop"/>, errorElement: <RouteError/>, children: [
+    { index: true, element: <ShopHome/> },
+    { path: 'tao-van-don', element: <CreateShipmentPage/> },
+    { path: 'van-don', element: <ShipmentBrowser/> },
+    { path: 'van-don/:shipmentId', element: <ShipmentBrowser/> },
+    { path: 'theo-doi', element: <TrackingPage key="tracking"/> },
+    { path: 'cod', element: <TrackingPage cod key="cod"/> },
+    { path: 'repeatbox', element: <RepeatBoxPage/> },
+    { path: 'khieu-nai', element: <OperationsPage page={ComplaintsPage}/> },
+    { path: 'cai-dat', element: <AccountPage/> },
     { path: '*', element: <NotFoundPage/> },
   ]},
-  { path: '/admin', element: <PortalLayout portal="admin"/>, errorElement: <RouteError/>, children: [
-    { index: true, element: <DashboardPreview admin/> },
-    { path: 'van-don', element: <PlaceholderPage admin title="Giám sát vận đơn" description="Theo dõi vận đơn toàn hệ thống." priority="P1"/> },
-    { path: 'tich-hop', element: <PlaceholderPage admin title="Tích hợp hãng" description="Theo dõi trạng thái và lỗi tích hợp." priority="P1"/> },
-    { path: 'khieu-nai', element: <PlaceholderPage admin title="Quản lý khiếu nại" description="Tiếp nhận và theo dõi yêu cầu hỗ trợ." priority="P1"/> },
+  { path: '/admin', element: <ProtectedPortal portal="admin"/>, errorElement: <RouteError/>, children: [
+    { index: true, element: <AdminHome/> },
+    { path: 'van-don', element: <OperationsPage page={AdminShipmentsPage}/> },
+    { path: 'tich-hop', element: <OperationsPage page={AdminIntegrationPage}/> },
+    { path: 'khieu-nai', element: <OperationsPage page={AdminComplaintsPage}/> },
     { path: '*', element: <NotFoundPage/> },
   ]},
 ]
