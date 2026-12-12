@@ -1,0 +1,38 @@
+âœ” README runtime boundaries (1.3081ms)
+âœ” missing and whitespace credentials are unavailable (1.6806ms)
+âœ” official environments classified independently (2.2134ms)
+âœ” never disclose secret or arbitrary configured URL (0.4376ms)
+âœ” credentials and supported Node cannot imply live acceptance (0.2598ms)
+â„¹ tests 5
+â„¹ suites 0
+â„¹ pass 5
+â„¹ fail 0
+â„¹ cancelled 0
+â„¹ skipped 0
+â„¹ todo 0
+â„¹ duration_ms 138.7675
+{
+  "checkedAt": "2026-12-12T03:21:08.522Z",
+  "node": "v24.13.0",
+  "runtimeSupported": false,
+  "present": {
+    "GHN_BASE_URL": false,
+    "GHN_TOKEN": false,
+    "GHN_SHOP_ID": false,
+    "GHTK_BASE_URL": false,
+    "GHTK_TOKEN": false
+  },
+  "environments": {
+    "GHN": "MISSING",
+    "GHTK": "MISSING"
+  },
+  "status": "NOT_LIVE_VERIFIED",
+  "outstanding": [
+    "SHARED_CODE_APPROVAL",
+    "ADDRESS_MAPPING",
+    "SERVICE_MAPPING",
+    "GHTK_PARTNER_HEADER_CONFIG",
+    "AUTH_AND_ROUTER",
+    "CARRIER_CALLS_AND_DB_BROWSER_EVIDENCE"
+  ]
+}

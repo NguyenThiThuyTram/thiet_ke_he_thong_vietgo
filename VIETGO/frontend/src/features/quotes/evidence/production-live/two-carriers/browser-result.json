@@ -1,0 +1,62 @@
+{
+  "checkedAt": "2026-12-12T04:42:05.483Z",
+  "source": "Production GHN/GHTK via main router and actual backend; JWT local test session, not Auth E2E",
+  "httpStatus": 201,
+  "quoteId": "3",
+  "attempts": [
+    {
+      "carrier": "GHN",
+      "status": "SUCCESS",
+      "errorCode": null,
+      "isMock": false
+    },
+    {
+      "carrier": "GHTK",
+      "status": "SUCCESS",
+      "errorCode": null,
+      "isMock": false
+    }
+  ],
+  "rates": [
+    {
+      "id": "3",
+      "carrier": "GHN",
+      "serviceCode": "GHN-TYPE-2",
+      "serviceName": "Hàng nhẹ",
+      "shippingFee": "21001",
+      "surchargeFee": null,
+      "serviceFee": null,
+      "totalFee": "21001",
+      "feeDataStatus": "PARTIAL",
+      "etaMinDays": null,
+      "etaMaxDays": null,
+      "etaExpectedAt": null,
+      "isAvailable": true,
+      "quotedAt": "2026-12-12T04:42:01.962Z",
+      "expiresAt": "2026-12-12T04:57:01.962Z"
+    },
+    {
+      "id": "4",
+      "carrier": "GHTK",
+      "serviceCode": "GHTK-ROAD",
+      "serviceName": "Đường bộ",
+      "shippingFee": "22000",
+      "surchargeFee": null,
+      "serviceFee": "0",
+      "totalFee": "23210",
+      "feeDataStatus": "PARTIAL",
+      "etaMinDays": null,
+      "etaMaxDays": null,
+      "etaExpectedAt": null,
+      "isAvailable": true,
+      "quotedAt": "2026-12-12T04:42:03.358Z",
+      "expiresAt": "2026-12-12T04:57:03.358Z"
+    }
+  ],
+  "bookingCreated": false,
+  "selectedRateId": "3",
+  "selectionCallbacksChecked": [
+    "3",
+    "4"
+  ]
+}

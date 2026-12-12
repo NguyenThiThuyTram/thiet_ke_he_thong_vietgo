@@ -22,6 +22,21 @@ function mount(onSelectRate = vi.fn(), initialInput: QuoteInput = input) {
 }
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
 describe('Quotes', () => {
+  it('verified address choices update codes without changing the RepeatBox snapshot format or trimming text', async () => {
+    const create = vi.spyOn(service, 'createQuote').mockResolvedValue(result())
+    const padded = { ...input, sender: { ...input.sender, name: ' Sender ' }, occurrenceId: '88',
+      parcel: { ...input.parcel, lengthCm: null, widthCm: null, heightCm: null, declaredValue: null } }
+    const addresses = [
+      { provinceCode: '79', wardCode: '26734', provinceName: 'Synthetic A', wardName: 'Synthetic Ward A' },
+      { provinceCode: '01', wardCode: '00001', provinceName: 'Synthetic B', wardName: 'Synthetic Ward B' },
+    ]
+    render(<QueryClientProvider client={new QueryClient()}><QuotesPage initialInput={padded} addresses={addresses}/></QueryClientProvider>)
+    const areas = screen.getAllByLabelText('Tỉnh/thành · Phường/xã *')
+    fireEvent.change(areas[0]!, { target: { value: JSON.stringify(['01', '00001']) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await waitFor(() => expect(create).toHaveBeenCalledOnce())
+    expect(create.mock.calls[0]![0]).toEqual({ ...padded, sender: { ...padded.sender, provinceCode: '01', wardCode: '00001' } })
+  })
   it('rejects whitespace consistently without rewriting snapshot text', () => {
     for (const side of ['sender', 'receiver'] as const) for (const key of ['name', 'phone', 'address', 'provinceCode', 'wardCode'] as const) {
       expect(quoteInputSchema.safeParse({ ...input, [side]: { ...input[side], [key]: ' \t\n\u00a0' } }).success).toBe(false)

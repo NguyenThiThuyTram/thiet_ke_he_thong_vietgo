@@ -1,0 +1,2 @@
+{"carrier":"GHN","startedAt":"2026-12-12T03:52:50.562Z","status":"MISSING_CONFIGURATION","requestSent":false}
+{"carrier":"GHTK","startedAt":"2026-12-12T03:52:50.563Z","status":"MISSING_CONFIGURATION","requestSent":false}

@@ -17,15 +17,15 @@ export class CarrierHttpClient {
     const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
     let response: Response;
     try {
-      response = await fetch(url, { ...init, signal });
+      response = await fetch(url, { ...init, signal, redirect: 'error' });
     } catch {
-      throw new CarrierTransportError(timeout.aborted ? 'TIMEOUT' : 'NETWORK');
+      throw new CarrierTransportError(signal.aborted ? 'TIMEOUT' : 'NETWORK');
     }
     if (!response.ok) throw new CarrierTransportError('HTTP', response.status);
     try {
       return await response.json() as T;
     } catch {
-      throw new CarrierTransportError(timeout.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE');
+      throw new CarrierTransportError(signal.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE');
     }
   }
 }

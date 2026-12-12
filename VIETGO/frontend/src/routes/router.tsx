@@ -4,6 +4,7 @@ import { LandingPage, PublicInfo } from '@/features/preview/PublicPages'
 import { DashboardPreview, PlaceholderPage } from '@/features/preview/PortalPages'
 import { DesignSystemPage } from '@/features/showcase/DesignSystemPage'
 import { NotFoundPage, RouteError } from '@/features/foundation/RouteStates'
+import { QuotesRoute } from '@/features/quotes/QuotesRoute'
 
 export const routes = [
   { element: <PublicLayout/>, errorElement: <RouteError/>, children: [
@@ -17,7 +18,7 @@ export const routes = [
   ]},
   { path: '/app', element: <PortalLayout portal="shop"/>, errorElement: <RouteError/>, children: [
     { index: true, element: <DashboardPreview/> },
-    { path: 'tao-van-don', element: <PlaceholderPage title="Tạo vận đơn" description="Chuẩn bị thông tin gửi hàng và tra cứu cước."/> },
+    { path: 'tao-van-don', element: <QuotesRoute/> },
     { path: 'van-don', element: <PlaceholderPage title="Quản lý vận đơn" description="Xem và lọc các vận đơn của bạn."/> },
     { path: 'theo-doi', element: <PlaceholderPage title="Theo dõi vận đơn" description="Xem tiến trình và lịch sử vận chuyển."/> },
     { path: 'cod', element: <PlaceholderPage title="Thông tin COD" description="Theo dõi thông tin thu hộ do hãng cung cấp."/> },

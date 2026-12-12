@@ -9,9 +9,10 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health.controller.js';
 import { CarrierIntegrationModule } from './integrations/carriers/carrier-integration.module.js';
 import { AuthFoundationModule } from './modules/auth/auth-foundation.module.js';
+import { QuotesModule } from './modules/quotes/quotes.module.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthFoundationModule, CarrierIntegrationModule],
+  imports: [ConfigModule, DatabaseModule, AuthFoundationModule, CarrierIntegrationModule, QuotesModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

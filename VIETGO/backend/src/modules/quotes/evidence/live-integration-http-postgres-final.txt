@@ -1,0 +1,35 @@
+✔ HTTP: real JWT/RBAC guards, DTO validation, authenticated owner and 201 contract (401.2204ms)
+▶ PostgreSQL 16 + real Quotes HTTP acceptance
+  ✔ HTTP 201/GET 200 and all six tables persist exact input and BigInt (1193.9381ms)
+  ✔ JWT, USER role, ownership, invalid/missing ID and request validation over HTTP (162.0182ms)
+  ✔ GHN failure keeps the other carrier rate and persists both attempts (91.5193ms)
+  ✔ GHTK failure keeps the other carrier rate and persists both attempts (107.8753ms)
+  ✔ safe error codes retained in POST, GET and real DB; unsafe/missing codes replaced (261.7894ms)
+  ✔ HTTP whitespace validation rejects all required fields without creating records (176.4647ms)
+  ✔ two failures →503, request/parcel/items/two FAILED attempts remain committed (124.3359ms)
+  ✔ NO_SERVICE →201 rates=[]; invalid carrier response does not become no-service (151.4938ms)
+  ✔ expired legacy database rows are not revived by GET (29.9125ms)
+  ✔ short carrier validity is preserved; missing total is not synthesized or selectable (67.8488ms)
+  ✔ unknown service is rejected without writing the shared carrier catalogue (94.7845ms)
+  ✔ two genuinely pending carrier calls time out around 10 seconds; HTTP 503 and persisted TIMEOUT rows (10119.5999ms)
+  ✔ real GHN/GHTK adapters without configuration fail closed over real HTTP (107.7915ms)
+  ✔ RepeatBox ownership, draft mismatch and atomic rate_request_id linkage (571.2347ms)
+  ✔ RepeatBox carrier failures still commit request link; missing/skipped occurrence denied (287.8752ms)
+  ✔ RepeatBox padded valid text remains exact; no automatic trimming or snapshot migration (1662.4971ms)
+  ✔ RepeatBox booking PENDING blocks relinking even without shipment_id (424.403ms)
+  ✔ RepeatBox booking UNKNOWN blocks relinking even without shipment_id (224.2311ms)
+  ✔ RepeatBox booking SUCCESS blocks relinking even without shipment_id (426.8261ms)
+  ✔ real concurrent quote transactions: row lock and serialization produce one 201 and one 409 (1205.4463ms)
+  ✔ real FK and unique constraints reject inconsistent rates, with no duplicate rows (60.3786ms)
+✔ PostgreSQL 16 + real Quotes HTTP acceptance (23443.8129ms)
+ℹ PostgreSQL 16.16: request=1; parcels=1; items=1; attempts=2; rates=2; BigInt exact; fee/ETA null preserved
+ℹ Parallel carrier timeout over real HTTP/PostgreSQL: 10083ms; two TIMEOUT attempts committed
+ℹ pg_stat_activity observed 2 lock waiters; concurrent outcomes=[201,409]; occurrence links only committed winner
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25312.7787

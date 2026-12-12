@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-12-12T03:52:50.952Z",
+  "node": "v24.24.0",
+  "runtimeSupported": true,
+  "present": {
+    "GHN_BASE_URL": false,
+    "GHN_TOKEN": false,
+    "GHN_SHOP_ID": false,
+    "GHTK_BASE_URL": false,
+    "GHTK_TOKEN": false,
+    "GHTK_PARTNER_CODE": false,
+    "CARRIER_QUOTE_CATALOG_PATH": false
+  },
+  "environments": {
+    "GHN": "MISSING",
+    "GHTK": "MISSING"
+  },
+  "status": "NOT_LIVE_VERIFIED",
+  "outstanding": [
+    "VERIFIED_ADDRESS_AND_SERVICE_CATALOG",
+    "AUTH_SESSION",
+    "CARRIER_CALLS_AND_DB_BROWSER_EVIDENCE"
+  ]
+}
