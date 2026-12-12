@@ -1,0 +1,56 @@
+
+ RUN  v5.1.2 C:/Users/Yen Nhi/frappe-crm/hasaki_integration/VIETGO/VIETGO/frontend
+
+ ❯ src/features/quotes/quotes.test.tsx (15 tests | 1 failed) 7488ms
+   ❯ Quotes (15)
+     × verified address choices update codes without changing the RepeatBox snapshot format or trimming text 1002ms
+node.exe : 
+At line:3 char:1
++ & $nodeExe node_modules/vitest/vitest.mjs run src/features/quotes 2>& ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/quotes/quotes.test.tsx > Quotes > verified address choices update codes without changing the 
+RepeatBox snapshot format or trimming text
+AssertionError: expected { …(6) } to deeply equal { …(6) }
+
+- Expected
++ Received
+
+@@ -1,12 +1,16 @@
+  {
+    "codAmount": "0",
+    "occurrenceId": "88",
+    "parcel": {
++     "declaredValue": null,
+      "description": "Book",
++     "heightCm": null,
+      "items": [],
++     "lengthCm": null,
+      "weightGrams": 500,
++     "widthCm": null,
+    },
+    "payer": "SHOP",
+    "receiver": {
+      "address": "Test B",
+      "name": "Receiver",
+
+ ❯ src/features/quotes/quotes.test.tsx:37:38
+     35|     fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mớ…
+     36|     await waitFor(() => expect(create).toHaveBeenCalledOnce())
+     37|     expect(create.mock.calls[0]![0]).toEqual({ ...padded, sender: { ..…
+       |                                      ^
+     38|   })
+     39|   it('rejects whitespace consistently without rewriting snapshot text'…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 18 passed (19)
+   Start at  10:53:53
+   Duration  11.65s (tests 55%, environment 25%, import 10%, transform 5%, setup 5%)
+

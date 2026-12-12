@@ -1,4 +1,28 @@
+> **B?n giao cu?i 12/12/2026:** xem [FINAL_HANDOVER.md](./FINAL_HANDOVER.md) cho tr?ng th?i hi?n h?nh, ma tr?n to?n b? UC-01, file d?ng chung, k?t qu? 70/70 backend +23/23 frontend +16/16 Chrome mock v? b?ng ch?ng production quote4 (GHN21001/GHTK23210). C?c ph?n ph?a d??i gi? nguy?n l?ch s?; kh?ng d?ng c?c m?c ch?a c? credential/ch?a t?ch h?p l?m tr?ng th?i hi?n t?i. Nh?nh b?n giao `feature/quotes-live-integration`; PR6 gi? nguy?n, ch?a m? PR t?ch h?p, ch?a merge.
+
 # Bàn giao Shipment Input & Quotes — UC-01
+
+## Hai rate live đã so sánh — 12/12/2026
+
+Trạng thái mới nhất: [GHTK_LIVE_VERIFICATION.md](./GHTK_LIVE_VERIFICATION.md). Tuyến công khai VõVănNgân→ĐặngVănBi/ThủĐức: GHN21001VND, GHTK23210VND, quoteId3/rateId3+4, cả haiSUCCESS/khả dụng, DB/GET/UI khớp, chọn từng hãng qua callback không tạoBooking. TổngGHTK lấy trực tiếp fee.fee theo shape có ship_fee_only trong Prodocs chính thức, không cộng phụ phí. CodeGHN giữ nguyên trong lượt này. 20/20 targeted backend,23/23frontend, typecheck/buildbackend/lint đạt; chưa commit/push/đổiPR6. Các trạng thái partial/missingtotal bên dưới là lịch sử trước khi tìm được tài liệu/shape và tuyến hợp lệ; AuthE2E/BookingFlow và mappingTrấnBiên vẫn chưa hoàn chỉnh.
+
+## Production live đã chạy — 12/12/2026
+
+Mới nhất có tên đường Đồng Khởi: quoteId2/rateId2, GET/DB/UI khớp31501VND, GHTKNO_SERVICE; callback chọnGHN, chưa tạo Booking. Localhost5181 có phiên USER kiểm thử được người dùng cấp quyền, hết hạn11:41:59 ngày12/12; giữ tokenmemory và dọn tự động. Xem [PRODUCTION_LIVE_RUN.md](./PRODUCTION_LIVE_RUN.md).
+
+[PRODUCTION_LIVE_RUN.md](./PRODUCTION_LIVE_RUN.md) là trạng thái mới nhất: token hai hãng hoạt động; main route/API thật/PostgreSQL đã chạy với phiên USER kiểm thử cục bộ15 phút, giữ guards/ownership. Tuyến Thủ Đức→Trấn Biên: GHN31501VND, GHTKdelivery=false→NO_SERVICE. quoteId1/rateId1 lưu DB và chọn qua UI, không tạo Booking. Chưa có hai rate hợp lệ, chưa xác minh kho tương đương hoặc Auth E2E. Credential không còn là blocker; các mục “thiếu credential” bên dưới là lịch sử. Chưa commit/push.
+
+## Branch tích hợp đã triển khai — 12/12/2026
+
+Người dùng đã cấp quyền sửa shared code UC-01. Branch local `feature/quotes-live-integration` từ8fdc9b7; origin/main đã fetch, không có commit mới. Hai getRates, config/catalog, AppModule và router chính đã nối; không sửa schema/contract hoặc Booking/tracking/complaint. Chưa commit/push, PR6 giữ nguyên. Hướng dẫn: [LIVE_SETUP.md](./LIVE_SETUP.md); kết quả cuối: [ACCEPTANCE.md](./ACCEPTANCE.md).
+
+Backend60/60 + readiness5/5, frontend19/19, browser16 mock +4 main-route/HTTP401 thật; typecheck/build hai phía và lint feature/router đạt trên Node24.24.0 portable. Không còn blocker phiên bản Node cho lượt này; Node hệ thống vẫn24.13.0. Chưa có credential/catalog thực tế, Auth session hoặc Booking wrapper, chưa nghiệm thu live. Các đoạn khảo sát/hạn chế quyền sửa và kết quả45/18/16 bên dưới thuộc lịch sử trước cấp quyền, không thay log cũ.
+
+## Cập nhật hiện tại — 12/12/2026
+
+Commit `8fdc9b7401f2d75cbbdfc5e386cbb4e10aae73e5` đã push; [PR #6](https://github.com/NguyenThiThuyTram/thiet_ke_he_thong_vietgo/pull/6) đang mở, chưa merge. Các ghi chú “chưa mở PR” bên dưới là trạng thái lịch sử ngày 11/12, giữ nguyên để truy vết.
+
+Khảo sát và chuẩn bị live tại [LIVE_INTEGRATION.md](./LIVE_INTEGRATION.md). Harness readiness mới chạy 5/5 test đạt; credential hai hãng đều thiếu, Node24.13.0 chưa đạt README. Chưa chạy lại bộ45/18/16 của module; chưa có API carrier thật hoặc E2E đăng nhập/main route. Chờ xác nhận quyền sửa shared code, mapping địa chỉ/dịch vụ, Auth và wrapper Booking. Chỉ bổ sung tài liệu/harness/patch đề xuất trong Quotes, chưa áp dụng patch hoặc commit/push lần này. Log lịch sử không thay đổi.
 
 Ngày thực hiện: 11/12/2026 (Asia/Saigon). Nhánh: `feature/quotes`.
 Kết quả từng tiêu chí và liên kết bằng chứng: [ACCEPTANCE.md](./ACCEPTANCE.md).

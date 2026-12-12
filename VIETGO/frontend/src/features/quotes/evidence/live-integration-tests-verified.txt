@@ -1,0 +1,190 @@
+
+ RUN  v5.1.2 C:/Users/Yen Nhi/frappe-crm/hasaki_integration/VIETGO/VIETGO/frontend
+
+ ❯ src/features/quotes/quotes.test.tsx (15 tests | 1 failed) 4875ms
+   ❯ Quotes (15)
+     × verified address choices update codes without changing the RepeatBox snapshot format or trimming text 1316ms
+node.exe : 
+At line:3 char:1
++ & $nodeExe node_modules/vitest/vitest.mjs run src/features/quotes 2>& ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/quotes/quotes.test.tsx > Quotes > verified address choices update codes without changing the 
+RepeatBox snapshot format or trimming text
+AssertionError: expected "createQuote" to be called once, but got 0 times
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"space-y-6"[39m
+      [36m>[39m
+        [36m<div>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"text-2xl font-bold"[39m
+          [36m>[39m
+            [0mTạo vận đơn · Tra cứu cước[0m
+          [36m</h1>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"text-muted-foreground"[39m
+          [36m>[39m
+            [0mNhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex gap-3 rounded-lg border p-4 text-sm border-info-foreground bg-info-light 
+text-info-foreground"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-info mt-0.5 size-4 shrink-0"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"24"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"24"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"12"[39m
+              [33mcy[39m=[32m"12"[39m
+              [33mr[39m=[32m"10"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M12 16v-4"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M12 8h.01"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [36m<div>[39m
+            [36m<strong>[39m
+              [0mMock / Demo[0m
+            [36m</strong>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"mt-1"[39m
+            [36m>[39m
+              [0mDữ liệu mô phỏng để kiểm tra giao diện, không phải giá carrier thật.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"space-y-5"[39m
+          [33mnovalidate[39m=[32m""[39m
+        [36m>[39m
+          [36m<fieldset[39m
+            [33mclass[39m=[32m"space-y-5"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"grid gap-5 md:grid-cols-2"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm"[39m
+              [36m>[39m
+                [36m<h2[39m
+                  [33mclass[39m=[32m"mb-4 font-semibold"[39m
+                [36m>[39m
+                  [0mNgười gửi[0m
+                [36m</h2>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"grid gap-3"[39m
+                [36m>[39m
+                  [36m<div>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"mb-1.5 block text-sm font-semibold text-foreground"[39m
+                      [33mfor[39m=[32m"sender.name"[39m
+                    [36m>[39m
+                      [0mHọ tên[0m
+                      [0m [0m
+                      [0m*[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33maria-invalid[39m=[32m"false"[39m
+                      [33mclass[39m=[32m"w-full rounded-lg border border-input bg-surface px-3 py-2.5 text-sm 
+text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 
+focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 
+aria-invalid:border-destructive"[39m
+                      [33mid[39m=[32m"sender.name"[39m
+                      [33mname[39m=[32m"sender.name"[39m
+                      [33mtype[39m=[32m"text"[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<div>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"mb-1.5 block text-sm font-semibold text-foreground"[39m
+                      [33mfor[39m=[32m"sender.phone"[39m
+                    [36m>[39m
+                      [0mĐiện thoại[0m
+                      [0m [0m
+                      [0m*[0m
+                    [36m</label>[39m
+                    [36m<input[39m
+                      [33maria-invalid[39m=[32m"false"[39m
+                      [33mclass[39m=[32m"w-full rounded-lg border border-input bg-surface px-3 py-2.5 text-sm 
+text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 
+focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 
+aria-invalid:border-destructive"[39m
+                      [33mid[39m=[32m"sender.phone"[39m
+                      [33mname[39m=[32m"sender.phone"[39m
+                      [33mtype[39m=[32m"text"[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<div>[39m
+                    [36m<label[39m
+                      [33mclass[39m=[32m"mb-1.5 block text-sm font-semibold text-foreground"[39m
+                      [33mfor[39m=[32m"sender.address"[39m
+                    [36m>[39m
+                      [0mĐịa chỉ[0m
+                      [0m [0m
+                      [0m*[0m
+                    [36m</label>[39m
+
+                    [36m<input[39m
+                      [33maria-invalid[39m=[32m"false"[39m
+                      [33mclass[39m=[32m"w-full rounded-lg border border-input bg-surface px-3 py-2.5 text-sm 
+text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 
+focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 
+aria-invalid:border-destructive"[39m
+                      [33mid[39m=[32m"sender.address"[39m
+                      [33mname[39m=[32m"sender.address"[39m
+                      [33mtype[39m=[32m"text"[39m
+                    [36m/>[39m
+                  [36m</div>[39m
+                  [36m<div>[39m
+                    [36m<label[39m
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 18 passed (19)
+   Start at  10:55:50
+   Duration  7.29s (tests 56%, environment 31%, import 6%, setup 5%, transform 2%)
+
+                      [33mclass[39m=[32m"mb-1.5 block text-sm font-semibold text-foreground"[39m
+                      [33mfor[39m=[32m"sender.area"[39m
+                    [36m>[39m
+                      [0mTỉnh/thành · Phường/xã *[0m
+                    [36m</label>[39m
+                    [36m<select[39m
+                      [33mclass[39m=[32m"w-full rounded-lg border border-input bg-surface px-3 py-2.5 text-sm 
+text-foreground placeholder:text-muted-foreground focus-visible:outline-...
+ ❯ src/features/quotes/quotes.test.tsx:37:40
+     35|     fireEvent.change(areas[0]!, { target: { value: JSON.stringify(['01…
+     36|     fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mớ…
+     37|     await waitFor(() => expect(create).toHaveBeenCalledOnce())
+       |                                        ^
+     38|     expect(create.mock.calls[0]![0]).toEqual({ ...padded, sender: { ..…
+     39|   })
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

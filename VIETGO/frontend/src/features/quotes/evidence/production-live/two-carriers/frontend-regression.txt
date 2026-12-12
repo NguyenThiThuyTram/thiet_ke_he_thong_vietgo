@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 C:/Users/Yen Nhi/frappe-crm/hasaki_integration/VIETGO/VIETGO/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  11:43:04
+   Duration  8.97s (tests 44%, environment 40%, setup 8%, import 6%, transform 2%)
+

@@ -17,6 +17,8 @@ import { QuotesController } from './quotes.controller.js';
 import { QuotesService } from './quotes.service.js';
 import { GhnAdapter } from '../../integrations/carriers/ghn/ghn.adapter.js';
 import { GhtkAdapter } from '../../integrations/carriers/ghtk/ghtk.adapter.js';
+import { CarrierHttpClient } from '../../integrations/carriers/carrier-http.client.js';
+import { CarrierQuoteCatalog } from '../../integrations/carriers/quote-catalog.js';
 import type { QuoteInputDto } from './quote-input.dto.js';
 import type { CarrierAdapter, CarrierCode, CarrierRateResult } from '../../integrations/carriers/interfaces/carrier-adapter.js';
 
@@ -30,10 +32,25 @@ function address() { return { sender_name: input.sender.name, sender_phone: inpu
 function success(): CarrierRateResult { return { status: 'SUCCESS', errorCode: null, rawReference: null, rates: [{ serviceCode: 'QUOTES-ACCEPTANCE', serviceName: 'Acceptance fixture (not live carrier)',
   shippingFeeVnd: '30000', surchargeFeeVnd: null, serviceFeeVnd: null, totalFeeVnd: '9007199254740993', etaMinDays: null, etaMaxDays: null,
   etaExpectedAt: null, available: true, carrierRateId: null, carrierExpiresAt: null }] }; }
-const modes: Record<CarrierCode, 'success' | 'fail' | 'none' | 'invalid' | 'timeout' | 'short' | 'missing-total' | 'foundation' | 'unknown-service' | 'normalized-timeout' | 'unsafe-error' | 'missing-error'> = { GHN: 'success', GHTK: 'success' };
+const modes: Record<CarrierCode, 'success' | 'fail' | 'none' | 'invalid' | 'timeout' | 'short' | 'missing-total' | 'foundation' | 'wire' | 'unknown-service' | 'normalized-timeout' | 'unsafe-error' | 'missing-error'> = { GHN: 'success', GHTK: 'success' };
 function adapter(carrier: CarrierCode): CarrierAdapter { return { carrier, getRates: async request => {
   const mode = modes[carrier];
-  if (mode === 'foundation') return (carrier === 'GHN' ? new GhnAdapter() : new GhtkAdapter()).getRates(request);
+  if (mode === 'wire') {
+    const env = Object.assign(new EnvService(), { ghnBaseUrl: 'https://online-gateway.ghn.vn', ghnToken: 'synthetic-test-only', ghnShopId: '123',
+      ghtkBaseUrl: 'https://services.giaohangtietkiem.vn', ghtkToken: 'synthetic-test-only', ghtkPartnerCode: 'synthetic-test-only' });
+    const http = new CarrierHttpClient(env), catalog = new CarrierQuoteCatalog(env);
+    catalog.load = () => ({ version: 1, addresses: [input.sender, input.receiver].map((c, i) => ({ provinceCode: c.provinceCode, wardCode: c.wardCode,
+      provinceName: 'Synthetic province', wardName: 'Synthetic ward', evidence: 'TEST DOUBLE ONLY', ghn: { wardId: 101 + i },
+      ghtk: { province: 'Synthetic province', ward: 'Synthetic ward' } })),
+      services: [{ carrier: 'GHN', serviceTypeId: 2, serviceCode: 'QUOTES-ACCEPTANCE', serviceName: 'TEST ONLY', evidence: 'TEST ONLY' },
+        { carrier: 'GHTK', transport: 'road', serviceCode: 'QUOTES-ACCEPTANCE', serviceName: 'TEST ONLY', evidence: 'TEST ONLY' }] });
+    return (carrier === 'GHN' ? new GhnAdapter(env, http, catalog) : new GhtkAdapter(env, http, catalog)).getRates(request);
+  }
+  if (mode === 'foundation') {
+    const env = Object.assign(new EnvService(), { ghnBaseUrl: '', ghtkBaseUrl: '' });
+    const http = new CarrierHttpClient(env), catalog = new CarrierQuoteCatalog(env);
+    return (carrier === 'GHN' ? new GhnAdapter(env, http, catalog) : new GhtkAdapter(env, http, catalog)).getRates(request);
+  }
   if (mode === 'fail') throw new Error('carrier error - do not expose');
   if (mode === 'timeout') return new Promise(() => {});
   if (mode === 'normalized-timeout') return { status: 'TIMEOUT', rates: [], errorCode: 'CARRIER_TIMEOUT', rawReference: null };
@@ -168,6 +185,32 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
       assert.equal(q.attempts.find(a => a.carrier === 'GHN')!.status, 'INVALID_RESPONSE'); assert.equal(q.rates.length, 1);
       assert.equal(await store.carrierServices.count(), before); modes.GHN = 'success';
     });
+    await t.test('real adapters and CarrierHttpClient → real HTTP/PostgreSQL with explicit carrier transport doubles', async () => {
+      const originalFetch = globalThis.fetch; const carrierPaths: string[] = [];
+      modes.GHN = modes.GHTK = 'wire';
+      globalThis.fetch = async (url, init) => {
+        const target = new URL(String(url));
+        if (!['online-gateway.ghn.vn', 'services.giaohangtietkiem.vn'].includes(target.hostname)) return originalFetch(url, init);
+        carrierPaths.push(target.pathname);
+        const body = target.pathname.endsWith('available-services') ? { code: 200, data: [{ service_type_id: 2, short_name: 'TEST ONLY' }] }
+          : target.hostname === 'online-gateway.ghn.vn' ? { code: 200, data: { total: 35000, service_fee: 30000 } }
+          : { success: true, fee: { fee: 28000, insurance_fee: 5000, delivery: true } };
+        return new Response(JSON.stringify(body), { status: 200 });
+      };
+      try {
+        const body = { ...input, codAmount: '0', parcel: { ...input.parcel, declaredValue: '100000' } };
+        const q = await read(await post(body)); assert.equal(q.rates.length, 2);
+        const ghn = q.rates.find(r => r.carrier === 'GHN')!, ghtk = q.rates.find(r => r.carrier === 'GHTK')!;
+        assert.equal(ghn.totalFee, '35000'); assert.equal(ghn.isAvailable, true);
+        assert.equal(ghtk.shippingFee, '28000'); assert.equal(ghtk.totalFee, null); assert.equal(ghtk.isAvailable, false);
+        assert.ok(q.attempts.every(a => a.status === 'SUCCESS' && !a.isMock));
+        const rows = await store.rates.findMany({ where: { rate_id: { in: q.rates.map(r => BigInt(r.id)) } } });
+        assert.equal(rows.find(r => r.rate_id.toString() === ghn.id)!.total_fee, 35000n);
+        assert.equal(rows.find(r => r.rate_id.toString() === ghtk.id)!.total_fee, null);
+        assert.deepEqual(await read(await get(q.id), 200), q);
+        assert.equal(carrierPaths.length, 3); // two GHN read requests and one GHTK fee request.
+      } finally { globalThis.fetch = originalFetch; modes.GHN = modes.GHTK = 'success'; }
+    });
     await t.test('two genuinely pending carrier calls time out around 10 seconds; HTTP 503 and persisted TIMEOUT rows', async () => {
       modes.GHN = modes.GHTK = 'timeout'; const started = Date.now(); const response = await post();
       assert.equal(response.status, 503); const elapsed = Date.now() - started; assert.ok(elapsed >= 9900 && elapsed < 15000);
@@ -178,7 +221,7 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
       t.diagnostic(`Parallel carrier timeout over real HTTP/PostgreSQL: ${elapsed}ms; two TIMEOUT attempts committed`);
       modes.GHN = modes.GHTK = 'success';
     });
-    await t.test('existing unimplemented GHN/GHTK foundation adapters fail closed over real HTTP', async () => {
+    await t.test('real GHN/GHTK adapters without configuration fail closed over real HTTP', async () => {
       modes.GHN = modes.GHTK = 'foundation'; assert.equal((await post()).status, 503);
       const row = await store.rateRequests.findFirstOrThrow({ orderBy: { rate_request_id: 'desc' }, include: { quote_attempts_rate_request_id: true } });
       assert.ok(row.quote_attempts_rate_request_id.every(a => a.request_status === 'FAILED' && !a.is_mock));

@@ -1,0 +1,34 @@
+
+ RUN  v5.1.2 C:/Users/Yen Nhi/frappe-crm/hasaki_integration/VIETGO/VIETGO/frontend
+
+ ❯ src/features/quotes/QuotesRoute.selection.test.tsx (3 tests | 1 failed) 5506ms
+   × selected rate expiry clears the route selection without another click 5016ms
+node.exe : 
+At line:2 char:316
++ ... mock/'));"; & $nodeExe node_modules/vitest/vitest.mjs run src/feature ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/quotes/QuotesRoute.selection.test.tsx > selected rate expiry clears the route selection without 
+another click
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/features/quotes/QuotesRoute.selection.test.tsx:40:1
+     38|   expect(screen.queryByRole('heading', { name: 'Đã chọn dịch vụ' })).n…
+     39| })
+     40| it('selected rate expiry clears the route selection without another cl…
+       | ^
+     41|   vi.useFakeTimers()
+     42|   const { callback } = await selected(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 43 passed (44)
+   Start at  12:46:12
+   Duration  8.03s (tests 45%, environment 39%, setup 8%, import 6%, transform 3%)
+

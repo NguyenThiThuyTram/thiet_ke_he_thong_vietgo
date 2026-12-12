@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-12-12T05:16:35.087Z",
+  "scope": "All branch changes against origin/main plus every untracked file, including binary evidence",
+  "filesScanned": 187,
+  "exactSecretMatches": 0,
+  "privateWarehouseMatches": 0,
+  "privateKeyMatches": 0,
+  "jwtLiteralMatches": 0,
+  "forbiddenPaths": [],
+  "protectedFiles": [],
+  "envIgnored": true,
+  "authentication": "Short-lived loopback USER CLI; guards unchanged; no production Auth route",
+  "note": "Negative scan is evidence for known credential/warehouse values and key/JWT patterns, not a guarantee against every possible secret format",
+  "stagedFilesScanned": 136,
+  "stagedCredentialMatches": 0,
+  "stagedEncodings": "UTF8 and UTF16LE BOM supported",
+  "sourceDiffCheck": "PASS (historical evidence and proposed patch excluded)",
+  "historicalLogWhitespace": "Raw historical console logs retained unchanged; full diff --check reports whitespace in evidence and a blank context line of the historical proposed patch"
+}

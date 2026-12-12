@@ -1,0 +1,44 @@
+{
+  "checkedAt": "2026-12-12T04:27:51.589Z",
+  "quoteId": "2",
+  "getStatus": 200,
+  "ownershipMatchesSession": true,
+  "receiverStreetMatchesUserInput": true,
+  "payer": "SHOP",
+  "codAmount": "0",
+  "parcel": {
+    "weightGrams": 500,
+    "lengthCm": "20",
+    "widthCm": "15",
+    "heightCm": "10",
+    "declaredValue": "200000",
+    "items": 1
+  },
+  "attempts": [
+    {
+      "carrier": "GHN",
+      "status": "SUCCESS",
+      "isMock": false,
+      "errorCode": null,
+      "completed": true,
+      "rates": [
+        {
+          "rateId": "2",
+          "totalFee": "31501",
+          "matchesHttp": true,
+          "expiryWithin15Minutes": true
+        }
+      ]
+    },
+    {
+      "carrier": "GHTK",
+      "status": "NO_SERVICE",
+      "isMock": false,
+      "errorCode": null,
+      "completed": true,
+      "rates": []
+    }
+  ],
+  "bookingsForSelectedRate": 0,
+  "sessionExpiresAt": "2026-12-12T04:41:59.503Z"
+}

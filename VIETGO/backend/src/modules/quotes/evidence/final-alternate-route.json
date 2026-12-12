@@ -1,0 +1,31 @@
+{
+  "checkedAt": "2026-12-12T05:12:58.513Z",
+  "scenario": "User changes public route: Dang Van Bi -> Vo Van Ngan, Thu Duc; unchanged parcel",
+  "httpStatus": 201,
+  "quoteId": "5",
+  "attempts": [
+    {
+      "carrier": "GHN",
+      "status": "SUCCESS",
+      "isMock": false
+    },
+    {
+      "carrier": "GHTK",
+      "status": "SUCCESS",
+      "isMock": false
+    }
+  ],
+  "rates": [
+    {
+      "carrier": "GHN",
+      "totalFee": "21001",
+      "isAvailable": true
+    },
+    {
+      "carrier": "GHTK",
+      "totalFee": "23210",
+      "isAvailable": true
+    }
+  ],
+  "bookingRequested": false
+}

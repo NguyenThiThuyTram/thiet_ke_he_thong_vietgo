@@ -1,0 +1,13 @@
+{
+  "checkedAt": "2026-12-12T05:53:00.646Z",
+  "source": "Actual main route/backend/production carriers; designated localhost test USER",
+  "quoteIds": [
+    "7",
+    "8"
+  ],
+  "editClearsSelection": true,
+  "revertDoesNotRestore": true,
+  "newQuoteClearsSelection": true,
+  "bookingRequests": 0,
+  "expiryEvidence": "QuotesRoute.selection.test.tsx controlled timer regression"
+}

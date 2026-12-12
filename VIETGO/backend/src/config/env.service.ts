@@ -27,6 +27,8 @@ export class EnvService {
   readonly ghnShopId = process.env.GHN_SHOP_ID?.trim() ?? '';
   readonly ghtkBaseUrl = process.env.GHTK_BASE_URL?.trim() ?? '';
   readonly ghtkToken = process.env.GHTK_TOKEN?.trim() ?? '';
+  readonly ghtkPartnerCode = process.env.GHTK_PARTNER_CODE?.trim() ?? '';
+  readonly carrierQuoteCatalogPath = process.env.CARRIER_QUOTE_CATALOG_PATH?.trim() ?? '';
   readonly corsOrigins = (process.env.CORS_ORIGINS ?? '')
     .split(',')
     .map((origin) => origin.trim())
