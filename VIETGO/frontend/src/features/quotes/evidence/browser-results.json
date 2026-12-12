@@ -1,0 +1,56 @@
+{
+  "executedAt": "2026-12-11T13:34:41.978Z",
+  "browser": "158.0.8127.108",
+  "mode": "mock preview; scenario service module intercepted only in browser test",
+  "checks": [
+    {
+      "name": "responsive 375px: no horizontal page overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "responsive 768px: no horizontal page overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "responsive 1440px: no horizontal page overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "browser validation focuses invalid input and does not display results",
+      "status": "PASS"
+    },
+    {
+      "name": "existing mock service submits and hands quoteId/rateId to Booking callback",
+      "status": "PASS"
+    },
+    {
+      "name": "partial success, missing fees/ETA, unavailable rate disabled at 375px",
+      "status": "PASS"
+    },
+    {
+      "name": "partial success, missing fees/ETA, unavailable rate disabled at 768px",
+      "status": "PASS"
+    },
+    {
+      "name": "partial success, missing fees/ETA, unavailable rate disabled at 1440px",
+      "status": "PASS"
+    },
+    {
+      "name": "loading visible, submit disabled until request completes",
+      "status": "PASS"
+    },
+    {
+      "name": "quote expires while browser remains open; choice becomes disabled",
+      "status": "PASS"
+    },
+    {
+      "name": "empty service result is distinct from carrier errors",
+      "status": "PASS"
+    },
+    {
+      "name": "503 error displayed, no selectable result or silent fallback",
+      "status": "PASS"
+    }
+  ],
+  "consoleErrors": []
+}
