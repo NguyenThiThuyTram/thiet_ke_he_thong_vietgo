@@ -10,7 +10,7 @@ import { carrierStatusLabels, feeStatusLabels, quoteNotices } from './presentati
 
 const emptyContact = { name: '', phone: '', address: '', provinceCode: '', wardCode: '' }
 export type QuoteAddressOption = { provinceCode: string; wardCode: string; provinceName: string; wardName: string }
-export function QuotesPage({ initialInput, onSelectRate, addresses }: { initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void; addresses?: QuoteAddressOption[] }) {
+export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, addresses }: { initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void; onInvalidateSelection?: () => void; addresses?: QuoteAddressOption[] }) {
   const form = useForm<QuoteInput>({ resolver: zodResolver(quoteInputSchema), defaultValues: initialInput ?? {
     sender: { ...emptyContact }, receiver: { ...emptyContact }, parcel: { weightGrams: 500, description: '', items: [] }, payer: 'SHOP', codAmount: '0',
   } })
@@ -41,11 +41,12 @@ export function QuotesPage({ initialInput, onSelectRate, addresses }: { initialI
     }
   })
   const changed = result ? inputFingerprint(currentInput) !== inputFingerprint(result.input) : false
+  useEffect(() => { if (changed) onInvalidateSelection?.() }, [changed, onInvalidateSelection])
   const quote = result?.quote
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-bold">Tạo vận đơn · Tra cứu cước</h1><p className="text-muted-foreground">Nhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.</p></div>
     {env.apiMode === 'mock' && <Alert title="Mock / Demo">Dữ liệu mô phỏng để kiểm tra giao diện, không phải giá carrier thật.</Alert>}
-    <form onSubmit={submit} className="space-y-5" noValidate>
+    <form onSubmit={event => { onInvalidateSelection?.(); void submit(event) }} className="space-y-5" noValidate>
       <fieldset disabled={mutation.isPending} className="space-y-5">
         <div className="grid gap-5 md:grid-cols-2">{(['sender', 'receiver'] as const).map(side => <Card key={side}><h2 className="mb-4 font-semibold">{side === 'sender' ? 'Người gửi' : 'Người nhận'}</h2><div className="grid gap-3">
           {field(`${side}.name`, 'Họ tên')}{field(`${side}.phone`, 'Điện thoại')}{field(`${side}.address`, 'Địa chỉ')}
@@ -59,7 +60,7 @@ export function QuotesPage({ initialInput, onSelectRate, addresses }: { initialI
             {(errors[side]?.provinceCode || errors[side]?.wardCode) && <p role="alert">Vui lòng chọn khu vực đã xác minh.</p>}</div>
             : <>{field(`${side}.provinceCode`, 'Mã tỉnh/thành')}{field(`${side}.wardCode`, 'Mã phường/xã')}</>}
         </div></Card>)}</div>
-        <p className="text-sm text-muted-foreground">{addresses?.length ? 'Chọn tỉnh/thành và phường/xã từ danh mục được cung cấp.' : 'Nhập mã khu vực đã được xác minh. Danh mục địa chỉ dùng chung đang chờ nhóm tích hợp.'}</p>
+        <p className="text-sm text-muted-foreground">{addresses?.length ? 'Danh mục thử nghiệm chỉ gồm các khu vực đã xác minh, chưa hỗ trợ toàn quốc. Chọn đúng khu vực và nhập địa chỉ chi tiết; khả năng giao hàng do hãng xác nhận khi báo giá.' : 'Nhập mã khu vực đã được xác minh. Danh mục địa chỉ dùng chung đang chờ nhóm tích hợp; chưa hỗ trợ toàn quốc.'}</p>
         <Card><h2 className="mb-4 font-semibold">Kiện hàng</h2><div className="grid gap-3 md:grid-cols-2">
           {field('parcel.description', 'Mô tả hàng hóa', 'text', true)}{field('parcel.weightGrams', 'Trọng lượng (g)', 'number')}
           {field('parcel.lengthCm', 'Dài (cm)', 'number', true)}{field('parcel.widthCm', 'Rộng (cm)', 'number', true)}{field('parcel.heightCm', 'Cao (cm)', 'number', true)}

@@ -1,0 +1,53 @@
+{
+  "checkedAt": "2026-12-12T05:52:06.811Z",
+  "node": "v24.24.0",
+  "backendTests": {
+    "passed": 72,
+    "failed": 0,
+    "skipped": 0
+  },
+  "frontendTests": {
+    "passed": 45,
+    "failed": 0,
+    "quotes": 35,
+    "apiClient": 10
+  },
+  "typecheck": {
+    "backend": 0,
+    "frontend": 0,
+    "developmentTools": 0
+  },
+  "build": {
+    "backend": 0,
+    "frontend": 0
+  },
+  "lint": {
+    "frontendFeatureRouterAndApiClient": 0,
+    "backend": "NOT_CONFIGURED"
+  },
+  "productionArtifact": {
+    "brokerOrPolicyFiles": [],
+    "issuerMarkerFiles": [],
+    "frontendIssuerMarkerFiles": [],
+    "staleBrokerArtifactsRemoved": true
+  },
+  "carrierAdapterDiff": "unchanged from 8f610daaaf7cad4c05d4d41d962931b3cd71b892",
+  "note": "Historical test/build logs retained; first frontend fake-clock test and nullable mock typecheck were corrected and rerun.",
+  "browser": {
+    "mock": {
+      "passed": 16,
+      "failed": 0,
+      "evidence": "frontend evidence/review-hardening/mock-final/browser-results.json"
+    },
+    "productionQuote": "6",
+    "selectionInvalidation": {
+      "passed": true,
+      "quoteIds": [
+        "7",
+        "8"
+      ],
+      "bookingRequests": 0
+    },
+    "historicalFailedRun": "Mock server from previous session timed out at503 assertion; fresh isolated Vite run passed16/16; failed JSON retained"
+  }
+}

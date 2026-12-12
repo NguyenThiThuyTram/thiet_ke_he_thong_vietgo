@@ -22,11 +22,22 @@ export class ApiError extends Error {
 }
 
 type TokenProvider = () => string | null | undefined
-let tokenProvider: TokenProvider | undefined
+let tokenProvider: { get: TokenProvider; localOrigin?: string } | undefined
 
 // Integration point only: the application does not persist or acquire tokens here.
 export function setAuthTokenProvider(provider?: TokenProvider) {
-  tokenProvider = provider
+  tokenProvider = provider ? { get: provider } : undefined
+}
+
+// Auth owns the regular provider. A diagnostic session can only acquire a vacant
+// slot; its disposer cannot clear a provider subsequently installed by Auth.
+export function installLocalTestTokenProvider(provider: TokenProvider, apiBaseUrl: string) {
+  const target = new URL(apiBaseUrl)
+  if (target.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(target.hostname) || target.username || target.password || target.search || target.hash) throw new Error('Local test API must be localhost')
+  if (tokenProvider) throw new Error('Authentication provider already owned')
+  const owned = { get: provider, localOrigin: target.origin }
+  tokenProvider = owned
+  return () => { if (tokenProvider === owned) tokenProvider = undefined }
 }
 
 export type ApiRequestOptions = RequestInit & { timeoutMs?: number }
@@ -44,7 +55,9 @@ async function request<T>(path: string, options: ApiRequestOptions = {}): Promis
 
   const headers = new Headers(suppliedHeaders)
   if (!headers.has('Accept')) headers.set('Accept', 'application/json')
-  const token = tokenProvider?.()
+  const provider = tokenProvider
+  if (provider?.localOrigin && url.origin !== provider.localOrigin) throw new Error('Local test token cannot leave its localhost API origin')
+  const token = provider?.get()
   if (signal?.aborted) throw new ApiError('aborted', 'API request was aborted.')
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`)
 
@@ -59,7 +72,7 @@ async function request<T>(path: string, options: ApiRequestOptions = {}): Promis
   }, timeoutMs)
 
   try {
-    const response = await fetch(url, { ...init, headers, signal: controller.signal })
+    const response = await fetch(url, { ...init, headers, signal: controller.signal, ...(provider?.localOrigin ? { redirect: 'error' } : {}) })
     const text = await response.text()
     let data: unknown
     if (text) {

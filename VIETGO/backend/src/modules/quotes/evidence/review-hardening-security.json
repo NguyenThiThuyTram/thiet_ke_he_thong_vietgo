@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-12-12T05:54:32.385Z",
+  "filesScanned": 242,
+  "currentReviewFiles": 60,
+  "exactCredentialMatches": 0,
+  "privateWarehouseMatches": 0,
+  "privateKeyMatches": 0,
+  "jwtLiteralMatches": 0,
+  "forbiddenPaths": [],
+  "protectedFilesChanged": [],
+  "sharedFiles": [
+    "VIETGO/frontend/src/services/api-client.test.ts",
+    "VIETGO/frontend/src/services/api-client.ts"
+  ],
+  "envIgnored": true,
+  "encodings": "UTF8/UTF16LE",
+  "scope": "Full branch vs origin/main plus all untracked files; known credentials and current short-lived JWT compared only in memory"
+}

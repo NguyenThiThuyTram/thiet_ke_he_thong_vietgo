@@ -1,3 +1,5 @@
+> R02/R03: **bắt buộc QUOTES_LOCAL_USER_ID**. Broker chỉ chạy từ source CLI `.mts` trong môi trường phát triển, không từ dist. Làm theo [DEV_SESSION.md](./DEV_SESSION.md) trước khi dùng các hướng dẫn lịch sử bên dưới.
+
 > **B?n giao cu?i 12/12/2026:** xem [FINAL_HANDOVER.md](./FINAL_HANDOVER.md) cho tr?ng th?i hi?n h?nh, ma tr?n to?n b? UC-01, file d?ng chung, k?t qu? 70/70 backend +23/23 frontend +16/16 Chrome mock v? b?ng ch?ng production quote4 (GHN21001/GHTK23210). C?c ph?n ph?a d??i gi? nguy?n l?ch s?; kh?ng d?ng c?c m?c ch?a c? credential/ch?a t?ch h?p l?m tr?ng th?i hi?n t?i. Nh?nh b?n giao `feature/quotes-live-integration`; PR6 gi? nguy?n, ch?a m? PR t?ch h?p, ch?a merge.
 
 # Chạy Quotes với API carrier thật
@@ -96,7 +98,7 @@ D?ng Node >=24.14.1 <25 (?? ch?y to?n b? check tr?n portable24.24.0). T? backend
 3. `node --import tsx src/modules/quotes/live/verify-ghtk-local.ts`: x?c minh street/kho ch?nh t?i kho?n, chu?n b? tuy?n c?ng khai; kh?ng chuy?n ??a ch? ri?ng gi?a h?ng.
 4. Ch? DB ph?t tri?n m?i thi?u service: review r?i ch?y `node --import tsx src/modules/quotes/live/provision-development-services.ts --apply-development-catalog`. Kh?ng ghi ?? service c? s?n.
 5. Backend: BACKEND_PORT=3022, CORS_ORIGINS=http://127.0.0.1:5181; `node dist/src/main.js` sau build. Kh?ng thay global guards.
-6. CLI ri?ng: NODE_ENV=development, QUOTES_LOCAL_FRONTEND_ORIGIN=http://127.0.0.1:5181; `node dist/src/modules/quotes/live/local-user-session.js --local-user-session --input "<TEMP>/vietgo-quotes-live-local/requested-input.json"`. USER s?n c?, DB loopback, JWT15ph?t; broker3031 t? d?ng. Kh?ng in response session/token.
+6. CLI ri?ng: NODE_ENV=development, QUOTES_LOCAL_FRONTEND_ORIGIN=http://127.0.0.1:5181; `node --import tsx src/modules/quotes/live/local-user-session.mts --local-user-session --input "<TEMP>/vietgo-quotes-live-local/requested-input.json"`. USER s?n c?, DB loopback, JWT15ph?t; broker3031 t? d?ng. Kh?ng in response session/token.
 7. Frontend env trong process: VITE_API_MODE=api, VITE_API_BASE_URL=http://127.0.0.1:3022/api/v1, VITE_QUOTES_LOCAL_SESSION_URL=http://127.0.0.1:3031/session; `node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5181 --strictPort --bypass-lock`. Kh?ng bind broker/Vite ra m?ng LAN.
 8. M? http://127.0.0.1:5181/app/tao-van-don v? l?y quote m?i. Kh?ng d?ng l?i rate h?t h?n. D?ng broker v? ??ng trang khi xong; kh?ng commit .env/catalog local/JWT.
 

@@ -6,17 +6,18 @@ import { JwtService } from '@nestjs/jwt';
 import { EnvService } from '../../../config/env.service.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { CarrierQuoteCatalog } from '../../../integrations/carriers/quote-catalog.js';
+import { localSessionUserId } from './local-session-policy.mts';
 
 // Explicit, user-authorized diagnostic process. Not imported by AppModule/build entry.
 // No production login route, token file, auth guard override or user mutation.
-if (process.env.NODE_ENV === 'production' || !process.argv.includes('--local-user-session')) throw new Error('Explicit localhost test-session opt-in required');
+const userId = localSessionUserId(process.env.NODE_ENV, process.argv, process.env.QUOTES_LOCAL_USER_ID);
 const origin = process.env.QUOTES_LOCAL_FRONTEND_ORIGIN ?? 'http://127.0.0.1:5179';
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) throw new Error('Frontend origin must be localhost');
 const env = new EnvService();
 if (!['127.0.0.1', 'localhost'].includes(new URL(env.databaseUrl).hostname)) throw new Error('Development database must be localhost');
 const db = new PrismaService(env);
-const user = await db.users.findFirst({ where: { role: 'USER' }, orderBy: { user_id: 'asc' }, select: { user_id: true } });
-if (!user) throw new Error('Existing development USER required');
+const user = await db.users.findUnique({ where: { user_id: userId }, select: { user_id: true, role: true } });
+if (!user || user.role !== 'USER') { await db.$disconnect(); throw new Error('Designated existing development USER required'); }
 const jwt = new JwtService({ secret: env.jwtSecret });
 const token = jwt.sign({ sub: user.user_id.toString() }, { issuer: 'vietgo', audience: 'vietgo-api', expiresIn: '15m' });
 const expiresAt = new Date(Date.now() + 900000).toISOString();

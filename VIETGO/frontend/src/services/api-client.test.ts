@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readEnvironment } from '@/config/env'
-import { apiClient, setAuthTokenProvider } from './api-client'
+import { apiClient, installLocalTestTokenProvider, setAuthTokenProvider } from './api-client'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -17,6 +17,23 @@ describe('API configuration', () => {
 })
 
 describe('API client', () => {
+  it('local test provider refuses remote APIs and never transmits across origins', async () => {
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch)
+    expect(() => installLocalTestTokenProvider(() => 'synthetic', 'https://remote.invalid/api')).toThrow()
+    const release = installLocalTestTokenProvider(() => 'synthetic', 'http://localhost:9999/api')
+    await expect(apiClient.request('probe')).rejects.toThrow('cannot leave')
+    expect(fetch).not.toHaveBeenCalled()
+    release()
+  })
+  it('diagnostic cleanup cannot clear an official provider installed afterward', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response('{}')); vi.stubGlobal('fetch', fetch)
+    const release = installLocalTestTokenProvider(() => 'synthetic', 'http://localhost:3000/api/v1')
+    setAuthTokenProvider(() => 'official-test')
+    release(); release()
+    await apiClient.request('probe')
+    expect(new Headers(fetch.mock.calls[0]![1].headers).get('Authorization')).toBe('Bearer official-test')
+    expect(() => installLocalTestTokenProvider(() => 'synthetic', 'http://localhost:3000/api')).toThrow('already owned')
+  })
   it('sends one request with injected authentication and parses JSON', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: '1' }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
