@@ -1,5 +1,13 @@
 # Windows — chạy NI và demo an toàn
 
+## Phạm vi mới — ưu tiên phần này
+
+GHTK Sandbox ngoài nghiệm thu. Hai hãng Production chỉ báo giá; mọi thao tác vận đơn chỉ GHN Sandbox sau khi Trâm duyệt [binding/requote/guard](./ACCEPTANCE_INTEGRATION_PROPOSAL.md), Giang hoàn thiện Booking/hủy và Nghi tracking/COD. Hiện chưa mở khóa GHN do thiếu metadata môi trường/crosswalk/kho và adapter. Không thực hiện Booking Sandbox bằng rate Production; lấy quote Sandbox riêng và xác nhận phí riêng, không ghi đè giá Production. Không tự đổi adapter/config/schema/OpenAPI để vượt dependency.
+
+Trong terminal frontend nghiệm thu thêm `$env:VITE_QUOTES_ACCEPTANCE_MODE='1'` trước lệnh Vite5185. Backend dùng production-server.mts --quote-only hiện allowlist Auth/Quotes, từ chối cả Booking và tracking/COD/cancel Production. Đây là local harness, không thay guard shared Booking. UI hiển thị GHTK “Hiện chỉ hỗ trợ báo giá và so sánh cước”, GHN “Chờ xác minh Sandbox”; **không còn bước chọn Production rate sang xác nhận Booking** trong acceptance. Các hướng dẫn chọn rate cũ bên dưới thuộc demo trước khi đổi phạm vi.
+
+Demo độc lập: `$env:VITE_QUOTES_ACCEPTANCE_MODE=''`, `$env:VITE_CARRIER_DEMO='1'`, API3024/FE5184; vẫn giữ đầy đủ test/mã DEMO. Không dùng Demo để báo PASS GHN Sandbox. GHN Sandbox token từng lộ cần rotate; chưa gọi lại API Sandbox trong lượt cập nhật này. GHTK staging401 chỉ là lịch sử ngoài phạm vi, không cần retry signup hoặc chờ giải quyết để nghiệm thu GHN.
+
 Từ repository root, app nằm trong `VIETGO`. Cài Git, Docker Desktop và Node>=24.14.1<25 (lượt này dùng portable24.24.0; Node hệ thống24.13.0 không đạt README). Chạy `npm ci` riêng backend/frontend theo lockfile hiện có. Không sửa engines để né yêu cầu runtime.
 
 ## Database và cấu hình
@@ -22,6 +30,7 @@ Frontend terminal, từ frontend:
 
 ```powershell
 $env:VITE_API_MODE='api'
+$env:VITE_QUOTES_ACCEPTANCE_MODE='1'
 $env:VITE_API_BASE_URL='http://127.0.0.1:3025/api/v1'
 $env:VITE_CARRIER_DEMO=''
 $env:VITE_QUOTES_LOCAL_SESSION_URL=''
@@ -29,7 +38,7 @@ $env:VITE_QUOTE_ADDRESS_CATALOG_URL=''
 node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5185 --strictPort --bypass-lock
 ```
 
-Mở http://127.0.0.1:5185/dang-ky, tự tạo tài khoản phát triển, đăng nhập Auth thật. Vào `/app/tao-van-don`. Hai đầu dùng province `ghn-v3:1000001`, ward `ghn-v3:1003580`; đường công khai Võ Văn Ngân → Đặng Văn Bi. Quần áo500g20×15×10cm, giá trị200000, COD0, người gửi trả. Nhập tên/điện thoại thử nghiệm được phép; không dùng PII người khác. Bấm lấy báo giá, so sánh, chọn rate để xem bản tóm tắt; **dừng trước xác nhận**. Harness từ chối write ngoài Auth/Quotes, vẫn đi qua Auth/JWT/role/ownership. TTL60phút, hết hạn chạy lại backend; Auth JWT có thời hạn theo module chính thức. Không phải broker hoặc đường tắt đăng nhập.
+Mở http://127.0.0.1:5185/dang-ky, tự tạo tài khoản phát triển, đăng nhập Auth thật. Vào `/app/tao-van-don`. Hai đầu dùng province `ghn-v3:1000001`, ward `ghn-v3:1003580`; đường công khai Võ Văn Ngân → Đặng Văn Bi. Quần áo500g20×15×10cm, giá trị200000, COD0, người gửi trả. Nhập tên/điện thoại thử nghiệm được phép; không dùng PII người khác. Bấm lấy báo giá, so sánh và kiểm tra giới hạn: GHTK chỉ báo giá, GHN chờ dữ liệu Sandbox hợp lệ, không chuyển rate Production sang Booking. Harness chỉ cho Auth/Quotes, chặn cả tracking/COD/cancel Production. TTL60phút, hết hạn chạy lại backend; Auth JWT theo module chính thức. Không phải broker hoặc đường tắt đăng nhập.
 
 Người dùng có thể đổi input/tuyến; chỉ3 phường đã có catalog, không hỗ trợ quốc gia mặc định. Trấn Biên Đồng Nai province`ghn-v3:1000006`, ward`ghn-v3:1006140`, đường Đồng Khởi: lượt này GHN31501/GHTKNO_SERVICE. Không hứa hai hãng đều có dịch vụ. Phí có thể đổi ở lần gọi sau.
 

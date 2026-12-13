@@ -1,5 +1,11 @@
 # NI01–NI07: Sandbox validation and safe Quotes → Booking handover
 
+## Phạm vi mới của Trâm — hiện hành
+
+Production Quotes GHN/GHTK; thao tác vận đơn chỉ GHN Sandbox. GHTK Sandbox ngoài phạm vi, không còn blocker. UI acceptance giới hạn GHTK chỉ báo giá, GHN chờ requote/mapping/binding Sandbox hợp lệ; Demo riêng không đổi. Local backend harness chặn cả Booking và tracking/COD/cancel Production; guard chung chờ Giang/Trâm tích hợp. [Đề xuất cần duyệt](./ACCEPTANCE_INTEGRATION_PROPOSAL.md), [ma trận mới](./NI_HANDOVER.md), [ảnh mới](../../../../frontend/src/features/quotes/evidence/ni-acceptance/comparison-production.png), [DB](./evidence/acceptance-scope-postgres.json). Quote11/rates19–20 Production POST201/GET200/DB/UI21001/23210, trực tiếp Booking cả hai rate403, không Shipment. Quotes/backend80/80; Booking Giang17/17 PostgreSQL cô lập/carrier double; frontend59/59. Typecheck/build/lint feature đạt; không nghiệm thu Sandbox Booking/tracking/COD/hủy chưa chạy. Các phần bên dưới là mô tả commit trước, không còn dùng GHTK Sandbox làm điều kiện bắt buộc. Token Sandbox cần rotate; không gọi lại bằng token cũ.
+
+## Lịch sử PR trước quyết định đổi phạm vi
+
 Tiếp tục UC-01 đã được merge qua PR6/7, không viết lại module. Chỉ thay đổi hai thư mục Quotes, không sửa shared source, Auth, Booking, Carrier Adapter, schema, migration hoặc OpenAPI. Base main, head feature/quotes-sandbox-validation.
 
 ## Đã thực hiện

@@ -1,0 +1,9 @@
+{
+  "checkedAt": "2026-12-13T04:52:56.609Z",
+  "scope": "STAGED_BLOBS",
+  "filesScanned": 31,
+  "violations": [],
+  "knownCredentialValuesPrinted": false,
+  "sharedSourceChanged": false,
+  "dotenvIgnored": true
+}

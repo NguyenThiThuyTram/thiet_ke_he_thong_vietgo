@@ -1,5 +1,9 @@
 # NI01–NI07 — kế hoạch và điểm tích hợp
 
+## Phạm vi hiện hành theo Trâm
+
+GHTK Sandbox không còn là điều kiện nghiệm thu. Production GHN/GHTK phục vụ so sánh; thao tác vận đơn chỉ GHN Sandbox, không Production. [Trạng thái mới](./NI_HANDOVER.md) và [đề xuất cần duyệt](./ACCEPTANCE_INTEGRATION_PROPOSAL.md) ưu tiên hơn kế hoạch ban đầu bên dưới. Quotes thực hiện UI giới hạn GHTK, khóa handoff chưa xác minh, chuẩn bị mapping/snapshot/requote và guard local harness. Giang sở hữu createBooking/mã hãng/idempotency/UNKNOWN/hủy, Nghi sở hữu tracking/COD; Trâm duyệt binding môi trường và metadata truy vết. Không sửa shared code trước duyệt. Dependency mới là GHN Sandbox/token mới/kho UIT/service/crosswalk/binding và adapter Giang–Nghi, không phải GHTK staging.
+
 > Cập nhật13/12: đã fetch, main1839143/Bookingb2efb07 không đổi. GHN Sandbox Shop246323 đã account/master-data/fee20900 thực; GHTK BLOCKED_EXTERNAL_AUTH theo OTP401 người dùng cung cấp. [Ma trận trạng thái/AC hiện hành](./NI_HANDOVER.md) và [runbook](./NI_DEMO_RUNBOOK.md) bổ sung kế hoạch ban đầu phía dưới. Công cụ mới: ghn-sandbox-account.mts (GHN độc lập), production-matrix.mts (fee only nhiều kiện/tuyến), production-server.mts (Auth thật, chặn Booking), browser-db-proof.mts, browser.ni-production.mjs. Không sửa business/shared source. Production/multi-route và browser đã chạy riêng với Demo/test double.
 
 Nguồn: [tab Task của Trâm](https://docs.google.com/document/d/1NfIGOOmhMyGV90BfcIVQ2AHN7OzHu8fsv3ESDERLzIo/edit?tab=t.upkjxrxz7vq4), đọc12/12/2026. Chỉ thực hiện phần Yến Nhi; không sửa tài liệu nguồn hoặc nghiệp vụ Giang/Khải/Tường.

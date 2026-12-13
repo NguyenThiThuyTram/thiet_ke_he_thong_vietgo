@@ -20,8 +20,26 @@ function mount(onSelectRate = vi.fn(), initialInput: QuoteInput = input) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })}><QuotesPage initialInput={initialInput} onSelectRate={onSelectRate} /></QueryClientProvider>)
   return onSelectRate
 }
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs() })
 describe('Quotes', () => {
+  it('acceptance keeps both production prices but blocks GHTK and unverified GHN Sandbox handoff', async () => {
+    vi.stubEnv('VITE_QUOTES_ACCEPTANCE_MODE', '1')
+    const quote = result()
+    quote.attempts = [{ carrier: 'GHN', status: 'SUCCESS', errorCode: null, isMock: false }, { carrier: 'GHTK', status: 'SUCCESS', errorCode: null, isMock: false }]
+    quote.rates[0]!.totalFee = '21001'
+    quote.rates.push({ ...quote.rates[0]!, id: '43', carrier: 'GHTK', totalFee: '23210' })
+    const original = structuredClone(quote)
+    vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
+    const selected = mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    const ghtk = await screen.findByRole('button', { name: 'Chỉ báo giá' })
+    const ghn = screen.getByRole('button', { name: 'Chờ xác minh Sandbox' })
+    expect(ghtk).toBeDisabled(); expect(ghn).toBeDisabled()
+    expect(screen.getByText('Hiện chỉ hỗ trợ báo giá và so sánh cước')).toBeInTheDocument()
+    expect(screen.getByText('21.001 đ')).toBeInTheDocument(); expect(screen.getByText('23.210 đ')).toBeInTheDocument()
+    fireEvent.click(ghtk); fireEvent.click(ghn)
+    expect(selected).not.toHaveBeenCalled(); expect(quote).toEqual(original)
+  })
   it('verified address choices update codes without changing the RepeatBox snapshot format or trimming text', async () => {
     const create = vi.spyOn(service, 'createQuote').mockResolvedValue(result())
     const padded = { ...input, sender: { ...input.sender, name: ' Sender ' }, occurrenceId: '88',

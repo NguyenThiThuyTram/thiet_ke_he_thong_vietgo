@@ -1,6 +1,27 @@
 # NI01–NI07 — bàn giao giai đoạn Sandbox và Quotes → Booking
 
-## Trạng thái cập nhật 13/12/2026 — ưu tiên phần này khi đọc lịch sử bên dưới
+## Quyết định phạm vi mới của Trâm — hiện hành
+
+GHN/GHTK **Production Quotes**; chỉ **GHN Sandbox** cho Booking/mã vận đơn/tracking/COD/hủy trong phạm vi API hỗ trợ. **GHTK Sandbox ngoài phạm vi nghiệm thu**, OTP401 không còn chặn nghiệm thu lần này. Các bảng và ghi chú cũ phía dưới giữ làm lịch sử.
+
+| Mục | Trạng thái mới | Bằng chứng / dependency |
+| --- | --- | --- |
+| NI01 | PARTIAL | GHN Sandbox account/master-data/fee20900 đã kiểm chứng trước; token từng lộ cần rotate, chưa gọi lại bằng token cũ. GHTK Sandbox ngoài phạm vi. |
+| NI02 | PARTIAL | Catalog Production3 phường giữ nguyên; mã Sandbox Linh Trung3695/90737 có bằng chứng; kho UIT/crosswalk theo tuyến cần chủ kho/Giang xác nhận. Không cố định service53320/phí20900 cho tuyến khác. |
+| NI03 | PARTIAL | [Đề xuất cần Trâm duyệt](./ACCEPTANCE_INTEGRATION_PROPOSAL.md); chưa có environment binding trong DB/API, không chuyển rate Production vào Sandbox. Giang nối guard/requote/idempotency/service/kho. |
+| NI04 | PARTIAL | Production nhiều kiện/tuyến đã kiểm chứng; quote11 mới21001/23210. Sandbox chỉ500g cùng phường, chưa đa tuyến bằng token mới. |
+| NI05 | PASS | Quotes/Carrier/PG/RepeatBox và policy80/80, frontend/API client59/59. Lỗi/null/expiry giữ nguyên, không fallback; double tách live. |
+| NI06 | PARTIAL | Quote11/rates19–20 POST201/GET200/DB/UI. UI GHTK khóa, GHN chờ Sandbox hợp lệ; gọi thẳng local backend cả hai rate403, không Shipment. Booking Sandbox/mã hãng/tracking/COD/hủy NOT_TESTED, cần Giang/Nghi/Trâm; Demo không thay Sandbox. |
+| NI07 | PASS | Năm tài liệu được cập nhật phạm vi/runbook/dependency; PASS tài liệu không phải PASS tích hợp toàn hệ thống. |
+| AC-01/02/03/04/08 | PASS phạm vi Quotes đã kiểm thử | Validation, hai giá Production/DB/UI, null phí/ETA, partial/error; không mở rộng sang Booking/Tracking/COD/hủy chưa chạy. |
+
+[Browser](../../../../frontend/src/features/quotes/evidence/ni-acceptance/browser-result.json), [ảnh](../../../../frontend/src/features/quotes/evidence/ni-acceptance/comparison-production.png), [PostgreSQL](./evidence/acceptance-scope-postgres.json). Backend policy hiện chỉ ở **local quote-only harness**, chưa gắn ShipmentsService dùng chung. Không tuyên bố backend chính thức đã triển khai policy GHTK; Trâm/Giang cần review/tích hợp. UI acceptance bật VITE_QUOTES_ACCEPTANCE_MODE=1, Demo độc lập giữ nguyên.
+
+Regression bổ sung: nguyên bộ Booking của Giang **17/17** trên PostgreSQL16 container mới tự dọn, carrier double; Quotes80/80 riêng, không cộng lẫn thành số test live. Chrome mock **16/16** chạy lại độc lập. Typecheck/build backend/frontend/tools và lint Quotes đạt trên Node24.24.0; backend chưa cấu hình lint, Vite vẫn cảnh báo bundle lớn. [Log Booking](./evidence/acceptance-scope-booking.txt), [log backend](./evidence/acceptance-scope-backend.txt), [log frontend](../../../../frontend/src/features/quotes/evidence/acceptance-scope-frontend.txt), [mock Chrome](../../../../frontend/src/features/quotes/evidence/acceptance-scope-mock.json).
+
+Fetch: main1839143/Giangb2efb07 không đổi; không thấy branch tracking mới trên origin truy cập được. PR10 vẫn mở. Không sửa shared adapter/schema/migration/OpenAPI/Booking/Tracking hoặc tự gửi tin cho thành viên. Chrome đầu thiếu `/users/me` trong allowlist khiến reload mất phiên; đã sửa đúng endpoint Auth trong harness, thêm regression, Chrome chạy lại đạt; không thay Auth hay nới guard vận đơn. Không gọi Sandbox bằng token từng gửi chat, không retry signup GHTK, không tạo đơn Production.
+
+## Lịch sử trước quyết định đổi phạm vi
 
 Fetch origin: main `18391432ad3199efe5495d6f86dc7081e2c4f1ba`, Booking Giang `b2efb075f72e5e3c3f2e7b1db3ff4aacd3861219`, không đổi; GitHub không có PR mở trước lượt này. PR6/7 đã được nhóm trưởng merge, lượt này không merge. Auth thật và wrapper Booking hiện đã có. Các đoạn ngày12/12 bên dưới là lịch sử, gồm trạng thái chưa có tài khoản/chưa commit của thời điểm đó.
 

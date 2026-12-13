@@ -22,5 +22,5 @@ for (const path of paths) {
 }
 const proof = { checkedAt: new Date().toISOString(), scope: staged ? 'STAGED_BLOBS' : 'TRACKED_AND_UNTRACKED_DIFF', filesScanned: paths.length,
   violations, knownCredentialValuesPrinted: false, sharedSourceChanged: paths.some(p => !p.includes('/quotes/')), dotenvIgnored: git('check-ignore', 'VIETGO/backend/.env.sandbox.local').endsWith('.env.sandbox.local') };
-writeFileSync('src/modules/quotes/evidence/ni-current-security.json', JSON.stringify(proof, null, 2));
+writeFileSync(`src/modules/quotes/evidence/${process.argv.includes('--acceptance') ? 'acceptance-scope' : 'ni-current'}-security.json`, JSON.stringify(proof, null, 2));
 console.log(JSON.stringify(proof)); if (violations.length) process.exitCode = 1;

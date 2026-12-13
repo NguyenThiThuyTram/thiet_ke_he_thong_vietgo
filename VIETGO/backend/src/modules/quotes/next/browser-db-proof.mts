@@ -2,7 +2,8 @@ import 'dotenv/config';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
-const browser = JSON.parse(readFileSync('../frontend/src/features/quotes/evidence/ni-production/browser-result.json', 'utf8'));
+const acceptance = process.argv.includes('--acceptance');
+const browser = JSON.parse(readFileSync(`../frontend/src/features/quotes/evidence/${acceptance ? 'ni-acceptance' : 'ni-production'}/browser-result.json`, 'utf8'));
 const url = new URL(process.env.DATABASE_URL!);
 if (!['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error('LOCAL_DATABASE_REQUIRED');
 const db = new Client({ connectionString: url.toString() });
@@ -26,7 +27,7 @@ try {
   assert.equal(shipments, 0); assert.equal(parcels, 1);
   const proof = { checkedAt: new Date().toISOString(), environment: 'PRODUCTION_QUOTES_LOCAL_POSTGRESQL', readOnly: true,
     quoteId: browser.quoteId, rates, parcels, shipmentsForTheseRates: shipments, browserPostGetDatabaseMatch: true };
-  writeFileSync('src/modules/quotes/evidence/ni-production-postgres.json', JSON.stringify(proof, null, 2));
+  writeFileSync(`src/modules/quotes/evidence/${acceptance ? 'acceptance-scope' : 'ni-production'}-postgres.json`, JSON.stringify(proof, null, 2));
   console.log(JSON.stringify(proof));
   await db.query('ROLLBACK');
 } finally { await db.end(); }
