@@ -2,6 +2,8 @@
 
 ## Quyết định phạm vi mới của Trâm — hiện hành
 
+**Cập nhật token mới lúc12:05 ngày13/12/2026 (Việt Nam):** chủ tài khoản xác nhận đã thu hồi/thay token và lưu file local; đã gọi lại GHN Sandbox account/master-data/service/fee thành công. Shop246323 active, kho có address, huyện3695/phường90737 Linh Trung, service53320/type2, kiện500g20×15×10cm/giá trị200000/COD0 có total20900. [Bằng chứng token mới, không chứa token](./evidence/ghn-sandbox-rotated-token-verification.json). Không kiểm chứng độc lập việc token cũ đã bị thu hồi. Blocker thiếu token mới đã được gỡ; vị trí đường UIT/crosswalk/binding và Booking/Tracking/COD/hủy vẫn chưa nghiệm thu. Không tạo vận đơn. Các ghi chú “chưa gọi lại Sandbox/chờ rotate” phía dưới là lịch sử trước xác nhận này.
+
 GHN/GHTK **Production Quotes**; chỉ **GHN Sandbox** cho Booking/mã vận đơn/tracking/COD/hủy trong phạm vi API hỗ trợ. **GHTK Sandbox ngoài phạm vi nghiệm thu**, OTP401 không còn chặn nghiệm thu lần này. Các bảng và ghi chú cũ phía dưới giữ làm lịch sử.
 
 | Mục | Trạng thái mới | Bằng chứng / dependency |
