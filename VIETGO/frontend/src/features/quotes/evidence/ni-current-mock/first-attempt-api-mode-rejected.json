@@ -1,0 +1,5 @@
+{
+  "checks": [],
+  "error": "Acceptance runs only in explicit mock mode",
+  "consoleErrors": []
+}

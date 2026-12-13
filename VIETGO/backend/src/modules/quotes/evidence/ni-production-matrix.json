@@ -1,0 +1,238 @@
+{
+  "checkedAt": "2026-12-13T03:08:59.003Z",
+  "environment": "PRODUCTION_QUOTE_ONLY",
+  "route": {
+    "senderProvince": "ghn-v3:1000001",
+    "senderWard": "ghn-v3:1003580",
+    "receiverProvince": "ghn-v3:1000001",
+    "receiverWard": "ghn-v3:1003580"
+  },
+  "cases": [
+    {
+      "profile": {
+        "name": "intracity-small-no-cod-shop",
+        "grams": 500,
+        "cm": [
+          20,
+          15,
+          10
+        ],
+        "cod": 0,
+        "payer": "SHOP"
+      },
+      "results": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "rates": [
+            {
+              "serviceCode": "GHN-TYPE-2",
+              "serviceName": "Hàng nhẹ",
+              "shippingFeeVnd": "21001",
+              "surchargeFeeVnd": null,
+              "serviceFeeVnd": null,
+              "totalFeeVnd": "21001",
+              "etaMinDays": null,
+              "etaMaxDays": null,
+              "etaExpectedAt": null,
+              "available": true,
+              "carrierRateId": null,
+              "carrierExpiresAt": null
+            }
+          ],
+          "errorCode": null,
+          "rawReference": null
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "rates": [
+            {
+              "serviceCode": "GHTK-ROAD",
+              "serviceName": "Đường bộ",
+              "shippingFeeVnd": "22000",
+              "surchargeFeeVnd": null,
+              "serviceFeeVnd": "0",
+              "totalFeeVnd": "23210",
+              "etaMinDays": null,
+              "etaMaxDays": null,
+              "etaExpectedAt": null,
+              "available": true,
+              "carrierRateId": null,
+              "carrierExpiresAt": null
+            }
+          ],
+          "errorCode": null,
+          "rawReference": null
+        }
+      ]
+    },
+    {
+      "profile": {
+        "name": "intracity-light-cod-receiver",
+        "grams": 1000,
+        "cm": [
+          25,
+          20,
+          15
+        ],
+        "cod": 100000,
+        "payer": "RECEIVER"
+      },
+      "results": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "rates": [
+            {
+              "serviceCode": "GHN-TYPE-2",
+              "serviceName": "Hàng nhẹ",
+              "shippingFeeVnd": "21001",
+              "surchargeFeeVnd": null,
+              "serviceFeeVnd": null,
+              "totalFeeVnd": "21001",
+              "etaMinDays": null,
+              "etaMaxDays": null,
+              "etaExpectedAt": null,
+              "available": true,
+              "carrierRateId": null,
+              "carrierExpiresAt": null
+            }
+          ],
+          "errorCode": null,
+          "rawReference": null
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "rates": [
+            {
+              "serviceCode": "GHTK-ROAD",
+              "serviceName": "Đường bộ",
+              "shippingFeeVnd": "22000",
+              "surchargeFeeVnd": null,
+              "serviceFeeVnd": "0",
+              "totalFeeVnd": "23210",
+              "etaMinDays": null,
+              "etaMaxDays": null,
+              "etaExpectedAt": null,
+              "available": true,
+              "carrierRateId": null,
+              "carrierExpiresAt": null
+            }
+          ],
+          "errorCode": null,
+          "rawReference": null
+        }
+      ]
+    },
+    {
+      "profile": {
+        "name": "intracity-large-shop",
+        "grams": 5000,
+        "cm": [
+          50,
+          40,
+          30
+        ],
+        "cod": 0,
+        "payer": "SHOP"
+      },
+      "results": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "rates": [
+            {
+              "serviceCode": "GHN-TYPE-2",
+              "serviceName": "Hàng nhẹ",
+              "shippingFeeVnd": "66006",
+              "surchargeFeeVnd": null,
+              "serviceFeeVnd": null,
+              "totalFeeVnd": "66006",
+              "etaMinDays": null,
+              "etaMaxDays": null,
+              "etaExpectedAt": null,
+              "available": true,
+              "carrierRateId": null,
+              "carrierExpiresAt": null
+            }
+          ],
+          "errorCode": null,
+          "rawReference": null
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "rates": [
+            {
+              "serviceCode": "GHTK-ROAD",
+              "serviceName": "Đường bộ",
+              "shippingFeeVnd": "32000",
+              "surchargeFeeVnd": null,
+              "serviceFeeVnd": "0",
+              "totalFeeVnd": "33760",
+              "etaMinDays": null,
+              "etaMaxDays": null,
+              "etaExpectedAt": null,
+              "available": true,
+              "carrierRateId": null,
+              "carrierExpiresAt": null
+            }
+          ],
+          "errorCode": null,
+          "rawReference": null
+        }
+      ]
+    },
+    {
+      "profile": {
+        "name": "intracity-heavy-no-cod-shop",
+        "grams": 20000,
+        "cm": [
+          50,
+          40,
+          30
+        ],
+        "cod": 0,
+        "payer": "SHOP"
+      },
+      "results": [
+        {
+          "carrier": "GHN",
+          "status": "FAILED",
+          "rates": [],
+          "rawReference": null,
+          "errorCode": "CARRIER_ERROR"
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "rates": [
+            {
+              "serviceCode": "GHTK-ROAD",
+              "serviceName": "Đường bộ",
+              "shippingFeeVnd": "107000",
+              "surchargeFeeVnd": null,
+              "serviceFeeVnd": "0",
+              "totalFeeVnd": "112885",
+              "etaMinDays": null,
+              "etaMaxDays": null,
+              "etaExpectedAt": null,
+              "available": true,
+              "carrierRateId": null,
+              "carrierExpiresAt": null
+            }
+          ],
+          "errorCode": null,
+          "rawReference": null
+        }
+      ]
+    }
+  ],
+  "bookingRequests": 0,
+  "persistenceVerifiedByThisProbe": false,
+  "interprovince": "NOT_TESTED_BY_THIS_PROBE",
+  "warehouseEquivalence": "NOT_NEWLY_VERIFIED",
+  "note": "Same existing verified local input; no contact details logged; carrier errors remain errors"
+}

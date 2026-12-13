@@ -1,0 +1,27 @@
+{
+  "checkedAt": "2026-12-13T03:16:35.436Z",
+  "sourceMain": "1839143",
+  "environment": "ISOLATED_DEMO_NOT_SANDBOX",
+  "auth": "real register/login JWT USER; no local session broker",
+  "database": "unique quotes_ni_* PostgreSQL16 with existing migrations/seed",
+  "checks": [
+    "Auth register/login + USER JWT + real Quote POST/GET; carriers explicitly mock",
+    "GHN: persisted quote/rate -> Booking -> Shipment; exact snapshot and idempotent replay",
+    "GHTK: persisted quote/rate -> Booking -> Shipment; exact snapshot and idempotent replay",
+    "four synthetic routes/parcel profiles exercise input preservation (DEMO, not carrier coverage)",
+    "expired persisted rate rejected by GET and Booking before carrier creation",
+    "missing total/ETA stay null; missing total cannot be booked",
+    "one carrier error keeps sibling; two errors503; no service returns empty201 without fallback"
+  ],
+  "passed": 7,
+  "initialQuoteId": "1",
+  "shipmentIds": [
+    "1",
+    "2"
+  ],
+  "carrierBookings": "DEMO- only",
+  "externalRequests": 0,
+  "productionCredentialsPresentInApp": false,
+  "productionOrdersCreated": 0,
+  "sandboxCarrierVerified": false
+}

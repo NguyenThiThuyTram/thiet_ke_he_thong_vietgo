@@ -8,6 +8,7 @@ import { ApiError } from '@/services/api-client'
 import { canSelect, formatMoney, inputFingerprint, quoteInputSchema, type BookingSelection, type QuoteInput, type QuoteResult } from './schema'
 import { useCreateQuote } from './useQuotes'
 import { carrierStatusLabels, feeStatusLabels, quoteNotices } from './presentation'
+import { acceptanceBookingLimit } from './booking-limits'
 
 const emptyContact = { name: '', phone: '', address: '', provinceCode: '', wardCode: '' }
 export type QuoteAddressOption = { provinceCode: string; wardCode: string; provinceName: string; wardName: string }
@@ -55,10 +56,12 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
   const changed = result ? inputFingerprint(currentInput) !== inputFingerprint(result.input) : false
   useEffect(() => { if (changed) onInvalidateSelection?.() }, [changed, onInvalidateSelection])
   const quote = result?.quote
+  const acceptance = import.meta.env.VITE_QUOTES_ACCEPTANCE_MODE === '1' && !env.carrierDemo
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-bold">{save?.title ?? 'Tạo vận đơn · Tra cứu cước'}</h1>
       <p className="text-muted-foreground">{save ? 'Trường * là bắt buộc.' : 'Nhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.'}</p></div>
     {env.apiMode === 'mock' && <Alert title="Mock / Demo">Dữ liệu mô phỏng để kiểm tra giao diện, không phải giá carrier thật.</Alert>}
+    {acceptance && <Alert title="Phạm vi nghiệm thu · Báo giá Production / vận đơn GHN Sandbox">So sánh giá thật của GHN và GHTK. GHTK chỉ báo giá. Không dùng rate Production để tạo vận đơn Sandbox; bước chuyển tiếp đang chờ nhóm tích hợp xác minh và phê duyệt.</Alert>}
     <form onSubmit={event => { onInvalidateSelection?.(); void submit(event) }} className="space-y-5" noValidate>
       <fieldset disabled={pending} className="space-y-5">
         <div className="grid gap-5 md:grid-cols-2">{(['sender', 'receiver'] as const).map(side => <Card key={side}><h2 className="mb-4 font-semibold">{side === 'sender' ? 'Người gửi' : 'Người nhận'}</h2><div className="grid gap-3">
@@ -95,19 +98,21 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
     {quote && <section aria-label="So sánh báo giá" className="space-y-4">
       <h2 className="text-xl font-semibold">Kết quả báo giá</h2>
       {changed && <Alert tone="warning" title="Thông tin gửi hàng đã thay đổi">Hãy lấy báo giá mới trước khi chọn dịch vụ.</Alert>}
-      {quoteNotices(quote, now, !changed && !!onSelectRate && !mutation.isPending).map(notice => <Alert key={notice.title} tone={notice.tone} title={notice.title}>{notice.message}</Alert>)}
+      {quoteNotices(quote, now, !acceptance && !changed && !!onSelectRate && !mutation.isPending).map(notice => <Alert key={notice.title} tone={notice.tone} title={notice.title}>{notice.message}</Alert>)}
       <div className="flex flex-wrap gap-3">{quote.attempts.map(a => <Badge key={a.carrier}>{a.carrier}: {carrierStatusLabels[a.status]}{a.isMock ? ' · Mock / Demo' : ''}</Badge>)}</div>
       <div className="grid gap-4 lg:grid-cols-2">{quote.rates.map(rate => {
         const selectable = canSelect(rate, now)
         const mock = quote.attempts.some(a => a.carrier === rate.carrier && a.isMock)
+        const bookingLimit = acceptanceBookingLimit(rate.carrier, acceptance, env.carrierDemo)
         return <Card key={rate.id}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{rate.carrier} · {rate.serviceName}</h3>{mock && <Badge>Mock / Demo</Badge>}</div>
           <dl className="my-4 grid grid-cols-2 gap-2 text-sm">{[['Phí vận chuyển', formatMoney(rate.shippingFee)], ['Phụ phí', formatMoney(rate.surchargeFee)], ['Phí dịch vụ', formatMoney(rate.serviceFee)], ['Tổng phí', formatMoney(rate.totalFee)], ['Dữ liệu phí', feeStatusLabels[rate.feeDataStatus]],
             ['ETA', rate.etaExpectedAt ? new Date(rate.etaExpectedAt).toLocaleString('vi-VN') : rate.etaMinDays !== null && rate.etaMaxDays !== null ? `${rate.etaMinDays}–${rate.etaMaxDays} ngày` : 'Chưa có dữ liệu ETA'],
             ['Hiệu lực đến', new Date(Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000)).toLocaleString('vi-VN')]].map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>
           <p className="mb-3 text-sm">{selectable ? 'Khả dụng' : now >= Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000) ? 'Báo giá hết hạn — hãy lấy báo giá mới' : 'Dịch vụ không khả dụng hoặc thiếu phí cần thiết'}</p>
-          <Button type="button" disabled={!selectable || changed || !onSelectRate || mutation.isPending} onClick={() => {
-            if (canSelect(rate) && !changed && result) onSelectRate?.({ quoteId: quote.id, rateId: rate.id, rate, input: result.input, isMock: mock, result: quote })
-          }}>Chọn dịch vụ</Button>
+          {bookingLimit && <p className="mb-3 text-sm" role="note">{bookingLimit}</p>}
+          <Button type="button" disabled={!!bookingLimit || !selectable || changed || !onSelectRate || mutation.isPending} onClick={() => {
+            if (!bookingLimit && canSelect(rate) && !changed && result) onSelectRate?.({ quoteId: quote.id, rateId: rate.id, rate, input: result.input, isMock: mock, result: quote })
+          }}>{bookingLimit ? rate.carrier === 'GHTK' ? 'Chỉ báo giá' : 'Chờ xác minh Sandbox' : 'Chọn dịch vụ'}</Button>
         </Card>
       })}</div>
       {!onSelectRate && <p className="text-sm text-muted-foreground">Chờ tích hợp callback chọn dịch vụ với module Booking.</p>}

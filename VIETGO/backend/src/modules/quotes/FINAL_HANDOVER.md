@@ -1,4 +1,10 @@
+> **Quyết định hiện hành của Trâm:** Production GHN/GHTK chỉ báo giá; Booking/tracking/COD/hủy chỉ GHN Sandbox khi đủ điều kiện. GHTK Sandbox ngoài phạm vi, không còn blocker nghiệm thu. [Ma trận hiện hành](./NI_HANDOVER.md), [đề xuất cần duyệt](./ACCEPTANCE_INTEGRATION_PROPOSAL.md), [runbook](./NI_DEMO_RUNBOOK.md). Quote11/rates19–20 Production POST/GET/DB/UI21001/23210; GHTK UI khóa, GHN chờ Sandbox hợp lệ. Backend local harness từ chối Booking cả hai rate403; guard hệ thống chung chưa tích hợp. Booking Sandbox/mã vận đơn/tracking/COD/hủy NOT_TESTED. Các phần bên dưới giữ làm lịch sử, không phải toàn bộ điều kiện nghiệm thu mới đã PASS.
+
 # Bàn giao cuối — Quotes live integration, 12/12/2026
+
+## Giai đoạn NI01–NI07 sau khi nhóm trưởng tích hợp main
+
+Trạng thái hiện hành xem [NI_HANDOVER.md](./NI_HANDOVER.md) và [NI_PLAN.md](./NI_PLAN.md). Fetch12/12 cho thấy PR6/7 và Booking PR5 đã được nhóm trưởng merge; main có Auth và wrapper Booking. Không viết lại Quotes. Đã kiểm chứng Auth→Quotes→Booking→PostgreSQL/UI trên DB cô lập với carrier Demo, chưa phải carrier Sandbox: người dùng chưa có tài khoản Sandbox, createBooking thật của Giang còn chờ. Credential production không được dùng tạo đơn thử. Các mốc PR mở/Auth/Booking chưa nối bên dưới là nhật ký lịch sử.
 
 ## Hiện hành: xử lý review R01–R04
 

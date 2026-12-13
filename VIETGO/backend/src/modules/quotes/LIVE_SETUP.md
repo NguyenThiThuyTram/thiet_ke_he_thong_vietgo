@@ -1,4 +1,8 @@
+> **Phạm vi hiện hành của Trâm:** GHN/GHTK Production Quotes, vận đơn chỉ GHN Sandbox; GHTK Sandbox ngoài phạm vi, không còn blocker. Xem [runbook](./NI_DEMO_RUNBOOK.md), [trạng thái](./NI_HANDOVER.md), [đề xuất binding/requote cần duyệt](./ACCEPTANCE_INTEGRATION_PROPOSAL.md). Frontend nghiệm thu bật VITE_QUOTES_ACCEPTANCE_MODE=1; GHTK chỉ báo giá, GHN chờ Sandbox hợp lệ. Không thay token/host Production bằng Sandbox để dùng rate cũ. Token Sandbox từng lộ cần chủ tài khoản rotate trong file local trước gọi lại. Booking/Tracking/COD/hủy Sandbox chỉ PASS khi có bằng chứng thực; Demo tách riêng, Auth thật, không broker JWT.
+
 > R02/R03: **bắt buộc QUOTES_LOCAL_USER_ID**. Broker chỉ chạy từ source CLI `.mts` trong môi trường phát triển, không từ dist. Làm theo [DEV_SESSION.md](./DEV_SESSION.md) trước khi dùng các hướng dẫn lịch sử bên dưới.
+
+> **Giai đoạn NI01–NI07:** main mới đã có Auth và wrapper Booking. Xem [NI_HANDOVER.md](./NI_HANDOVER.md) để chạy Production Quotes, cấu hình Sandbox tách biệt và test Demo cô lập. Sandbox chưa có tài khoản; không dùng production token để tạo đơn test. Demo mới dùng Auth thật, không cần broker USER cũ. Mẫu cấu hình riêng ở `next/sandbox.env.example`.
 
 > **B?n giao cu?i 12/12/2026:** xem [FINAL_HANDOVER.md](./FINAL_HANDOVER.md) cho tr?ng th?i hi?n h?nh, ma tr?n to?n b? UC-01, file d?ng chung, k?t qu? 70/70 backend +23/23 frontend +16/16 Chrome mock v? b?ng ch?ng production quote4 (GHN21001/GHTK23210). C?c ph?n ph?a d??i gi? nguy?n l?ch s?; kh?ng d?ng c?c m?c ch?a c? credential/ch?a t?ch h?p l?m tr?ng th?i hi?n t?i. Nh?nh b?n giao `feature/quotes-live-integration`; PR6 gi? nguy?n, ch?a m? PR t?ch h?p, ch?a merge.
 

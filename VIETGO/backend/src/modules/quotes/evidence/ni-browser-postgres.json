@@ -1,0 +1,14 @@
+{
+  "checkedAt": "2026-12-13T03:28:13.128Z",
+  "environment": "ISOLATED_DEMO_NOT_SANDBOX",
+  "databaseIsUniqueTestDatabase": true,
+  "readOnly": true,
+  "shipmentId": "3",
+  "rateId": "16",
+  "quoteId": "11",
+  "bookingStatus": "SUCCESS",
+  "carrierCodeIsDemo": true,
+  "bookingAttempts": 1,
+  "browserAndDatabaseMatch": true,
+  "productionOrdersCreated": 0
+}

@@ -1,0 +1,26 @@
+✔ audit upgrades both a plain error and null without losing earlier verification results (1.3727ms)
+✔ carrier outcomes only confirm SUCCESS with a code and retain fees only when valid (0.3235ms)
+▶ Shipment HTTP integration on PostgreSQL 16
+  ✔ HTTP auth, ownership, validation and not-found responses (175.9453ms)
+  ✔ new SUCCESS commits PENDING before carrier and replays after expiry without another attempt (171.8923ms)
+  ✔ guards and mappers for USER/ADMIN detail and filtered, paged lists including legacy rows (413.6257ms)
+  ✔ rate validity and one booking per Rate under simultaneous different keys (350.3949ms)
+  ✔ simultaneous first requests with the same UUID share one shipment, attempt and carrier call (229.608ms)
+  ✔ new/replayed FAILED, timeout/ambiguous UNKNOWN, and unavailable adapter fail closed (488.5641ms)
+  ✔ PENDING first response and replay remain 202 before threshold, then recover exactly once (357.7525ms)
+  ✔ live PENDING over 30s is protected while replays, recovery, and carrier completion race (277.2012ms)
+  ✔ backend restart after interrupted dispatch reconciles existing rows without sending again (277.7989ms)
+  ✔ several unresolved verifications preserve plain legacy error and then confirm SUCCESS atomically (405.2734ms)
+  ✔ concurrent unresolved lookups retain history before one terminal FAILED confirmation (353.9822ms)
+  ✔ terminal verification leaves no visible half-updated shipment while the attempt write is locked (190.8584ms)
+  ✔ carrier tracking code collision keeps booking UNKNOWN and evidence can be corrected later (230.0391ms)
+  ✔ RepeatBox guards occurrence ownership, immutable request and a single booking across Rates (485.8517ms)
+✔ Shipment HTTP integration on PostgreSQL 16 (4706.6323ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7180.4406

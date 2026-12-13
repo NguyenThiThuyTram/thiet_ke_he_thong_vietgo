@@ -1,3 +1,5 @@
+> **Quyết định hiện hành của Trâm:** Production GHN/GHTK chỉ báo giá; Booking/tracking/COD/hủy chỉ GHN Sandbox khi đủ điều kiện. GHTK Sandbox ngoài phạm vi, không còn blocker nghiệm thu. [Ma trận hiện hành](./NI_HANDOVER.md), [đề xuất cần duyệt](./ACCEPTANCE_INTEGRATION_PROPOSAL.md), [runbook](./NI_DEMO_RUNBOOK.md). Quote11/rates19–20 Production POST/GET/DB/UI21001/23210; GHTK UI khóa, GHN chờ Sandbox hợp lệ. Backend local harness từ chối Booking cả hai rate403; guard hệ thống chung chưa tích hợp. Booking Sandbox/mã vận đơn/tracking/COD/hủy NOT_TESTED. Các phần bên dưới giữ làm lịch sử, không phải toàn bộ điều kiện nghiệm thu mới đã PASS.
+
 > **B?n giao cu?i 12/12/2026:** xem [FINAL_HANDOVER.md](./FINAL_HANDOVER.md) cho tr?ng th?i hi?n h?nh, ma tr?n to?n b? UC-01, file d?ng chung, k?t qu? 70/70 backend +23/23 frontend +16/16 Chrome mock v? b?ng ch?ng production quote4 (GHN21001/GHTK23210). C?c ph?n ph?a d??i gi? nguy?n l?ch s?; kh?ng d?ng c?c m?c ch?a c? credential/ch?a t?ch h?p l?m tr?ng th?i hi?n t?i. Nh?nh b?n giao `feature/quotes-live-integration`; PR6 gi? nguy?n, ch?a m? PR t?ch h?p, ch?a merge.
 
 # Nghiệm thu UC-01 — bằng chứng ngày 11/12/2026

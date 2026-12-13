@@ -1,0 +1,41 @@
+{
+  "checkedAt": "2026-12-12T15:10:01.941Z",
+  "node": "v24.24.0",
+  "baseMain": "1839143",
+  "branch": "feature/quotes-sandbox-validation",
+  "backend": {
+    "testsPassed": 75,
+    "failed": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "toolsTypecheckExit": 0,
+    "buildExit": 0,
+    "lint": "NOT_CONFIGURED"
+  },
+  "frontend": {
+    "testsPassed": 57,
+    "failed": 0,
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "quotesFeatureLintExit": 0
+  },
+  "handoff": {
+    "httpGroupsPassed": 7,
+    "browserPassed": true,
+    "realAuth": true,
+    "realPostgres": true,
+    "carriers": "EXPLICIT_DEMO_NOT_SANDBOX",
+    "externalRequests": 0,
+    "productionOrdersCreated": 0
+  },
+  "sandbox": {
+    "readiness": "BLOCKED",
+    "exit": 2,
+    "accountVerified": false,
+    "feeVerified": false,
+    "bookingVerified": false,
+    "reason": "User has no sandbox accounts; no profile configured; carrier createBooking not implemented"
+  },
+  "productionArtifactsContainingNewTools": [],
+  "history": "Initial frontend env mismatch/timeout retained; neutral test env and maxWorkers1 rerun57/57; no timeout relaxation."
+}

@@ -84,7 +84,7 @@ async function check(name, run) { await run(); checks.push({ name, status: 'PASS
   await check('loading visible, submit disabled until request completes', async () => {
     const page = await pageFor('loading'); await fill(page); await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
     await page.getByText('Đang lấy báo giá độc lập từ GHN/GHTK').waitFor()
-    assert.ok(await page.getByRole('button', { name: 'Đang lấy báo giá…' }).isDisabled())
+    assert.ok(await page.getByRole('button', { name: 'Đang xử lý…' }).isDisabled())
     await screenshot(page, 'loading.png'); await page.getByText('Kết quả chưa đầy đủ').waitFor(); await page.close()
   })
   await check('quote expires while browser remains open; choice becomes disabled', async () => {
