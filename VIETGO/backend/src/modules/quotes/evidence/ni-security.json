@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-12-12T15:11:08.637Z",
+  "branch": "feature/quotes-sandbox-validation",
+  "filesScanned": 25,
+  "credentialMatches": 0,
+  "jwtLiteralMatches": 0,
+  "privateKeyMatches": 0,
+  "filesOutsideQuotes": [],
+  "forbiddenFiles": [],
+  "sandboxEnvIgnored": true,
+  "noSharedSourceChanged": true,
+  "shipmentSourceUnchanged": true,
+  "carrierAdapterSourceUnchanged": true,
+  "images": "Synthetic identity/DEMO labels visually inspected; no login/token screenshot",
+  "note": "Known current credentials and JWT/key patterns; no network request used for audit",
+  "finalCheckedAt": "2026-12-12T15:13:33.758Z",
+  "finalFilesScanned": 27,
+  "finalCredentialMatches": 0
+}

@@ -1,0 +1,55 @@
+
+ RUN  v5.1.2 C:/Users/Yen Nhi/frappe-crm/hasaki_integration/VIETGO/VIETGO/frontend
+
+ ❯ src/services/api-client.test.ts (10 tests | 1 failed) 1091ms
+   ❯ API client (9)
+     × sends one request with injected authentication and parses JSON 127ms
+ ❯ src/features/shipments/shipments.test.tsx (12 tests | 1 failed) 11356ms
+   ❯ Booking flow (9)
+     × chặn Rate không khả dụng và Rate hết hạn, kể cả khi mở thẳng bước xác nhận 6915ms
+node.exe : 
+At line:2 char:714
++ ... =$($p.Id)"; & $nodeExe node_modules/vitest/vitest.mjs run src/feature ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/services/api-client.test.ts > API client > sends one request with injected authentication and parses JSON
+AssertionError: expected 'http://127.0.0.1:3024/api/v1/example' to be 'http://localhost:3000/api/v1/example' // 
+Object.is equality
+
+Expected: "http://localhost:3000/api/v1/example"
+Received: "http://127.0.0.1:3024/api/v1/example"
+
+ ❯ src/services/api-client.test.ts:44:22
+     42|     expect(fetchMock).toHaveBeenCalledOnce()
+     43|     const [url, init] = fetchMock.mock.calls[0] as [URL, RequestInit]
+     44|     expect(url.href).toBe('http://localhost:3000/api/v1/example')
+       |                      ^
+     45|     expect(new Headers(init.headers).get('Authorization')).toBe('Beare…
+     46|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/features/shipments/shipments.test.tsx > Booking flow > chặn Rate không khả dụng và Rate hết hạn, kể cả khi 
+mở thẳng bước xác nhận
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/features/shipments/shipments.test.tsx:50:3
+     48|
+     49| describe('Booking flow', () => {
+     50|   it('chặn Rate không khả dụng và Rate hết hạn, kể cả khi mở thẳng bướ…
+       |   ^
+     51|     const { quote, service } = setup('SUCCESS', 'expired')
+     52|     const user = userEvent.setup()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 4 passed (6)
+      Tests  2 failed | 55 passed (57)
+   Start at  22:03:30
+   Duration  95.31s (environment 62%, setup 13%, import 13%, tests 8%, transform 3%, worker 1%)
+

@@ -1,3 +1,5 @@
+> **Cập nhật NI 13/12/2026:** [ma trận NI01–NI07 và AC-01/02/03/04/08](./NI_HANDOVER.md) là trạng thái hiện hành; các phần phía dưới là lịch sử giữ nguyên. Production quote10 GHN21001/GHTK23210 qua Auth thật/POST/GET/PostgreSQL/UI, không Booking. GHN Sandbox fee20900 đã chạy; GHTK staging BLOCKED_EXTERNAL_AUTH; Booking Sandbox chưa kiểm thử. Không nghiệm thu toàn bộ production E2E. Xem [hướng dẫn demo](./NI_DEMO_RUNBOOK.md).
+
 > **B?n giao cu?i 12/12/2026:** xem [FINAL_HANDOVER.md](./FINAL_HANDOVER.md) cho tr?ng th?i hi?n h?nh, ma tr?n to?n b? UC-01, file d?ng chung, k?t qu? 70/70 backend +23/23 frontend +16/16 Chrome mock v? b?ng ch?ng production quote4 (GHN21001/GHTK23210). C?c ph?n ph?a d??i gi? nguy?n l?ch s?; kh?ng d?ng c?c m?c ch?a c? credential/ch?a t?ch h?p l?m tr?ng th?i hi?n t?i. Nh?nh b?n giao `feature/quotes-live-integration`; PR6 gi? nguy?n, ch?a m? PR t?ch h?p, ch?a merge.
 
 # Nghiệm thu UC-01 — bằng chứng ngày 11/12/2026

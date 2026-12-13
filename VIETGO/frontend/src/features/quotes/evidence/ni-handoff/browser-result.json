@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-12-13T03:16:55.502Z",
+  "environment": "ISOLATED_DEMO_NOT_SANDBOX",
+  "authentication": "real UI register/login through Auth; no local USER broker",
+  "quoteId": "11",
+  "rateId": "16",
+  "shipmentId": "3",
+  "quoteStatus": 201,
+  "bookingStatus": 201,
+  "serviceCode": "VIETGO-DEMO-STANDARD",
+  "carrierTrackingPrefix": "DEMO-",
+  "bookingRequests": 1,
+  "noBookingBeforeConfirmation": true,
+  "handoffRestoredAfterReload": true,
+  "doubleClickSingleRequest": true,
+  "externalRequests": 0,
+  "productionOrdersCreated": 0,
+  "sandboxCarrierVerified": false
+}

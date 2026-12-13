@@ -1,0 +1,39 @@
+{
+  "checkedAt": "2026-12-13T03:20:05.952Z",
+  "environment": "PRODUCTION_QUOTES_REAL_AUTH",
+  "quoteId": "10",
+  "rates": [
+    {
+      "id": "17",
+      "carrier": "GHN",
+      "totalFee": "21001",
+      "serviceCode": "GHN-TYPE-2",
+      "expiresAt": "2026-12-13T03:35:03.621Z"
+    },
+    {
+      "id": "18",
+      "carrier": "GHTK",
+      "totalFee": "23210",
+      "serviceCode": "GHTK-ROAD",
+      "expiresAt": "2026-12-13T03:35:05.513Z"
+    }
+  ],
+  "attempts": [
+    {
+      "carrier": "GHN",
+      "status": "SUCCESS",
+      "isMock": false
+    },
+    {
+      "carrier": "GHTK",
+      "status": "SUCCESS",
+      "isMock": false
+    }
+  ],
+  "quoteStatus": 201,
+  "getStatus": 200,
+  "getMatchesPost": true,
+  "bookingRequests": 0,
+  "bookingStoppedBeforeConfirmation": true,
+  "persistence": "VERIFY_SEPARATELY"
+}

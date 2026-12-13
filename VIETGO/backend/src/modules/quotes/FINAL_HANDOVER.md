@@ -1,4 +1,10 @@
+> **NI cập nhật 13/12/2026:** xem [NI_HANDOVER](./NI_HANDOVER.md) và [runbook](./NI_DEMO_RUNBOOK.md). Production mới qua Auth thật, POST/GET/DB/UI khớp21001/23210; GHN Sandbox Shop246323 active, huyện3695/phường90737 Linh Trung, service53320 fee20900. GHTK Sandbox bị chặn OTP401; Booking Sandbox chưa có adapter và chưa được nghiệm thu. Các ghi chú local JWT broker/PR chưa merge dưới đây thuộc lịch sử, không phải cách demo hiện tại. PR6/7 đã được nhóm trưởng merge. Chỉ Quotes directories được sửa ở giai đoạn NI.
+
 # Bàn giao cuối — Quotes live integration, 12/12/2026
+
+## Giai đoạn NI01–NI07 sau khi nhóm trưởng tích hợp main
+
+Trạng thái hiện hành xem [NI_HANDOVER.md](./NI_HANDOVER.md) và [NI_PLAN.md](./NI_PLAN.md). Fetch12/12 cho thấy PR6/7 và Booking PR5 đã được nhóm trưởng merge; main có Auth và wrapper Booking. Không viết lại Quotes. Đã kiểm chứng Auth→Quotes→Booking→PostgreSQL/UI trên DB cô lập với carrier Demo, chưa phải carrier Sandbox: người dùng chưa có tài khoản Sandbox, createBooking thật của Giang còn chờ. Credential production không được dùng tạo đơn thử. Các mốc PR mở/Auth/Booking chưa nối bên dưới là nhật ký lịch sử.
 
 ## Hiện hành: xử lý review R01–R04
 
