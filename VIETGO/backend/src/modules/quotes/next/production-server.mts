@@ -5,7 +5,6 @@ import { ValidationPipe } from '@nestjs/common';
 import { productionQuoteRequestAllowed } from './acceptance-http-policy.mts';
 
 if (process.argv[2] !== '--quote-only' || process.env.NODE_ENV === 'production') throw new Error('LOCAL_QUOTE_ONLY_REQUIRED');
-process.env.CARRIER_MODE = 'live';
 const { AppModule } = await import('../../../app.module.js');
 const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
 // Local harness only. Booking cannot reach a controller, even if a demo user clicks confirm.

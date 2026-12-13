@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Alert, Button, Card, Input, Label, Spinner } from '@/components/ui'
 import { PortalLayout } from '@/components/layout/PortalLayout'
-import { env } from '@/config/env'
 import { ApiError, apiClient } from '@/services/api-client'
 import { useSession } from './session'
 
@@ -12,11 +11,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const location = useLocation()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  if (env.apiMode === 'mock') return <Card className="mx-auto my-12 max-w-md">
-    <h1 className="mb-3 text-2xl font-bold">{register ? 'Đăng ký' : 'Đăng nhập'}</h1>
-    <Alert title="Bản xem trước">Bật chế độ API để sử dụng tài khoản VietGo.</Alert>
-    <Button asChild className="mt-4"><Link to="/app">Xem giao diện Shop</Link></Button>
-  </Card>
   if (!auth || auth.loading) return <Spinner label="Đang kiểm tra phiên đăng nhập" />
   if (auth.session) return <Navigate to={auth.session.user.role === 'ADMIN' ? '/admin' : '/app'} replace />
 
@@ -62,7 +56,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
 export function ProtectedPortal({ portal }: { portal: 'shop' | 'admin' }) {
   const auth = useSession()
   const location = useLocation()
-  if (env.apiMode === 'mock') return <PortalLayout portal={portal} />
   if (auth?.loading) return <Spinner label="Đang kiểm tra phiên đăng nhập" />
   if (!auth?.session) return <Navigate to="/dang-nhap" state={{ from: location.pathname + location.search }} replace />
   if ((auth.session.user.role === 'ADMIN') !== (portal === 'admin')) {

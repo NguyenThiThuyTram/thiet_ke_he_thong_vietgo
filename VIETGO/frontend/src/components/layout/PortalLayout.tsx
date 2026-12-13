@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, X } from 'lucide-react'
 import { BrandLogo } from '@/components/common/BrandLogo'
 import { Breadcrumb } from '@/components/common/PageHeader'
-import { env } from '@/config/env'
 import { useSession } from '@/features/auth/session'
 import { adminNav, shopNav } from './navigation'
 
@@ -30,8 +29,8 @@ export function PortalLayout({ portal }: {portal:'shop'|'admin'}) {
     <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-surface p-4 transition-[width] md:flex ${collapsed ? 'w-20' : 'w-64'}`} aria-label="Thanh bên">
       <div className="mb-5 flex items-center justify-between"><BrandLogo compact={collapsed}/>{!collapsed && <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-foreground">{portal === 'shop' ? 'SHOP' : 'ADMIN'}</span>}</div>
       <div className="min-h-0 flex-1 overflow-y-auto">{!collapsed && <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{portal === 'shop' ? 'Không gian làm việc' : 'Vận hành hệ thống'}</p>}{navigation()}</div>
-      {!collapsed && (env.carrierDemo || !user) && <div className="mb-3 rounded-xl bg-accent px-3 py-4 text-xs leading-5 text-accent-foreground">
-        <strong>{env.carrierDemo ? 'Vận chuyển mô phỏng' : 'Bản xem trước'}</strong>
+      {!collapsed && !user && <div className="mb-3 rounded-xl bg-accent px-3 py-4 text-xs leading-5 text-accent-foreground">
+        <strong>Bản xem trước</strong>
       </div>}
       <button className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}>{collapsed ? <ChevronRight size={18}/> : <ChevronLeft size={18}/>} {!collapsed && 'Thu gọn'}</button>
     </aside>
@@ -41,7 +40,7 @@ export function PortalLayout({ portal }: {portal:'shop'|'admin'}) {
     <div className={`min-h-screen transition-[margin] ${collapsed ? 'md:ml-20' : 'md:ml-64'}`}>
       <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-8">
         <div className="flex min-w-0 items-center gap-3"><button ref={openerRef} type="button" onClick={()=>setMobileOpen(true)} aria-label="Mở thanh điều hướng" className="rounded-lg p-2 md:hidden"><Menu size={21}/></button><Breadcrumb section={portal === 'shop' ? 'Shop Portal' : 'Admin / CSKH'} current={active?.label ?? 'Không tìm thấy trang'}/></div>
-        <div className="flex items-center gap-2 sm:gap-4">{(env.carrierDemo || !user) && <span className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground">Demo</span>}<details className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1.5"><span className="flex size-9 items-center justify-center rounded-full bg-muted text-xs font-bold text-foreground">VG</span><span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{user?.fullName ?? (portal === 'shop' ? 'Shop minh họa' : 'Quản trị viên')}</span><span className="block text-[11px] text-muted-foreground">{user?.email ?? 'Tài khoản demo'}</span></span><ChevronDown size={15} aria-hidden="true"/></summary><div className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-border bg-surface p-2 text-sm shadow-lg">{user ? <button type="button" onClick={() => void auth.logout()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-muted"><LogOut size={16}/> Đăng xuất</button>
+        <div className="flex items-center gap-2 sm:gap-4">{!user && <span className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground">Xem trước</span>}<details className="relative"><summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1.5"><span className="flex size-9 items-center justify-center rounded-full bg-muted text-xs font-bold text-foreground">VG</span><span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{user?.fullName ?? (portal === 'shop' ? 'Shop minh họa' : 'Quản trị viên')}</span><span className="block text-[11px] text-muted-foreground">{user?.email ?? 'Chưa đăng nhập'}</span></span><ChevronDown size={15} aria-hidden="true"/></summary><div className="absolute right-0 top-full mt-2 w-52 rounded-xl border border-border bg-surface p-2 text-sm shadow-lg">{user ? <button type="button" onClick={() => void auth.logout()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-muted"><LogOut size={16}/> Đăng xuất</button>
           : <Link to="/" className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-muted"><LogOut size={16}/> Về trang chủ</Link>}</div></details></div>
       </header>
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-7 sm:px-8 sm:py-9"><Outlet/></main>

@@ -81,7 +81,6 @@ let cdp;
 let passed = 0;
 try {
   application = await startComplaintTestApp(databaseUrl, origin);
-  process.env.VITE_API_MODE = 'api';
   process.env.VITE_API_BASE_URL = application.base;
   process.env.VITE_COMPLAINT_E2E = '1';
   const resolveFrontend = createRequire(join(frontendRoot, 'package.json'));

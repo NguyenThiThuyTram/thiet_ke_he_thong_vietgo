@@ -3,16 +3,7 @@ import type { Prisma, Shipments } from '../../../generated/prisma/client.js';
 import { ApiException } from '../../common/filters/api-exception.filter.js';
 import type { AuthenticatedUser } from '../../common/guards/jwt-auth.guard.js';
 import { assertOwnedByUser } from '../../common/utils/ownership.js';
-import { EnvService } from '../../config/env.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { demoTrackingPrefix } from '../../integrations/carriers/demo-carrier.adapter.js';
-
-const demoTransitions = new Map([
-  ['WAITING_PICKUP', 'PICKED_UP'],
-  ['PICKED_UP', 'IN_TRANSIT'],
-  ['IN_TRANSIT', 'OUT_FOR_DELIVERY'],
-  ['OUT_FOR_DELIVERY', 'DELIVERED'],
-]);
 
 function trackingSummary(row: Shipments) {
   return {
@@ -33,7 +24,6 @@ async function ownedShipment(db: Prisma.TransactionClient, user: AuthenticatedUs
 export class TrackingService {
   constructor(
     @Inject(PrismaService) private readonly db: PrismaService,
-    @Inject(EnvService) private readonly env: EnvService,
   ) {}
 
   async summary(user: AuthenticatedUser, id: bigint) {
@@ -64,33 +54,7 @@ export class TrackingService {
   }
 
   async refresh(user: AuthenticatedUser, id: bigint) {
-    return this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT shipment_id FROM shipments WHERE shipment_id = ${id} FOR UPDATE`;
-      const row = await ownedShipment(tx, user, id);
-      if (this.env.carrierMode !== 'demo' || row.booking_status !== 'SUCCESS' || !row.carrier_tracking_code?.startsWith(demoTrackingPrefix)) {
-        throw new ApiException(502, 'CARRIER_ERROR', 'Chưa có kết nối tracking được xác minh cho vận đơn này');
-      }
-      const time = new Date();
-      const nextStatus = demoTransitions.get(row.shipment_status ?? '');
-      const codEvent = row.shipment_status === 'DELIVERED' && row.cod_data_status === 'PENDING' && row.cod_amount > 0n;
-      if (nextStatus) {
-        const raw = 'DEMO_' + nextStatus;
-        await tx.trackingEvents.create({
-          data: { shipment_id: id, event_fingerprint: raw, carrier_status: raw, normalized_status: nextStatus, event_time: time, description: 'Sự kiện vận chuyển mô phỏng' },
-        });
-      }
-      const updated = await tx.shipments.update({
-        where: { shipment_id: id },
-        data: {
-          tracking_sync_status: 'DEMO', tracking_last_checked_at: time,
-          ...(nextStatus && { shipment_status: nextStatus, status_updated_at: time, updated_at: time }),
-          ...(codEvent && {
-            cod_data_status: 'AVAILABLE', cod_status: 'COLLECTED', cod_carrier_status: 'DEMO_COD_COLLECTED',
-            cod_source: 'DEMO', cod_updated_at: time, updated_at: time,
-          }),
-        },
-      });
-      return trackingSummary(updated);
-    });
+    await ownedShipment(this.db, user, id);
+    throw new ApiException(502, 'CARRIER_ERROR', 'Chưa có kết nối tracking với hãng được xác minh');
   }
 }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { env } from '@/config/env'
 import { apiClient, ApiError, setAuthTokenProvider } from '@/services/api-client'
 import { SessionContext, type Session, type User } from './session'
 
@@ -15,7 +14,6 @@ function storeSession(session: Session | null) {
 }
 
 function restore(): Session | null {
-  if (env.apiMode === 'mock') return null
   try {
     const value = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') as Session | null
     if (value && typeof value.accessToken === 'string' && typeof value.expiresAt === 'number' && value.expiresAt > Date.now()) return value

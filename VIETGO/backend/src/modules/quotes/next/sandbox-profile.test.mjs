@@ -15,9 +15,9 @@ test('sandbox profile refuses shared/remote databases and unapproved production 
   assert.throws(() => sandboxProfile(profile(), {}, true), /CATALOG/);
   assert.throws(() => sandboxProfile({ ...profile(), CARRIER_QUOTE_CATALOG_PATH: 'same.json' }, { CARRIER_QUOTE_CATALOG_PATH: 'same.json' }), /CATALOG/);
 });
-test('sandbox child environment has no ambient production/demo/partner fallback', () => {
-  const env = sandboxProfile(profile(), { GHTK_PARTNER_CODE: 'production-partner', CARRIER_MODE: 'demo' });
-  assert.equal(env.CARRIER_MODE, 'live'); assert.equal(env.GHTK_PARTNER_CODE, ''); assert.equal(env.CARRIER_QUOTE_CATALOG_PATH, '');
+test('sandbox child environment has no ambient production partner fallback', () => {
+  const env = sandboxProfile(profile(), { GHTK_PARTNER_CODE: 'production-partner' });
+  assert.equal(env.GHTK_PARTNER_CODE, ''); assert.equal(env.CARRIER_QUOTE_CATALOG_PATH, '');
   assert.equal(env.GHN_TOKEN, 'synthetic-ghn-staging');
 });
 test('GHN account preflight is independent of GHTK, rejects ambient token, production host/token and wrong shop', () => {

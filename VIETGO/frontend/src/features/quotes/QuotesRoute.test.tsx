@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { apiClient, setAuthTokenProvider } from '@/services/api-client'
 import { QuotesRoute } from './QuotesRoute'
 
-const config = vi.hoisted(() => ({ apiMode: 'api', apiBaseUrl: 'http://localhost:3000/api/v1' }))
+const config = vi.hoisted(() => ({ apiBaseUrl: 'http://localhost:3000/api/v1' }))
 vi.mock('@/config/env', () => ({ env: config }))
 vi.mock('./QuotesPage', () => ({ QuotesPage: () => <div>Quotes form under test</div> }))
 const session = (extra = {}) => ({ token: 'synthetic-test-session', authenticationMode: 'LOCAL_TEST_SESSION', expiresAt: new Date(Date.now() + 60000).toISOString(), addresses: [], ...extra })

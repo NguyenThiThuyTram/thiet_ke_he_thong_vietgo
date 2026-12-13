@@ -50,7 +50,6 @@ try {
   vite = await createServer({
     root: fileURLToPath(root), envDir: false, cacheDir: fileURLToPath(new URL(`node_modules/.vite-shipment-qa-${port}/`, root)),
     define: {
-      'import.meta.env.VITE_API_MODE': JSON.stringify('api'),
       'import.meta.env.VITE_API_BASE_URL': JSON.stringify(`${origin}/api/v1`),
       'import.meta.env.VITE_SHIPMENT_QA': JSON.stringify('1'),
     },

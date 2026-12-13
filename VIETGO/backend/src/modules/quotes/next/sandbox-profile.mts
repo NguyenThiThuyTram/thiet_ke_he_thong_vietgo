@@ -23,7 +23,7 @@ export function sandboxProfile(input: Record<string, string>, production: Record
   if (requireCatalog && (!catalog || input.SANDBOX_CATALOG_VERIFIED !== '1')) throw new Error('VERIFIED_SANDBOX_CATALOG_REQUIRED');
   if (catalog && production.CARRIER_QUOTE_CATALOG_PATH && resolve(catalog) === resolve(production.CARRIER_QUOTE_CATALOG_PATH)) throw new Error('PRODUCTION_CATALOG_FORBIDDEN');
   // A small, explicit environment: no ambient production tokens or demo-mode fallback.
-  return { NODE_ENV: 'development', CARRIER_MODE: 'live', DATABASE_URL: input.DATABASE_URL, JWT_SECRET: input.JWT_SECRET,
+  return { NODE_ENV: 'development', DATABASE_URL: input.DATABASE_URL, JWT_SECRET: input.JWT_SECRET,
     ...Object.fromEntries(['GHN_BASE_URL', 'GHN_TOKEN', 'GHN_SHOP_ID', 'GHTK_BASE_URL', 'GHTK_TOKEN'].map(k => [k, input[k]])),
     GHTK_PARTNER_CODE: input.GHTK_PARTNER_CODE ?? '', CARRIER_QUOTE_CATALOG_PATH: catalog,
     CARRIER_REQUEST_TIMEOUT_MS: '9500', JWT_ACCESS_TTL: '1h' };

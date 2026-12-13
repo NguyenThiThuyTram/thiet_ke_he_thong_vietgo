@@ -16,17 +16,6 @@ describe('Foundation routing', () => {
     expect(screen.getByRole('main')).toHaveAttribute('tabindex', '-1')
   })
 
-  it('navigates from public to Shop and Admin without a full reload', async () => {
-    const user = userEvent.setup()
-    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/'] })} />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Gửi hàng gọn hơn')
-    await user.click(screen.getByRole('link', { name: 'Shop Portal' }))
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tổng quan')
-    await user.click(screen.getByRole('link', { name: 'Về trang chủ' }))
-    await user.click(screen.getByRole('link', { name: 'Admin / CSKH' }))
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tổng quan hệ thống')
-  })
-
   it('handles a direct unknown URL and provides a recovery link', async () => {
     const user = userEvent.setup()
     render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/not-found'] })} />)

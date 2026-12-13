@@ -23,7 +23,6 @@ function mount(onSelectRate = vi.fn(), initialInput: QuoteInput = input) {
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs() })
 describe('Quotes', () => {
   it('acceptance keeps both production prices but blocks GHTK and unverified GHN Sandbox handoff', async () => {
-    vi.stubEnv('VITE_QUOTES_ACCEPTANCE_MODE', '1')
     const quote = result()
     quote.attempts = [{ carrier: 'GHN', status: 'SUCCESS', errorCode: null, isMock: false }, { carrier: 'GHTK', status: 'SUCCESS', errorCode: null, isMock: false }]
     quote.rates[0]!.totalFee = '21001'
@@ -77,11 +76,8 @@ describe('Quotes', () => {
     vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
     await screen.findByRole('heading', { name: 'Kết quả báo giá' })
-    const canChoose = ['success-failed', 'success-no-service'].includes(scenario)
-    if (canChoose) expect(screen.getByText(/Bạn có thể chọn dịch vụ/)).toBeInTheDocument()
-    else expect(screen.queryByText(/Bạn có thể chọn dịch vụ/)).toBeNull()
-    if (canChoose) expect(screen.getByRole('button', { name: 'Chọn dịch vụ' })).toBeEnabled()
-    else screen.queryAllByRole('button', { name: 'Chọn dịch vụ' }).forEach(button => expect(button).toBeDisabled())
+    expect(screen.queryByText(/Bạn có thể chọn dịch vụ/)).toBeNull()
+    screen.queryAllByRole('button', { name: 'Chờ xác minh Sandbox' }).forEach(button => expect(button).toBeDisabled())
     if (scenario === 'failed-no-service') { expect(screen.getByText('Chưa có báo giá để chọn')).toBeInTheDocument(); expect(screen.queryByText('Không có dịch vụ phù hợp')).toBeNull() }
     if (scenario === 'both-no-service') expect(screen.getByText(/Cả hai hãng không có dịch vụ phù hợp/)).toBeInTheDocument()
     if (scenario === 'unavailable-rates') expect(screen.getByText('Không có báo giá khả dụng')).toBeInTheDocument()
@@ -111,18 +107,18 @@ describe('Quotes', () => {
     expect(await screen.findByText('Vui lòng nhập thông tin')).toBeInTheDocument()
     expect(create).not.toHaveBeenCalled()
   })
-  it('renders partial success, missing fees/ETA, mock label and sends Booking handoff', async () => {
+  it('renders partial success and keeps Booking unavailable', async () => {
     const quote = result(); const create = vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
     const selected = mount()
     fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
-    const choose = await screen.findByRole('button', { name: 'Chọn dịch vụ' })
+    const choose = await screen.findByRole('button', { name: 'Chờ xác minh Sandbox' })
     expect(create.mock.calls[0]![0]).toMatchObject(input)
     expect(screen.getByText('Kết quả chưa đầy đủ')).toBeInTheDocument()
     expect(screen.getAllByText('Chưa có dữ liệu').length).toBe(2)
     expect(screen.getByText('Chưa có dữ liệu ETA')).toBeInTheDocument()
     expect(screen.getAllByText(/Mock \/ Demo/).length).toBeGreaterThan(0)
-    expect(choose).toBeEnabled(); fireEvent.click(choose)
-    expect(selected).toHaveBeenCalledWith(expect.objectContaining({ quoteId: '21', rateId: '42', isMock: true, input: expect.objectContaining({ codAmount: '0', payer: 'SHOP' }) }))
+    expect(choose).toBeDisabled(); fireEvent.click(choose)
+    expect(selected).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('COD (VND) *'), { target: { value: '1' } })
     expect(choose).toBeDisabled()
     expect(screen.queryByText(/Bạn có thể chọn dịch vụ/)).toBeNull()
@@ -135,17 +131,6 @@ describe('Quotes', () => {
     await act(async () => reject(new Error('offline')))
     expect(await screen.findByText('Không lấy được báo giá')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Chọn dịch vụ' })).not.toBeInTheDocument()
-  })
-  it('disables rate when it expires while page remains open', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    const quote = result(); quote.rates[0]!.expiresAt = new Date(Date.now() + 1500).toISOString()
-    vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
-    mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
-    const choose = await screen.findByRole('button', { name: 'Chọn dịch vụ' })
-    expect(choose).toBeEnabled()
-    vi.setSystemTime(Date.now() + 2000)
-    await waitFor(() => expect(choose).toBeDisabled(), { timeout: 4000 })
-    expect(screen.getByText(/Báo giá hết hạn/)).toBeInTheDocument()
   })
   it('renders no-service result', async () => {
     vi.spyOn(service, 'createQuote').mockResolvedValue({ ...result(), rates: [], attempts: result().attempts.map(a => ({ ...a, status: 'NO_SERVICE', errorCode: null })) })

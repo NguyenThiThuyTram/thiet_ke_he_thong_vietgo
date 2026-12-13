@@ -20,7 +20,7 @@ const createPath = '/app/tao-van-don'
 const listPath = '/app/van-don'
 const actor = new URLSearchParams(location.search).get('user') === 'other' ? 'other' : 'owner'
 const qaReady = import.meta.env.DEV && import.meta.env.VITE_SHIPMENT_QA === '1'
-  && env.apiMode === 'api' && env.apiBaseUrl === `${location.origin}/api/v1` && location.hostname === '127.0.0.1'
+  && env.apiBaseUrl === `${location.origin}/api/v1` && location.hostname === '127.0.0.1'
 const shortBookingClient = createShipmentApiService(300)
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
 

@@ -4,7 +4,7 @@ import { env } from '@/config/env'
 import { installLocalTestTokenProvider } from '@/services/api-client'
 import { QuotesPage, type QuoteAddressOption } from './QuotesPage'
 import { canSelect, quoteInputSchema, type BookingSelection, type QuoteInput } from './schema'
-import { acceptanceBookingLimit } from './booking-limits'
+import { bookingLimit } from './booking-limits'
 
 // The composition owner can mount the existing BookingFlow using this callback.
 // No booking request, token storage or replacement Auth implementation lives here.
@@ -65,15 +65,14 @@ export function QuotesRoute({ onSelectRate, prefill }: { onSelectRate?: (selecti
     }).catch(() => { /* Manual verified-code entry stays available; no fabricated catalog fallback. */ })
     return () => controller.abort()
   }, [])
-  if (env.apiMode !== 'api') return <Alert tone="warning" title="Chưa bật API thật">Đặt VITE_API_MODE=api và khởi động lại frontend để dùng trang tra cứu cước của ứng dụng. Bản preview mock được giữ riêng.</Alert>
   if (localSessionUrl && sessionStatus !== 'ready') return <Alert tone="warning" title="Phiên USER kiểm thử cục bộ">{sessionStatus === 'loading' ? 'Đang kết nối phiên ngắn hạn trên localhost…' : 'Phiên chưa sẵn sàng hoặc đã hết hạn. Khởi động lại công cụ phiên kiểm thử; không có fallback mock.'}</Alert>
   return <>
-    <Alert title={localSessionUrl ? 'Phiên USER kiểm thử · API carrier thật' : env.carrierDemo ? 'Vận chuyển mô phỏng' : 'Kết nối hãng vận chuyển'}>{localSessionUrl
+    <Alert title={localSessionUrl ? 'Phiên USER kiểm thử · API carrier thật' : 'Kết nối hãng vận chuyển'}>{localSessionUrl
       ? 'Xác thực kiểm thử cục bộ 15 phút; vẫn qua JWT, role USER và ownership. Chưa phải đăng nhập E2E qua Auth chính thức. Không tạo vận đơn.'
-      : env.carrierDemo ? 'Báo giá và vận đơn trong phiên demo dùng dữ liệu mô phỏng.' : 'VietGo yêu cầu báo giá từ GHN và GHTK theo cấu hình của hệ thống.'}</Alert>
+      : 'VietGo yêu cầu báo giá từ GHN sandbox và GHTK production.'}</Alert>
     <QuotesPage initialInput={prefill ?? initialInput} addresses={addresses} onInvalidateSelection={invalidateSelection} onSelectRate={value => {
-      if (acceptanceBookingLimit(value.rate.carrier, import.meta.env.VITE_QUOTES_ACCEPTANCE_MODE === '1', env.carrierDemo)) return
-      if ((value.isMock && !env.carrierDemo) || !canSelect(value.rate)) return
+      if (bookingLimit(value.rate.carrier)) return
+      if (value.isMock || !canSelect(value.rate)) return
       setSelection(value)
       onSelectRate?.(value)
     }}/>

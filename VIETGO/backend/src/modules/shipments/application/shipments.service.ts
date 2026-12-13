@@ -6,6 +6,7 @@ import { assertOwnedByUser } from '../../../common/utils/ownership.js';
 import { GhnAdapter } from '../../../integrations/carriers/ghn/ghn.adapter.js';
 import { GhtkAdapter } from '../../../integrations/carriers/ghtk/ghtk.adapter.js';
 import type { CarrierAdapter, CarrierCode } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
+import { UnavailableCarrierAdapter } from '../../../integrations/carriers/unavailable-carrier.adapter.js';
 import type { VerificationEntry, VerificationStatus } from '../domain/booking-audit.js';
 import { carrierCallError, carrierIdentifier, normalizeCarrierBooking, unresolved, type BookingOutcome } from '../domain/booking-result.js';
 import { carrierOf, shipmentDetail } from '../infrastructure/shipment-data.js';
@@ -61,6 +62,9 @@ export class ShipmentsService {
   }
 
   async book(user: AuthenticatedUser, input: BookingInputDto) {
+    if (this.ghn instanceof UnavailableCarrierAdapter && this.ghtk instanceof UnavailableCarrierAdapter) {
+      throw new ApiException(503, 'BOOKING_UNAVAILABLE', 'Chưa có kết nối tạo vận đơn với hãng');
+    }
     const key = input.bookingKey.toLowerCase();
     const command = { bookingKey: key, rateId: dbId(input.rateId, 'rateId'),
       occurrenceId: input.occurrenceId === undefined ? undefined : dbId(input.occurrenceId, 'occurrenceId') };

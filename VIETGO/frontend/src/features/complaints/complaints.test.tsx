@@ -1,20 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/services/api-client'
-import { AdminComplaintsPage } from '../admin/AdminComplaintsPage'
 import { availableActions } from '../admin/complaint-actions'
 import { ComplaintsPage } from './ComplaintsPage'
 import { demoComplaints, demoPage, demoShipments } from './demo'
-import { errorText } from './feature-utils'
 import { complaintService } from './service'
 import { finishAttempt, reserveAttempt, validDbId, validateEvidence } from './submission'
 import type { ComplaintInput } from './types'
 
-const configuration = vi.hoisted(() => ({ apiMode: 'mock' as 'mock' | 'api', apiBaseUrl: 'http://localhost:3000/api/v1' }))
+const configuration = vi.hoisted(() => ({ apiBaseUrl: 'http://localhost:3000/api/v1' }))
 vi.mock('@/config/env', () => ({ env: configuration }))
 
 const payload: ComplaintInput = { shipmentId: '-11', category: 'DELAYED', description: 'Đơn tới chậm' }
@@ -27,7 +25,6 @@ function mount(element: ReactElement, path = '/app/khieu-nai') {
 }
 
 beforeEach(() => {
-  configuration.apiMode = 'mock'
   sessionStorage.clear()
   let id = 0
   vi.stubGlobal('crypto', {
@@ -63,8 +60,7 @@ describe('Complaint service and submission', () => {
   })
 
   it('uses exact JSON and multipart contracts and delegates authenticated Blob download', async () => {
-    configuration.apiMode = 'api'
-    const request = vi.spyOn(apiClient, 'request').mockResolvedValue({})
+      const request = vi.spyOn(apiClient, 'request').mockResolvedValue({})
     await complaintService.create(payload, 'stable-key')
     expect(request).toHaveBeenCalledWith('/complaints', expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ 'Idempotency-Key': 'stable-key' }) }))
     const file = new File(['bytes'], 'proof.pdf', { type: 'application/pdf' })
@@ -91,37 +87,8 @@ describe('Complaint service and submission', () => {
     expect(availableActions(detail)).toContain('MARK_RESOLVED')
   })
 
-  it('branches explicitly by mode and never falls back on an API error', async () => {
-    const denied = new ApiError('http', 'token value should not be rendered', 403)
-    const request = vi.spyOn(apiClient, 'request').mockRejectedValue(denied)
-    expect((await complaintService.list(false, 2)).page).toBe(2)
-    expect(request).not.toHaveBeenCalled()
-    configuration.apiMode = 'api'
-    await expect(complaintService.list(true, 1, 'CLOSED')).rejects.toBe(denied)
-    expect(request).toHaveBeenCalledWith('/admin/complaints?page=1&pageSize=20&status=CLOSED', expect.anything())
-    expect(errorText(denied)).toMatch(/không có quyền/)
-    expect(errorText(new ApiError('http', 'bad', 409, { error: { code: 'IDEMPOTENCY_KEY_CONFLICT' } }))).toMatch(/Mã lần gửi/)
-  })
-})
-
-describe('Complaint screens', () => {
-  it('lists, paginates and shows the requested supplement and history in mock mode', async () => {
-    const user = userEvent.setup()
-    mount(<ComplaintsPage />)
-    expect(screen.getByText(/Dữ liệu mô phỏng/)).toBeVisible()
-    const list = await screen.findByRole('region', { name: 'Danh sách khiếu nại' })
-    await user.click(await within(list).findByRole('button', { name: /VG-C-82/ }))
-    expect(await screen.findByText(/Vui lòng bổ sung ảnh bưu kiện khi nhận/)).toBeVisible()
-    await user.type(screen.getByLabelText('Nội dung bổ sung'), 'Đã bổ sung mã đối chiếu')
-    await user.click(screen.getByRole('button', { name: 'Gửi bổ sung' }))
-    expect(await screen.findByText(/Đã bổ sung mã đối chiếu/)).toBeVisible()
-    await user.click(within(list).getByRole('button', { name: 'Sau' }))
-    expect(await within(list).findByText('Trang 2 / 2')).toBeVisible()
-  })
-
   it('reuses one HTTP create key after an ambiguous failure and leaves the created ticket when upload fails', async () => {
-    configuration.apiMode = 'api'
-    const detail = demoComplaints.detail('81')
+      const detail = demoComplaints.detail('81')
     let createCalls = 0
     const request = vi.spyOn(apiClient, 'request').mockImplementation(async (path, options) => {
       if (path.startsWith('/shipments?')) return demoPage(demoShipments, 1, 10) as never
@@ -155,26 +122,8 @@ describe('Complaint screens', () => {
     expect(screen.queryByText(/Dữ liệu mô phỏng/)).not.toBeInTheDocument()
   })
 
-  it('shows only allowed admin actions, filters status, and never calls pending forwarding APIs', async () => {
-    const request = vi.spyOn(apiClient, 'request')
-    const user = userEvent.setup()
-    mount(<AdminComplaintsPage />, '/admin/khieu-nai')
-    await user.selectOptions(screen.getByLabelText('Trạng thái khiếu nại'), 'OPEN')
-    await user.click(await screen.findByRole('button', { name: /VG-C-81/ }))
-    const action = await screen.findByLabelText('Thao tác')
-    expect(within(action).queryByRole('option', { name: /Đóng ticket/ })).not.toBeInTheDocument()
-    expect(within(action).getByRole('option', { name: /Phân công ADMIN/ })).toBeDisabled()
-    await user.selectOptions(action, 'START_REVIEW')
-    await user.click(screen.getByRole('button', { name: 'Xác nhận thao tác' }))
-    expect(await screen.findByRole('option', { name: 'Yêu cầu bổ sung' })).toBeVisible()
-    expect(screen.getByText('Chuyển tiếp API và ghi nhận chuyển tiếp thủ công chưa khả dụng.')).toBeVisible()
-    expect(request).not.toHaveBeenCalled()
-    expect(availableActions(demoComplaints.detail('83'))).not.toContain('MARK_RESOLVED')
-  })
-
   it('does not reveal one API session cache to another and renders empty and unauthorized states', async () => {
-    configuration.apiMode = 'api'
-    const request = vi.spyOn(apiClient, 'request').mockResolvedValueOnce({ items: [], page: 1, pageSize: 20, total: 0 })
+      const request = vi.spyOn(apiClient, 'request').mockResolvedValueOnce({ items: [], page: 1, pageSize: 20, total: 0 })
       .mockRejectedValueOnce(new ApiError('http', 'expired', 401))
     const view = mount(<ComplaintsPage />)
     expect(screen.getByText('Cần đăng nhập')).toBeVisible()

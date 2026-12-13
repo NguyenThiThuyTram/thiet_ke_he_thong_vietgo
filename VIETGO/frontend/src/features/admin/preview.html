@@ -28,10 +28,10 @@
     const root = document.getElementById('root')
     const apiUrl = new URL(env.apiBaseUrl)
     const browserTest = import.meta.env.DEV && import.meta.env.VITE_COMPLAINT_E2E === '1'
-      && env.apiMode === 'api' && location.hostname === '127.0.0.1' && apiUrl.hostname === '127.0.0.1'
+      && location.hostname === '127.0.0.1' && apiUrl.hostname === '127.0.0.1'
       ? window.__vietgoComplaintE2E : undefined
     delete window.__vietgoComplaintE2E
-    if (!import.meta.env.DEV || (env.apiMode !== 'mock' && !browserTest)) {
+    if (!import.meta.env.DEV || !browserTest) {
       root.textContent = 'Trang này chỉ dành cho bản xem trước hoặc bộ kiểm thử E2E cục bộ.'
     } else {
       const props = {}

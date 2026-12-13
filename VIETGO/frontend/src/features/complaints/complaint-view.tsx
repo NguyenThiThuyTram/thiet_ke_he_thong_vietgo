@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Download, FileText } from 'lucide-react'
 import { TrackingTimeline } from '@/components/domain'
 import { Alert, Badge, Button, Card, EmptyState, Input, Textarea } from '@/components/ui'
-import { env } from '@/config/env'
 import { Field, LoadState, ResultPagination, type DownloadBlob, type FeatureScope } from './feature-ui'
 import { formatDate, formatInteger, errorText } from './feature-utils'
 import { useComplaintDetail, useComplaintList, useInvalidateComplaints, useOperation } from './queries'
@@ -99,7 +98,7 @@ function EvidencePanel({ scope, id, evidence, downloadBlob, canUpload }: {
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   })
-  const downloadAllowed = env.apiMode === 'mock' || Boolean(downloadBlob)
+  const downloadAllowed = Boolean(downloadBlob)
   return <Card className="min-w-0 space-y-4"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">Chứng từ</h3><Badge>{evidence.length} / 5 file</Badge></div>
     {evidence.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có chứng từ.</p> : <ul className="divide-y divide-border">
       {evidence.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div className="flex min-w-0 items-start gap-2"><FileText className="size-4 shrink-0 text-brand-dark" aria-hidden="true" /><div className="min-w-0"><p className="break-all text-sm font-medium">{item.fileName}</p><p className="text-xs text-muted-foreground">{formatInteger(item.fileSizeBytes)} byte · {formatDate(item.uploadedAt)}</p>{item.note && <p className="break-words text-xs">{item.note}</p>}</div></div>

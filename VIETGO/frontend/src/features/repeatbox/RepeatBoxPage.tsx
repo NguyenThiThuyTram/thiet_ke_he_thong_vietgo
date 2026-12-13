@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Alert, Button, Card, Input, Label, Pagination, Select, Spinner } from '@/components/ui'
-import { env } from '@/config/env'
 import { QuotesPage } from '@/features/quotes/QuotesPage'
 import { quoteFromDraft, repeatBoxApi, type Occurrence, type Plan, type Template } from './repeatbox.service'
 
@@ -14,7 +13,6 @@ const planLabels = { ACTIVE: 'Đang chạy', PAUSED: 'Tạm dừng', ENDED: 'Đ�
 const occurrenceLabels = { DRAFT_READY: 'Có bản nháp', SKIPPED: 'Đã bỏ qua', SHIPMENT_CREATED: 'Đã tạo vận đơn' }
 
 export function RepeatBoxPage() {
-  if (env.apiMode === 'mock') return <Alert title="RepeatBox">Bật chế độ API để tạo và quản lý lịch gửi hàng.</Alert>
   return <RepeatBoxWorkspace />
 }
 

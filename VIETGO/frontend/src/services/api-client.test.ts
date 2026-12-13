@@ -9,9 +9,8 @@ afterEach(() => {
 })
 
 describe('API configuration', () => {
-  it('defaults to mock and rejects invalid configuration', () => {
-    expect(readEnvironment({})).toEqual({ apiMode: 'mock', apiBaseUrl: 'http://localhost:3000/api/v1' })
-    expect(() => readEnvironment({ VITE_API_MODE: 'other' })).toThrow('VITE_API_MODE')
+  it('defaults to the API and rejects invalid configuration', () => {
+    expect(readEnvironment({})).toEqual({ apiBaseUrl: 'http://localhost:3000/api/v1' })
     expect(() => readEnvironment({ VITE_API_BASE_URL: '/api' })).toThrow('VITE_API_BASE_URL')
   })
 })

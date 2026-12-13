@@ -1,6 +1,5 @@
 import { Fragment, useId, type ReactNode } from 'react'
-import { Alert, Badge, ErrorState, Label, Pagination, Spinner } from '@/components/ui'
-import { env } from '@/config/env'
+import { Alert, ErrorState, Label, Pagination, Spinner } from '@/components/ui'
 import type { ApiRequestOptions } from '@/services/api-client'
 import { errorText } from './feature-utils'
 import type { Page } from './types'
@@ -11,10 +10,9 @@ export type DownloadBlob = (path: string, options?: ApiRequestOptions) => Promis
 export interface FeatureProps { session?: FeatureSession | null; downloadBlob?: DownloadBlob }
 
 export function FeatureBoundary({ session, children }: FeatureProps & { children: (scope: FeatureScope) => ReactNode }) {
-  if (env.apiMode === 'api' && !session) return <Alert title="Cần đăng nhập" tone="warning">Đăng nhập để xem dữ liệu VietGo.</Alert>
-  const scope = { key: ['vietgo-operations', env.apiMode, session?.sessionKey ?? 'demo', session?.userId ?? 'demo'], userId: session?.userId ?? 'demo' }
+  if (!session) return <Alert title="Cần đăng nhập" tone="warning">Đăng nhập để xem dữ liệu VietGo.</Alert>
+  const scope = { key: ['vietgo-operations', session.sessionKey, session.userId], userId: session.userId }
   return <Fragment key={JSON.stringify(scope.key)}>
-    {env.apiMode === 'mock' && <Badge className="mb-3" tone="warning">Demo · Dữ liệu mô phỏng</Badge>}
     {children(scope)}
   </Fragment>
 }

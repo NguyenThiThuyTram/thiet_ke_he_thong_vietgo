@@ -3,7 +3,6 @@ import { Alert, Button, Spinner } from '@/components/ui'
 import { quoteFromDraft, repeatBoxApi } from '@/features/repeatbox/repeatbox.service'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { env } from '@/config/env'
 import { useSession } from '@/features/auth/session'
 import { QuotesRoute } from '@/features/quotes/QuotesRoute'
 import { quoteInputSchema, quoteResultSchema, type BookingSelection, type QuoteInput } from '@/features/quotes/schema'
@@ -12,13 +11,6 @@ import { BookingFlow } from './BookingFlow'
 import { ShipmentDetailPage } from './ShipmentDetailPage'
 import { ShipmentsPage } from './ShipmentsPage'
 import { shipmentApiService } from './shipment.service'
-
-const demoInput: QuoteInput = {
-  sender: { name: 'Shop VietGo', phone: '0900000001', address: 'Điểm gửi minh họa', provinceCode: 'DEMO-HCM', wardCode: 'DEMO-A' },
-  receiver: { name: 'Người nhận demo', phone: '0900000002', address: 'Điểm nhận minh họa', provinceCode: 'DEMO-HCM', wardCode: 'DEMO-B' },
-  parcel: { description: 'Áo mẫu', weightGrams: 500, lengthCm: 20, widthCm: 15, heightCm: 10 },
-  codAmount: '150000', payer: 'SHOP',
-}
 
 const shipmentList = '/app/van-don'
 const shipmentPath = (id: string) => shipmentList + '/' + encodeURIComponent(id)
@@ -29,14 +21,14 @@ function readHandoff(key: string): BookingSelection | undefined {
     if (!saved) return
     const result = quoteResultSchema.parse(saved.result)
     const rate = result.rates.find(item => item.id === saved.rateId)
-    if (!rate || saved.quoteId !== result.id || (saved.isMock && !env.carrierDemo)) return
+    if (!rate || saved.quoteId !== result.id || saved.isMock) return
     return { ...saved, result, rate, input: quoteInputSchema.parse(saved.input) }
   } catch { return undefined }
 }
 
 export function CreateShipmentPage() {
   const session = useSession()?.session
-  const scope = session ? `api:${session.user.id}` : env.apiMode
+  const scope = session ? `api:${session.user.id}` : 'api:anonymous'
   const [params] = useSearchParams()
   const id = params.get('occurrenceId')
   return id ? <OccurrenceShipmentFlow key={id} scope={scope} id={id} /> : <CreateShipmentFlow key={scope} scope={scope} />
@@ -65,7 +57,7 @@ function CreateShipmentFlow({ scope, draft }: { scope: string; draft?: QuoteInpu
   const navigate = useNavigate()
   const storageKey = 'vietgo:booking-handoff:' + scope + (draft?.occurrenceId ? ':repeat:' + draft.occurrenceId : '')
   const [selection, setSelection] = useState(() => readHandoff(storageKey))
-  const [prefill, setPrefill] = useState<QuoteInput | undefined>(draft ?? (env.carrierDemo ? demoInput : undefined))
+  const [prefill, setPrefill] = useState<QuoteInput | undefined>(draft)
 
   function clearHandoff() {
     try { sessionStorage.removeItem(storageKey) } catch { /* The active flow remains usable in memory. */ }
