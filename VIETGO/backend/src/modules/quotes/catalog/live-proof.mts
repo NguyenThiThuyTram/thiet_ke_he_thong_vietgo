@@ -1,0 +1,49 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parse } from 'dotenv';
+import { Client } from 'pg';
+import assert from 'node:assert/strict';
+
+type Case = { name: string; quoteId: string; trace: string; input: { parcel: { weightGrams: number }; payer: string; codAmount: string }; attempts: { carrier: string; status: string; errorCode: string | null }[]; rates: { id: string; carrier: string; totalFee: string | null; serviceFee: string | null }[] };
+const browser = JSON.parse(readFileSync('../frontend/src/features/quotes/evidence/nationwide/live-results.json', 'utf8')) as { cases: Case[] };
+const uiFile = '../frontend/src/features/quotes/evidence/nationwide/ui-results.json';
+if (existsSync(uiFile)) {
+  const ui = JSON.parse(readFileSync(uiFile, 'utf8')) as { cases: Case[] };
+  browser.cases.push(...ui.cases.filter(c => !browser.cases.some(existing => existing.quoteId === c.quoteId)));
+}
+const responses = readFileSync(join(tmpdir(), 'vietgo-quotes-nationwide/carrier-responses.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line)) as { tag: string; carrier: string; total: number | null; delivery: boolean | null; insurance: number | null }[];
+const profile = parse(readFileSync('.env')), target = new URL(profile.DATABASE_URL);
+if (!['localhost', '127.0.0.1'].includes(target.hostname)) throw new Error('LOCAL_DATABASE_REQUIRED');
+const db = new Client({ connectionString: target.href }); await db.connect();
+try {
+  await db.query('BEGIN READ ONLY'); const cases = [];
+  for (const c of browser.cases) {
+    const rates = (await db.query(`SELECT r.rate_id::text AS id,c.carrier_code AS carrier,r.total_fee::text AS "totalFee",r.service_fee::text AS "serviceFee",
+      (EXTRACT(EPOCH FROM(r.expires_at-r.quoted_at))<=900) AS "expiryWithin15Minutes" FROM rates r JOIN quote_attempts a USING(quote_attempt_id,carrier_id)
+      JOIN carriers c USING(carrier_id) WHERE a.rate_request_id=$1 ORDER BY r.rate_id`, [c.quoteId])).rows;
+    assert.equal(rates.length, c.rates.length);
+    const trace = responses.filter(r => r.tag === c.trace);
+    for (const rate of rates) {
+      const api = c.rates.find(r => r.id === rate.id)!; assert.equal(rate.totalFee, api.totalFee); assert.equal(rate.expiryWithin15Minutes, true);
+      const carrier = trace.find(r => r.carrier === rate.carrier)!; assert.ok(carrier); assert.equal(String(carrier.total), api.totalFee);
+      if (rate.carrier === 'GHTK') { assert.equal(carrier.delivery, true); assert.equal(carrier.insurance === null ? null : String(carrier.insurance), rate.serviceFee); }
+    }
+    const attempts = (await db.query(`SELECT c.carrier_code AS carrier,a.request_status AS status,a.error_code AS "errorCode",a.is_mock AS "isMock"
+      FROM quote_attempts a JOIN carriers c USING(carrier_id) WHERE a.rate_request_id=$1 ORDER BY a.quote_attempt_id`, [c.quoteId])).rows;
+    for (const a of attempts) {
+      const expected = c.attempts.find(v => v.carrier === a.carrier)!; assert.equal(a.status, expected.status); assert.equal(a.errorCode, expected.errorCode); assert.equal(a.isMock, false);
+      if (a.errorCode === 'CARRIER_MAPPING_MISSING' || a.errorCode === 'CARRIER_UNSUPPORTED_PARCEL') assert.equal(trace.some(r => r.carrier === a.carrier), false);
+      if (a.carrier === 'GHTK' && a.status === 'NO_SERVICE') assert.equal(trace.find(r => r.carrier === 'GHTK')?.delivery, false);
+    }
+    const parcel = (await db.query('SELECT p.weight_grams,r.payer,r.cod_amount::text FROM rate_requests r JOIN parcels p USING(rate_request_id) WHERE rate_request_id=$1', [c.quoteId])).rows[0];
+    assert.equal(parcel.weight_grams, c.input.parcel.weightGrams); assert.equal(parcel.payer, c.input.payer); assert.equal(parcel.cod_amount, c.input.codAmount);
+    const shipments = (await db.query('SELECT count(*)::int AS n FROM shipments WHERE rate_id=ANY($1::bigint[])', [rates.map(r => r.id)])).rows[0].n; assert.equal(shipments, 0);
+    cases.push({ name: c.name, quoteId: c.quoteId, rates, attempts, parcel, shipments });
+  }
+  const proof = { checkedAt: new Date().toISOString(), environment: 'PRODUCTION_CARRIER_RESPONSES_HTTP_POST_GET_UI_LOCAL_POSTGRESQL', readOnly: true,
+    cases, matched: cases.length, productionOrdersCreated: 0, sensitiveFieldsSelected: false };
+  writeFileSync('src/modules/quotes/evidence/nationwide-postgres.json', JSON.stringify(proof, null, 2));
+  writeFileSync('src/modules/quotes/evidence/nationwide-carrier-responses.json', JSON.stringify(responses.filter(r => browser.cases.some(c => c.trace === r.tag)), null, 2));
+  console.log(JSON.stringify({ matchedCases: cases.length, carrierPostGetUiDatabaseMatch: true, productionOrdersCreated: 0 })); await db.query('ROLLBACK');
+} finally { await db.end(); }

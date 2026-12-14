@@ -22,8 +22,8 @@ import { CarrierQuoteCatalog } from '../../integrations/carriers/quote-catalog.j
 import type { QuoteInputDto } from './quote-input.dto.js';
 import type { CarrierAdapter, CarrierCode, CarrierRateResult } from '../../integrations/carriers/interfaces/carrier-adapter.js';
 
-const input: QuoteInputDto = { sender: { name: 'Quotes Test Sender', phone: '0000000001', address: 'Test pickup', provinceCode: '79', wardCode: '26734' },
-  receiver: { name: 'Quotes Test Receiver', phone: '0000000002', address: 'Test delivery', provinceCode: '01', wardCode: '00001' },
+const input: QuoteInputDto = { sender: { name: 'Quotes Test Sender', phone: '0900000001', address: 'Test pickup', provinceCode: '79', wardCode: '26734' },
+  receiver: { name: 'Quotes Test Receiver', phone: '0900000002', address: 'Test delivery', provinceCode: '01', wardCode: '00001' },
   parcel: { description: 'Test books', weightGrams: 501, lengthCm: 12.34, items: [{ name: 'Book', quantity: 2, price: '9007199254740993', code: 'TEST' }], declaredValue: '9007199254740993' },
   payer: 'SHOP', codAmount: '9007199254740993' };
 function address() { return { sender_name: input.sender.name, sender_phone: input.sender.phone, sender_address: input.sender.address,

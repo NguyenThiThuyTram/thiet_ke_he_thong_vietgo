@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "addresses": [
+    {
+      "provinceCode": "ghn-v3:1000001",
+      "wardCode": "ghn-v3:1003580",
+      "provinceName": "Hồ Chí Minh",
+      "wardName": "Phường Thủ Đức",
+      "evidence": "GHN production v3 catalog 2026-12-12T04:17:33.153Z; GHTK Ba Dinh route delivery=true, Tran Bien route delivery=false on2026-12-12. Codes explicitly namespaced to GHN source, not national codes.",
+      "ghn": {
+        "wardId": 1003580
+      },
+      "ghtk": {
+        "province": "TP Hồ Chí Minh",
+        "ward": "Phường Thủ Đức",
+        "district": "Thủ Đức",
+        "streets": [
+          "Đường Võ Văn Ngân",
+          "Đường Đặng Văn Bi"
+        ]
+      }
+    },
+    {
+      "provinceCode": "ghn-v3:1000000",
+      "wardCode": "ghn-v3:1003430",
+      "provinceName": "Hà Nội",
+      "wardName": "Phường Ba Đình",
+      "evidence": "GHN production v3 catalog 2026-12-12T04:17:33.354Z; GHTK Ba Dinh route delivery=true, Tran Bien route delivery=false on2026-12-12. Codes explicitly namespaced to GHN source, not national codes.",
+      "ghn": {
+        "wardId": 1003430
+      },
+      "ghtk": {
+        "province": "Hà Nội",
+        "ward": "Phường Ba Đình",
+        "district": "Ba Đình"
+      }
+    },
+    {
+      "provinceCode": "ghn-v3:1000006",
+      "wardCode": "ghn-v3:1006140",
+      "provinceName": "Đồng Nai",
+      "wardName": "Phường Trấn Biên",
+      "evidence": "GHN production v3 catalog 2026-12-12T04:17:33.435Z; GHTK Ba Dinh route delivery=true, Tran Bien route delivery=false on2026-12-12. Codes explicitly namespaced to GHN source, not national codes.",
+      "ghn": {
+        "wardId": 1006140
+      },
+      "ghtk": {
+        "province": "Đồng Nai",
+        "ward": "Phường Trấn Biên",
+        "district": "Biên Hòa"
+      }
+    }
+  ],
+  "services": [
+    {
+      "carrier": "GHN",
+      "serviceTypeId": 2,
+      "serviceCode": "GHN-TYPE-2",
+      "serviceName": "Hàng nhẹ",
+      "evidence": "Production available-services returned service_type_id=2 on2026-12-12"
+    },
+    {
+      "carrier": "GHTK",
+      "transport": "road",
+      "serviceCode": "GHTK-ROAD",
+      "serviceName": "Đường bộ",
+      "evidence": "Production fee transport=road, delivery=true on2026-12-12; fee.name is not service identity"
+    }
+  ]
+}

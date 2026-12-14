@@ -6,7 +6,7 @@ const text = (max?: number) => {
 }
 const money = z.string().regex(/^[0-9]+$/, 'Nhập số nguyên VND').refine(v => /^[0-9]+$/.test(v) && BigInt(v) <= 9223372036854775807n, 'Vượt giới hạn VND')
 const id = z.string().regex(/^-?[0-9]+$/).refine(v => /^-?[0-9]+$/.test(v) && BigInt(v) >= -9223372036854775808n && BigInt(v) <= 9223372036854775807n)
-const contact = z.object({ name: text(100), phone: text(20), address: text(), provinceCode: text(40), wardCode: text(40) }).strict()
+const contact = z.object({ name: text(100), phone: z.string().regex(/^(?:0|\+84)[35789][0-9]{8}$/, 'Nhập số di động Việt Nam 10 số hoặc +84, không có khoảng trắng'), address: text(), provinceCode: text(40), wardCode: text(40) }).strict()
 export const quoteInputSchema = z.object({
   sender: contact, receiver: contact,
   parcel: z.object({
@@ -35,8 +35,11 @@ export const quoteResultSchema = z.object({ id, createdAt: z.iso.datetime({ offs
 export type QuoteResult = z.infer<typeof quoteResultSchema>
 export type Rate = z.infer<typeof rateSchema>
 export type BookingSelection = { quoteId: string; rateId: string; rate: Rate; input: QuoteInput; isMock: boolean; result: QuoteResult }
+export function rateDeadline(rate: Rate) {
+  return Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000)
+}
 export function canSelect(rate: Rate, now = Date.now()) {
-  const expires = Math.min(Date.parse(rate.expiresAt ?? rate.quotedAt) + (rate.expiresAt === null ? 900000 : 0), Date.parse(rate.quotedAt) + 900000)
+  const expires = rateDeadline(rate)
   return rate.isAvailable && rate.totalFee !== null && Number.isFinite(expires) && expires > now
 }
 export function formatMoney(value: string | null) { return value === null ? 'Chưa có dữ liệu' : `${new Intl.NumberFormat('vi-VN').format(BigInt(value))} đ` }

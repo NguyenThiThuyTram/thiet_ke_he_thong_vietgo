@@ -1,0 +1,75 @@
+# File inventory
+
+Base: origin/main 17236cd7d2ecf2e53c1ecd7d49ef8005ce012d2d.
+
+Only the two Quotes directories are changed. No shared source files or physical file deletions. A = added; M = modified. Removed dead logic remains visible in the source diff.
+
+| Status | File |
+| --- | --- |
+| M | `VIETGO/backend/src/modules/quotes/ACCEPTANCE.md` |
+| M | `VIETGO/backend/src/modules/quotes/FINAL_HANDOVER.md` |
+| M | `VIETGO/backend/src/modules/quotes/HANDOVER.md` |
+| M | `VIETGO/backend/src/modules/quotes/LIVE_SETUP.md` |
+| A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_HANDOVER.md` |
+| A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_PR_DESCRIPTION.md` |
+| A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_RUNBOOK.md` |
+| M | `VIETGO/backend/src/modules/quotes/NI_HANDOVER.md` |
+| M | `VIETGO/backend/src/modules/quotes/NI_PLAN.md` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/Start-QuotesDemo.ps1` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/catalog-model.ts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/catalog-store.ts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/catalog.test.ts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/demo.mts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/live-proof.mts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/production.env.example` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/quote-address-policy.ts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/sync.mts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/tsconfig.tools.json` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/verified-production-overlay.json` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/verify-ghtk-central.mts` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-backend-final.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-backend-first.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-booking.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-carrier-responses.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-catalog.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-ghtk-central.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-postgres.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-security.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-sync-final.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-validation.json` |
+| M | `VIETGO/backend/src/modules/quotes/next/booking-regression.mts` |
+| M | `VIETGO/backend/src/modules/quotes/next/security-audit.mts` |
+| M | `VIETGO/backend/src/modules/quotes/quote-input.dto.ts` |
+| M | `VIETGO/backend/src/modules/quotes/quote-rules.ts` |
+| M | `VIETGO/backend/src/modules/quotes/quotes-postgres.test.ts` |
+| M | `VIETGO/backend/src/modules/quotes/quotes.module.ts` |
+| M | `VIETGO/backend/src/modules/quotes/quotes.service.ts` |
+| M | `VIETGO/backend/src/modules/quotes/quotes.test.ts` |
+| A | `VIETGO/frontend/src/features/quotes/AddressSelector.tsx` |
+| A | `VIETGO/frontend/src/features/quotes/QuoteComparison.tsx` |
+| M | `VIETGO/frontend/src/features/quotes/QuotesPage.tsx` |
+| M | `VIETGO/frontend/src/features/quotes/QuotesRoute.test.tsx` |
+| M | `VIETGO/frontend/src/features/quotes/QuotesRoute.tsx` |
+| A | `VIETGO/frontend/src/features/quotes/address-catalog.test-data.ts` |
+| A | `VIETGO/frontend/src/features/quotes/address-catalog.test.tsx` |
+| A | `VIETGO/frontend/src/features/quotes/address-catalog.ts` |
+| A | `VIETGO/frontend/src/features/quotes/browser.nationwide.mjs` |
+| A | `VIETGO/frontend/src/features/quotes/catalog.snapshot.json` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-build-final.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-build.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-frontend-final.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-frontend-first.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-frontend-second.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/central-partial-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/comparison-desktop-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/desktop-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/live-1440.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/live-375.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/live-768.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/live-results.json` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/mock-expired.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/ui-results.json` |
+| M | `VIETGO/frontend/src/features/quotes/quotes.test.tsx` |
+| M | `VIETGO/frontend/src/features/quotes/schema.ts` |
+| M | `VIETGO/frontend/src/features/quotes/service.test.ts` |
+| A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_FILES.md` |

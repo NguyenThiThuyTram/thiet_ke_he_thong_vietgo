@@ -1,0 +1,183 @@
+✔ audit upgrades both a plain error and null without losing earlier verification results (2.4914ms)
+✔ carrier outcomes only confirm SUCCESS with a code and retain fees only when valid (0.6007ms)
+▶ Shipment HTTP integration on PostgreSQL 16
+  ✖ HTTP auth, ownership, validation and not-found responses (284.7878ms)
+  ✖ new SUCCESS commits PENDING before carrier and replays after expiry without another attempt (39.495ms)
+  ✖ guards and mappers for USER/ADMIN detail and filtered, paged lists including legacy rows (98.0874ms)
+  ✖ rate validity and one booking per Rate under simultaneous different keys (59.2733ms)
+  ✖ simultaneous first requests with the same UUID share one shipment, attempt and carrier call (85.6955ms)
+  ✖ new/replayed FAILED, timeout/ambiguous UNKNOWN, and unavailable adapter fail closed (40.1094ms)
+  ✖ PENDING first response and replay remain 202 before threshold, then recover exactly once (30.4284ms)
+  ✖ live PENDING over 30s is protected while replays, recovery, and carrier completion race (88713.3744ms)
+✖ Shipment HTTP integration on PostgreSQL 16 (90014.2444ms)
+✖ backend restart after interrupted dispatch reconciles existing rows without sending again (10065.238ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 2
+ℹ fail 8
+ℹ cancelled 2
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 104452.0549
+
+✖ failing tests:
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:2094
+✖ HTTP auth, ownership, validation and not-found responses (284.7878ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"45551445-666b-48f8-bdd8-47cbb7a9e754"}}
+  
+  503 !== 403
+  
+      at json (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async expectError (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:37:19)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:64:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:50:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:3591
+✖ new SUCCESS commits PENDING before carrier and replays after expiry without another attempt (39.495ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"f60216e9-9283-4cc6-ad84-d766e055e1b2"}}
+  
+  503 !== 201
+  
+      at json (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:82:20)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:69:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:5691
+✖ guards and mappers for USER/ADMIN detail and filtered, paged lists including legacy rows (98.0874ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"4b3b1fcc-dc6b-4f85-9cae-0cc187cfb7ad"}}
+  
+  503 !== 201
+  
+      at json (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:110:19)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:105:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:7675
+✖ rate validity and one booking per Rate under simultaneous different keys (59.2733ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"7ae2bcd2-dc2a-4bee-9806-11dd78dcb34e"}}
+  
+  503 !== 422
+  
+      at json (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async expectError (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:37:19)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:142:7)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:139:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 422,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:8737
+✖ simultaneous first requests with the same UUID share one shipment, attempt and carrier call (85.6955ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:161:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:156:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:9426
+✖ new/replayed FAILED, timeout/ambiguous UNKNOWN, and unavailable adapter fail closed (40.1094ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"b028d887-18a5-4928-93f2-6de0f46b40c8"}}
+  
+  503 !== 200
+  
+      at json (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:183:23)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:169:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:10515
+✖ PENDING first response and replay remain 202 before threshold, then recover exactly once (30.4284ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"e4e5ddc5-bf5b-484a-a527-b3b256cb03c2"}}
+  
+  503 !== 202
+  
+      at json (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:202:21)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (C:\Users\Yen Nhi\frappe-crm\hasaki_integration\VIETGO\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:195:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 202,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:11793
+✖ live PENDING over 30s is protected while replays, recovery, and carrier completion race (88713.3744ms)
+  'test did not finish before its parent and was cancelled'
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:1821
+✖ Shipment HTTP integration on PostgreSQL 16 (90014.2444ms)
+  'test timed out after 90000ms'
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:2:568
+✖ backend restart after interrupted dispatch reconciles existing rows without sending again (10065.238ms)
+  'test could not be started because its parent finished'

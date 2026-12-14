@@ -1,0 +1,13 @@
+
+ RUN  v5.1.2 <repo>/VIETGO/frontend
+
+
+ Test Files  7 passed (7)
+      Tests  55 passed (55)
+   Start at  19:57:39
+   Duration  15.28s (environment 49%, tests 31%, setup 9%, import 8%, transform 3%)
+
+Environment  jsdom was created 7 times · 6.98s total, 49% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

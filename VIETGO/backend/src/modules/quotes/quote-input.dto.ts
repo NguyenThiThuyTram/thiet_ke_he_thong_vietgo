@@ -3,7 +3,7 @@ import { IsArray, IsDefined, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsStri
 
 export class ContactDto {
   @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(100) name!: string;
-  @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(20) phone!: string;
+  @IsString() @Matches(/^(?:0|\+84)[35789][0-9]{8}$/, { message: 'Nhập số di động Việt Nam 10 số hoặc +84, không có khoảng trắng' }) @MaxLength(20) phone!: string;
   @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) address!: string;
   @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(40) provinceCode!: string;
   @IsString() @MinLength(1) @Matches(/\S/u, { message: 'Vui lòng nhập nội dung, không chỉ khoảng trắng' }) @MaxLength(40) wardCode!: string;

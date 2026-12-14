@@ -1,3 +1,5 @@
+> **Nhánh mới 14/12/2026:** xem [NATIONWIDE_HANDOVER.md](./NATIONWIDE_HANDOVER.md), [runbook demo độc lập](./NATIONWIDE_RUNBOOK.md) và [danh sách file](./NATIONWIDE_FILES.md). Catalog GHN có phạm vi toàn quốc; mapping GHTK còn hạn chế, Booking regression trên main mới chưa đạt. Demo Production riêng không đổi cấu hình hybrid của main. Các phần bên dưới giữ làm lịch sử, không thay kết quả kiểm thử mới.
+
 > **Quyết định hiện hành của Trâm:** Production GHN/GHTK chỉ báo giá; Booking/tracking/COD/hủy chỉ GHN Sandbox khi đủ điều kiện. GHTK Sandbox ngoài phạm vi, không còn blocker nghiệm thu. [Ma trận hiện hành](./NI_HANDOVER.md), [đề xuất cần duyệt](./ACCEPTANCE_INTEGRATION_PROPOSAL.md), [runbook](./NI_DEMO_RUNBOOK.md). Quote11/rates19–20 Production POST/GET/DB/UI21001/23210; GHTK UI khóa, GHN chờ Sandbox hợp lệ. Backend local harness từ chối Booking cả hai rate403; guard hệ thống chung chưa tích hợp. Booking Sandbox/mã vận đơn/tracking/COD/hủy NOT_TESTED. Các phần bên dưới giữ làm lịch sử, không phải toàn bộ điều kiện nghiệm thu mới đã PASS.
 
 # Bàn giao cuối — Quotes live integration, 12/12/2026

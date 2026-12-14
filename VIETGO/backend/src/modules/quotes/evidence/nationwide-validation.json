@@ -1,0 +1,45 @@
+{
+  "checkedAt": "2026-12-14T12:13:47.514Z",
+  "node": "24.24.0 portable",
+  "backend": {
+    "passed": 86,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Quotes/Carrier/real PostgreSQL with doubles/RepeatBox/catalog/policy/phone"
+  },
+  "catalogPrivacyRecheck": {
+    "passed": 5,
+    "failed": 0
+  },
+  "frontend": {
+    "passed": 64,
+    "failed": 0
+  },
+  "backendTypecheckBuild": "PASS",
+  "catalogToolsTypecheck": "PASS",
+  "frontendTypecheckBuildLint": "PASS",
+  "backendLint": "NOT_CONFIGURED",
+  "bookingRegression": {
+    "passed": 2,
+    "failed": 8,
+    "cancelled": 2,
+    "status": "FAIL",
+    "reason": "main17236cd BOOKING_UNAVAILABLE guard rejects test adapter instances; parent times out; no Booking source/assertion/timeout changes"
+  },
+  "live": {
+    "initialProfiles": 7,
+    "distinctRoutePairs": 5,
+    "finalScreenshotRechecks": 2,
+    "matchedApiCarrierDbCases": 9,
+    "productionOrdersCreated": 0
+  },
+  "uiApiDoubles": [
+    "partial timeout/null",
+    "expiry",
+    "stale response after edit",
+    "503"
+  ],
+  "globalTeamConfigChanged": false,
+  "adapterSchemaApiContractChanged": false,
+  "goshipReferenceImagesProvided": false
+}

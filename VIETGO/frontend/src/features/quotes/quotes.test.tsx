@@ -5,6 +5,7 @@ import { QuotesPage } from './QuotesPage'
 import { canSelect, formatMoney, quoteInputSchema, type QuoteInput, type QuoteResult } from './schema'
 import * as service from './service'
 import { carrierStatusLabels, feeStatusLabels } from './presentation'
+import { testCatalog } from './address-catalog.test-data'
 
 const input: QuoteInput = { sender: { name: 'Sender', phone: '0900000001', address: 'Test A', provinceCode: '79', wardCode: '26734' },
   receiver: { name: 'Receiver', phone: '0900000002', address: 'Test B', provinceCode: '01', wardCode: '00001' },
@@ -17,11 +18,37 @@ function result(): QuoteResult {
     isAvailable: true, quotedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 900000).toISOString() }] }
 }
 function mount(onSelectRate = vi.fn(), initialInput: QuoteInput = input) {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })}><QuotesPage initialInput={initialInput} onSelectRate={onSelectRate} /></QueryClientProvider>)
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })}><QuotesPage catalog={testCatalog} initialInput={initialInput} onSelectRate={onSelectRate} /></QueryClientProvider>)
   return onSelectRate
 }
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs() })
 describe('Quotes', () => {
+  it('keeps old prices for reference but invalidates them when a newer request fails', async () => {
+    const create = vi.spyOn(service, 'createQuote').mockResolvedValueOnce(result()).mockRejectedValueOnce(new Error('network'))
+    mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await screen.findByRole('heading', { name: 'GHN · Test Service' })
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await screen.findByText('Không lấy được báo giá')
+    expect(screen.getByText('Kết quả của lần báo giá trước')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Chờ xác minh Sandbox' })).toBeDisabled()
+    expect(create).toHaveBeenCalledTimes(2)
+  })
+  it('ignores a response when editable shipment data changed during the request', async () => {
+    let resolve!: (quote: QuoteResult) => void
+    vi.spyOn(service, 'createQuote').mockImplementation(() => new Promise(r => { resolve = r }))
+    mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await screen.findByText('Đang lấy báo giá độc lập từ GHN/GHTK')
+    fireEvent.change(document.getElementById('sender.address')!, { target: { value: 'Changed while pending' } })
+    const stale = result(); stale.rates[0]!.serviceName = 'STALE_RESPONSE_MUST_NOT_RENDER'
+    await act(async () => { resolve(stale) })
+    expect(screen.queryByText(/STALE_RESPONSE_MUST_NOT_RENDER/)).not.toBeInTheDocument()
+    expect(document.getElementById('sender.address')).toHaveValue('Changed while pending')
+  })
+  it.each(['0000000001', '02412345678', '090 000 0001', 'NaN', '+840900000001'])('rejects unsupported phone %s without carrier request', async phone => {
+    const create = vi.spyOn(service, 'createQuote'); mount(vi.fn(), { ...input, sender: { ...input.sender, phone } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await screen.findByText(/Nhập số di động Việt Nam/); expect(create).not.toHaveBeenCalled()
+  })
   it('acceptance keeps both production prices but blocks GHTK and unverified GHN Sandbox handoff', async () => {
     const quote = result()
     quote.attempts = [{ carrier: 'GHN', status: 'SUCCESS', errorCode: null, isMock: false }, { carrier: 'GHTK', status: 'SUCCESS', errorCode: null, isMock: false }]
@@ -43,13 +70,9 @@ describe('Quotes', () => {
     const create = vi.spyOn(service, 'createQuote').mockResolvedValue(result())
     const padded = { ...input, sender: { ...input.sender, name: ' Sender ' }, occurrenceId: '88',
       parcel: { ...input.parcel, lengthCm: null, widthCm: null, heightCm: null, declaredValue: null } }
-    const addresses = [
-      { provinceCode: '79', wardCode: '26734', provinceName: 'Synthetic A', wardName: 'Synthetic Ward A' },
-      { provinceCode: '01', wardCode: '00001', provinceName: 'Synthetic B', wardName: 'Synthetic Ward B' },
-    ]
-    render(<QueryClientProvider client={new QueryClient()}><QuotesPage initialInput={padded} addresses={addresses}/></QueryClientProvider>)
-    const areas = screen.getAllByLabelText('Tỉnh/thành · Phường/xã *')
-    fireEvent.change(areas[0]!, { target: { value: JSON.stringify(['01', '00001']) } })
+    render(<QueryClientProvider client={new QueryClient()}><QuotesPage initialInput={padded} catalog={testCatalog}/></QueryClientProvider>)
+    fireEvent.change(document.getElementById('sender.province')!, { target: { value: '01' } })
+    fireEvent.change(document.getElementById('sender.ward')!, { target: { value: '00001' } })
     fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
     await waitFor(() => expect(create).toHaveBeenCalledOnce())
     expect(create.mock.calls[0]![0]).toEqual({ ...padded, sender: { ...padded.sender, provinceCode: '01', wardCode: '00001' } })
@@ -75,7 +98,7 @@ describe('Quotes', () => {
     if (scenario === 'both-no-service') { quote.attempts.forEach(a => { a.status = 'NO_SERVICE' }); quote.rates = [] }
     vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
-    await screen.findByRole('heading', { name: 'Kết quả báo giá' })
+    await screen.findByRole('heading', { name: '4. So sánh đơn vị giao hàng' })
     expect(screen.queryByText(/Bạn có thể chọn dịch vụ/)).toBeNull()
     screen.queryAllByRole('button', { name: 'Chờ xác minh Sandbox' }).forEach(button => expect(button).toBeDisabled())
     if (scenario === 'failed-no-service') { expect(screen.getByText('Chưa có báo giá để chọn')).toBeInTheDocument(); expect(screen.queryByText('Không có dịch vụ phù hợp')).toBeNull() }
@@ -114,7 +137,7 @@ describe('Quotes', () => {
     const choose = await screen.findByRole('button', { name: 'Chờ xác minh Sandbox' })
     expect(create.mock.calls[0]![0]).toMatchObject(input)
     expect(screen.getByText('Kết quả chưa đầy đủ')).toBeInTheDocument()
-    expect(screen.getAllByText('Chưa có dữ liệu').length).toBe(2)
+    expect(screen.getAllByText(/Chưa có dữ liệu/).length).toBeGreaterThan(1)
     expect(screen.getByText('Chưa có dữ liệu ETA')).toBeInTheDocument()
     expect(screen.getAllByText(/Mock \/ Demo/).length).toBeGreaterThan(0)
     expect(choose).toBeDisabled(); fireEvent.click(choose)

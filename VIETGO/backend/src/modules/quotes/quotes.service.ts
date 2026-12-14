@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { isDeepStrictEqual } from 'node:util';
 import { PrismaService } from '../../database/prisma.service.js';
 import { ApiException } from '../../common/filters/api-exception.filter.js';
@@ -7,14 +7,21 @@ import { GhtkAdapter } from '../../integrations/carriers/ghtk/ghtk.adapter.js';
 import type { CarrierAdapter, CarrierRateResult, NormalizedRateRequest } from '../../integrations/carriers/interfaces/carrier-adapter.js';
 import { QuoteInputDto } from './quote-input.dto.js';
 import { dbId, draftContent, expiresAt, feeStatus, isTransactionConflict, money, normalizeResult } from './quote-rules.js';
+import { QuoteAddressPolicy } from './catalog/quote-address-policy.js';
 
 @Injectable()
 export class QuotesService {
   constructor(@Inject(PrismaService) private readonly db: PrismaService,
     @Inject(GhnAdapter) private readonly ghn: CarrierAdapter,
-    @Inject(GhtkAdapter) private readonly ghtk: CarrierAdapter) {}
+    @Inject(GhtkAdapter) private readonly ghtk: CarrierAdapter,
+    @Optional() @Inject(QuoteAddressPolicy) private readonly addressPolicy?: QuoteAddressPolicy) {}
 
   async create(userId: string, input: QuoteInputDto) {
+    const snapshot: NormalizedRateRequest = { sender: input.sender, receiver: input.receiver, payer: input.payer, codAmountVnd: input.codAmount,
+      parcel: { description: input.parcel.description ?? '', weightGrams: input.parcel.weightGrams,
+        lengthCm: input.parcel.lengthCm ?? null, widthCm: input.parcel.widthCm ?? null, heightCm: input.parcel.heightCm ?? null,
+        declaredValueVnd: input.parcel.declaredValue ?? null, items: (input.parcel.items ?? []).map(i => ({ name: i.name, quantity: i.quantity })) } };
+    this.addressPolicy?.validate(snapshot);
     const owner = dbId(userId);
     const cod = money(input.codAmount);
     if (input.parcel.declaredValue != null) money(input.parcel.declaredValue);
@@ -62,14 +69,11 @@ export class QuotesService {
       if (isTransactionConflict(error)) throw new ApiException(409, 'CONFLICT', 'Bản nháp đã thay đổi đồng thời; hãy tải lại');
       throw error;
     });
-    const snapshot: NormalizedRateRequest = { sender: input.sender, receiver: input.receiver, payer: input.payer, codAmountVnd: input.codAmount,
-      parcel: { description: input.parcel.description ?? '', weightGrams: input.parcel.weightGrams,
-        lengthCm: input.parcel.lengthCm ?? null, widthCm: input.parcel.widthCm ?? null, heightCm: input.parcel.heightCm ?? null,
-        declaredValueVnd: input.parcel.declaredValue ?? null, items: (input.parcel.items ?? []).map(i => ({ name: i.name, quantity: i.quantity })) } };
     const outcomes = await Promise.all(carriers.map(async carrier => {
       const attempt = request.quote_attempts_rate_request_id.find(a => a.carrier_id === carrier.carrier_id)!;
       const adapter = carrier.carrier_code === 'GHN' ? this.ghn : this.ghtk;
-      let result = carrier.is_active ? await this.call(adapter, snapshot) : { status: 'FAILED' as const, rates: [], rawReference: null, errorCode: 'CARRIER_INACTIVE' };
+      let result = carrier.is_active ? this.addressPolicy?.preflight(carrier.carrier_code as 'GHN' | 'GHTK', snapshot) ?? await this.call(adapter, snapshot)
+        : { status: 'FAILED' as const, rates: [], rawReference: null, errorCode: 'CARRIER_INACTIVE' };
       // TEAM_HANDOVER assigns carrier/service catalogue ownership to the integration owner.
       // Quotes only reads it; an unknown service must not silently create shared catalogue rows.
       const services = await this.db.carrierServices.findMany({ where: { carrier_id: carrier.carrier_id, service_code: { in: result.rates.map(r => r.serviceCode) } } });

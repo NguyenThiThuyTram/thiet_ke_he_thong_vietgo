@@ -51,7 +51,7 @@ export function normalizeResult(result: CarrierRateResult): CarrierRateResult {
   if (!['SUCCESS', 'NO_SERVICE'].includes(result.status)) {
     // Only reviewed application codes may cross the API/DB boundary. A regex alone
     // could still expose an uppercase token or arbitrary carrier message.
-    const safeCodes = ['CARRIER_TIMEOUT', 'CARRIER_ERROR', 'INVALID_RESPONSE', 'CARRIER_INACTIVE'];
+    const safeCodes = ['CARRIER_TIMEOUT', 'CARRIER_ERROR', 'INVALID_RESPONSE', 'CARRIER_INACTIVE', 'CARRIER_MAPPING_MISSING', 'CARRIER_CONFIG_ERROR', 'CARRIER_UNSUPPORTED_PARCEL'];
     const fallback = result.status === 'TIMEOUT' ? 'CARRIER_TIMEOUT' : result.status === 'INVALID_RESPONSE' ? 'INVALID_RESPONSE' : 'CARRIER_ERROR';
     return { ...result, rates: [], errorCode: safeCodes.includes(result.errorCode ?? '') ? result.errorCode : fallback };
   }
