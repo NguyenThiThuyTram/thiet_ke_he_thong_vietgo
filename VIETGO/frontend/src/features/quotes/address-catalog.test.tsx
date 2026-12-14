@@ -36,11 +36,21 @@ it('rejects duplicate/orphan catalogue entries rather than guessing parents', ()
   expect(addressCatalogSchema.safeParse({ ...testCatalog, wards: [...testCatalog.wards, testCatalog.wards[0]] }).success).toBe(false)
   expect(addressCatalogSchema.safeParse({ ...testCatalog, wards: [{ ...testCatalog.wards[0], provinceCode: 'missing' }] }).success).toBe(false)
 })
-it('does not offer a carrier-locked location when neither carrier has a verified usable mapping', () => {
+it('keeps a GHN-locked ward selectable for the independent GHTK resolver', () => {
   render(<AddressSelector side="sender" catalog={{ ...testCatalog, wards: [...testCatalog.wards,
     { code: 'locked', provinceCode: '79', name: 'Phường bị khóa', ghnVerified: true, ghnUnavailable: true, ghtkVerified: false }] }}
     value={{ provinceCode: '79', wardCode: '' }} onChange={vi.fn()}/>)
-  expect(screen.getByRole('option', { name: 'Phường bị khóa · GHN chưa phục vụ theo danh mục' })).toBeDisabled()
+  expect(screen.getByRole('option', { name: 'Phường bị khóa · GHN chưa phục vụ' })).toBeEnabled()
+})
+it('deduplicates simultaneous catalogue refreshes', async () => {
+  vi.resetModules()
+  const { loadAddressCatalog } = await import('./address-catalog')
+  let release!: (response: Response) => void
+  const fetch = vi.fn().mockImplementation(() => new Promise<Response>(resolve => { release = resolve })); vi.stubGlobal('fetch', fetch)
+  const first = loadAddressCatalog(true), second = loadAddressCatalog(true)
+  expect(fetch).toHaveBeenCalledOnce()
+  release(new Response(JSON.stringify(testCatalog)))
+  expect(await first).toEqual(testCatalog); expect(await second).toEqual(testCatalog)
 })
 it('caches validated snapshots and retains last-known-good after network or empty-refresh errors', async () => {
   vi.resetModules()

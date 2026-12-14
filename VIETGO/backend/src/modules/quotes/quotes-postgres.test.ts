@@ -194,6 +194,7 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
         carrierPaths.push(target.pathname);
         const body = target.pathname.endsWith('available-services') ? { code: 200, data: [{ service_type_id: 2, short_name: 'TEST ONLY' }] }
           : target.hostname === 'online-gateway.ghn.vn' ? { code: 200, data: { total: 35000, service_fee: 30000 } }
+          : target.pathname.endsWith('parse-address') ? { success: true, data: { province: { name: 'Synthetic province', type: 0 }, district: { name: 'Synthetic ward', type: 3 }, ward: { name: 'Synthetic ward', type: 1 }, hamlet: { name: 'Synthetic street', type: 21 } } }
           : { success: true, fee: { fee: 28000, insurance_fee: 5000, delivery: true } };
         return new Response(JSON.stringify(body), { status: 200 });
       };
@@ -208,8 +209,26 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
         assert.equal(rows.find(r => r.rate_id.toString() === ghn.id)!.total_fee, 35000n);
         assert.equal(rows.find(r => r.rate_id.toString() === ghtk.id)!.total_fee, null);
         assert.deepEqual(await read(await get(q.id), 200), q);
-        assert.equal(carrierPaths.length, 3); // two GHN read requests and one GHTK fee request.
+        assert.equal(carrierPaths.filter(path => path.endsWith('parse-address')).length, 2);
+        assert.equal(carrierPaths.length, 5); // two GHN reads, two GHTK address resolutions and one GHTK fee.
       } finally { globalThis.fetch = originalFetch; modes.GHN = modes.GHTK = 'success'; }
+    });
+    await t.test('resolver mismatch remains INVALID_ADDRESS in real API and PostgreSQL without calling fee', async () => {
+      const originalFetch = globalThis.fetch; let fees = 0;
+      modes.GHTK = 'wire';
+      globalThis.fetch = async (url, init) => {
+        const target = new URL(String(url));
+        if (target.hostname !== 'services.giaohangtietkiem.vn') return originalFetch(url, init);
+        if (target.pathname.endsWith('/fee')) { fees++; throw new Error('fee must not be called'); }
+        return new Response(JSON.stringify({ success: true, data: { province: { name: 'Wrong province', type: 0 }, district: { name: 'Synthetic ward', type: 3 }, ward: { name: 'Synthetic ward', type: 1 }, hamlet: { name: 'Synthetic street', type: 21 } } }));
+      };
+      try {
+        const q = await read(await post(input));
+        assert.equal(q.attempts.find(a => a.carrier === 'GHTK')!.errorCode, 'INVALID_ADDRESS');
+        const attempts = await store.quoteAttempts.findMany({ where: { rate_request_id: BigInt(q.id) }, include: { relation_carrier_id: true } });
+        assert.equal(attempts.find(a => a.relation_carrier_id.carrier_code === 'GHTK')!.error_code, 'INVALID_ADDRESS');
+        assert.equal(fees, 0); assert.equal(q.rates.filter(r => r.carrier === 'GHN').length, 1);
+      } finally { globalThis.fetch = originalFetch; modes.GHTK = 'success'; }
     });
     await t.test('two genuinely pending carrier calls time out around 10 seconds; HTTP 503 and persisted TIMEOUT rows', async () => {
       modes.GHN = modes.GHTK = 'timeout'; const started = Date.now(); const response = await post();

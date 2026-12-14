@@ -34,7 +34,7 @@ export function searchText(value: string) { return value.normalize('NFD').replac
 let cached: AddressCatalog | undefined, pending: Promise<AddressCatalog> | undefined
 export function loadAddressCatalog(refresh = false): Promise<AddressCatalog> {
   if (!refresh && cached) return Promise.resolve(cached)
-  if (!refresh && pending) return pending
+  if (pending) return pending
   const configured = import.meta.env.VITE_QUOTE_ADDRESS_CATALOG_URL as string | undefined
   const url = configured ? new URL(configured, window.location.origin) : new URL('./catalog.snapshot.json', import.meta.url)
   if (configured && (url.origin !== window.location.origin || url.username || url.password || url.search || url.hash)) return Promise.reject(new Error('Danh mục phải thuộc cùng website, không chứa credential'))

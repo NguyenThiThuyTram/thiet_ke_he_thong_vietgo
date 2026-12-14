@@ -93,7 +93,7 @@ test('documented pro response maps authoritative total directly without adding e
   await withFetch(async () => {
     const r = await setup().ghtk.getRates(input);
     assert.equal(r.rates[0].shippingFeeVnd, '22000'); assert.equal(r.rates[0].totalFeeVnd, '23210');
-    assert.equal(r.rates[0].serviceFeeVnd, '0'); assert.equal(r.rates[0].surchargeFeeVnd, null);
+    assert.equal(r.rates[0].serviceFeeVnd, '0'); assert.equal(r.rates[0].surchargeFeeVnd, '1210');
   }, async () => json({ success: true, fee: { fee: 23210, ship_fee_only: 22000, insurance_fee: 0, delivery: true, extFees: [{ amount: 1210, type: 'short_exp' }] } }));
 });
 test('pro response preserves missing freight and insurance; never derives totals or ETA', async () => {
@@ -137,7 +137,7 @@ test('GHN genuine empty service array is NO_SERVICE', async () => {
 test('authentication and business failures never leak message or fall back to mock', async () => {
   for (const status of [401, 403, 500, 200]) await withFetch(async () => {
     const r = await setup().ghtk.getRates(input); assert.equal(r.status, 'FAILED'); assert.deepEqual(r.rates, []);
-    assert.equal(JSON.stringify(r).includes('private-canary'), false); assert.equal(r.errorCode, 'CARRIER_ERROR');
+    assert.equal(JSON.stringify(r).includes('private-canary'), false); assert.equal(r.errorCode, status === 401 || status === 403 ? 'CARRIER_CONFIG_ERROR' : 'CARRIER_ERROR');
   }, async () => json({ success: false, message: 'private-canary' }, status));
 });
 test('invalid JSON, malformed response and unsafe numeric fees fail closed', async () => {

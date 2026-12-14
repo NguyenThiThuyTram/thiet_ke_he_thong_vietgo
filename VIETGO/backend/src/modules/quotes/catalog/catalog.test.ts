@@ -85,9 +85,25 @@ test('quote policy rejects invalid hierarchy, keeps carrier failures independent
     const contact = { name: 'Test', phone: '0900000001', address: 'Test street', provinceCode: 'op', wardCode: 'ow' };
     const input: NormalizedRateRequest = { sender: contact, receiver: contact, payer: 'SHOP', codAmountVnd: '0', parcel: { description: '', weightGrams: 500, lengthCm: null, widthCm: null, heightCm: null, declaredValueVnd: null, items: [] } };
     policy.validate(input); assert.equal(policy.preflight('GHN', input), undefined);
-    const missing = policy.preflight('GHTK', input)!; assert.equal(missing.errorCode, 'CARRIER_MAPPING_MISSING');
-    assert.equal(normalizeResult(missing).errorCode, 'CARRIER_MAPPING_MISSING');
+    assert.equal(policy.preflight('GHTK', input), undefined); // Existing adapter resolves or returns a safe unverified code.
+    assert.equal(normalizeResult({ status: 'FAILED', rates: [], errorCode: 'INVALID_ADDRESS', rawReference: null }).errorCode, 'INVALID_ADDRESS');
     assert.equal(policy.preflight('GHN', { ...input, parcel: { ...input.parcel, weightGrams: 20000 } })?.errorCode, 'CARRIER_UNSUPPORTED_PARCEL');
     assert.throws(() => policy.validate({ ...input, receiver: { ...contact, provinceCode: 'p' } }));
+  } finally { clean(directory); }
+});
+
+test('preflight defers unknown street detail to the approved GHTK resolver without dropping GHN', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vietgo-catalog-test-')), path = join(directory, 'catalog.json');
+  try {
+    const compiled = compileCatalog(snapshot(), previous());
+    compiled.addresses.find(a => a.wardCode === 'w')!.ghtk!.streets = ['Đường Nguyễn Văn Tỏ'];
+    writeFileSync(path, JSON.stringify(compiled));
+    const policy = new QuoteAddressPolicy({ carrierQuoteCatalogPath: path, ghnToken: 'synthetic', ghnShopId: '1', ghnBaseUrl: 'https://online-gateway.ghn.vn', ghtkToken: 'synthetic', ghtkBaseUrl: 'https://services.giaohangtietkiem.vn' } as EnvService);
+    const contact = { name: 'Test', phone: '0900000001', address: '188-190 Nguyễn Văn Tỏ, khu phố 2', provinceCode: 'p', wardCode: 'w' };
+    const input: NormalizedRateRequest = { sender: contact, receiver: contact, payer: 'SHOP', codAmountVnd: '0', parcel: { description: '', weightGrams: 500, lengthCm: null, widthCm: null, heightCm: null, declaredValueVnd: null, items: [] } };
+    assert.equal(policy.preflight('GHTK', input), undefined);
+    const wrong = { ...input, sender: { ...contact, address: 'Đường Đặng Văn Bi' } };
+    assert.equal(policy.preflight('GHTK', wrong), undefined);
+    assert.equal(policy.preflight('GHN', wrong), undefined);
   } finally { clean(directory); }
 });

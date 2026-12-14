@@ -1,0 +1,229 @@
+
+ RUN  v5.1.2 <repo>/VIETGO/frontend
+
+ ❯ src/features/quotes/quotes.test.tsx (28 tests | 5 failed) 3855ms
+   ❯ Quotes (28)
+     × keeps failed GHTK in the table for CARRIER_MAPPING_MISSING without inventing rates or exposing codes 337ms
+     × keeps failed GHTK in the table for CARRIER_CONFIG_ERROR without inventing rates or exposing codes 230ms
+     × keeps failed GHTK in the table for CARRIER_TIMEOUT without inventing rates or exposing codes 155ms
+     × keeps failed GHTK in the table for CARRIER_UNSUPPORTED_PARCEL without inventing rates or exposing codes 164ms
+     × keeps failed GHTK in the table for INVALID_ADDRESS without inventing rates or exposing codes 144ms
+node.exe : 
+At line:2 char:96
++ ... /node.exe'; & $node node_modules/vitest/vitest.mjs run src/features/q ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/quotes/quotes.test.tsx > Quotes > keeps failed GHTK in the table for CARRIER_MAPPING_MISSING 
+without inventing rates or exposing codes
+ FAIL  src/features/quotes/quotes.test.tsx > Quotes > keeps failed GHTK in the table for CARRIER_CONFIG_ERROR without 
+inventing rates or exposing codes
+ FAIL  src/features/quotes/quotes.test.tsx > Quotes > keeps failed GHTK in the table for CARRIER_TIMEOUT without 
+inventing rates or exposing codes
+ FAIL  src/features/quotes/quotes.test.tsx > Quotes > keeps failed GHTK in the table for CARRIER_UNSUPPORTED_PARCEL 
+without inventing rates or exposing codes
+ FAIL  src/features/quotes/quotes.test.tsx > Quotes > keeps failed GHTK in the table for INVALID_ADDRESS without 
+inventing rates or exposing codes
+TestingLibraryElementError: Found multiple elements with the text: 30.000 đ
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<td[39m
+  [33mclass[39m=[32m"block min-w-0 px-3 py-2 align-top xl:table-cell xl:py-5"[39m
+[36m>[39m
+  [36m<span[39m
+    [33mclass[39m=[32m"mr-2 text-muted-foreground xl:hidden"[39m
+  [36m>[39m
+    [0mPhí vận chuyển[0m
+    [0m:[0m
+  [36m</span>[39m
+  [0m30.000 đ[0m
+[36m</td>[39m
+
+Ignored nodes: comments, script, style
+[36m<strong[39m
+  [33mclass[39m=[32m"whitespace-nowrap text-base tabular-nums text-primary"[39m
+[36m>[39m
+  [0m30.000 đ[0m
+[36m</strong>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or 
+`findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"min-w-0 max-w-full space-y-6"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<h1[39m
+          [33mclass[39m=[32m"text-2xl font-bold"[39m
+        [36m>[39m
+          [0mSo sánh giá vận chuyển[0m
+        [36m</h1>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"text-muted-foreground"[39m
+        [36m>[39m
+          [0mNhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<form[39m
+        [33mclass[39m=[32m"space-y-5"[39m
+        [33mnovalidate[39m=[32m""[39m
+      [36m>[39m
+        [36m<fieldset[39m
+          [33mclass[39m=[32m"space-y-5"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"rounded-xl border border-border bg-card text-card-foreground shadow-sm p-4 
+sm:p-6"[39m
+          [36m>[39m
+            [36m<details[39m
+              [33mopen[39m=[32m""[39m
+            [36m>[39m
+              [36m<summary[39m
+                [33mclass[39m=[32m"cursor-pointer border-b border-border pb-4 text-lg font-semibold"[39m
+              [36m>[39m
+                [0m1[0m
+                [0m. [0m
+                [0mNgười gửi[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"ml-3 inline-block text-sm font-normal text-muted-foreground"[39m
+                [36m>[39m
+                  [0mĐịa chỉ lấy hàng[0m
+                [36m</span>[39m
+              [36m</summary>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"my-5 space-y-5 [&>div]:sm:grid [&>div]:sm:grid-cols-[11rem_minmax(0,1fr)] 
+[&>div]:sm:items-center [&>div]:sm:gap-x-5 [&>div>p]:sm:col-start-2"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"min-w-0 space-y-2"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"mb-1.5 block text-sm font-semibold text-foreground"[39m
+                    [33mfor[39m=[32m"sender.name"[39m
+                  [36m>[39m
+                    [0mHọ tên[0m
+                    [0m [0m
+                    [0m*[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33maria-invalid[39m=[32m"false"[39m
+                    [33mclass[39m=[32m"w-full rounded-lg border border-input bg-surface px-3 py-2.5 text-sm 
+text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 
+focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 
+aria-invalid:border-destructive"[39m
+                    [33mid[39m=[32m"sender.name"[39m
+                    [33mname[39m=[32m"sender.name"[39m
+                    [33mtype[39m=[32m"text"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"min-w-0 space-y-2"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"mb-1.5 block text-sm font-semibold text-foreground"[39m
+                    [33mfor[39m=[32m"sender.phone"[39m
+                  [36m>[39m
+                    [0mĐiện thoại[0m
+                    [0m [0m
+                    [0m*[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+                    [33maria-invalid[39m=[32m"false"[39m
+                    [33mclass[39m=[32m"w-full rounded-lg border border-input bg-surface px-3 py-2.5 text-sm 
+text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 
+focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 
+aria-invalid:border-destructive"[39m
+                    [33mid[39m=[32m"sender.phone"[39m
+                    [33mname[39m=[32m"sender.phone"[39m
+                    [33mtype[39m=[32m"tel"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"min-w-0 space-y-2"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"mb-1.5 block text-sm font-semibold text-foreground"[39m
+                    [33mfor[39m=[32m"sender.address"[39m
+                  [36m>[39m
+                    [0mĐịa chỉ chi tiết[0m
+                    [0m [0m
+                    [0m*[0m
+                  [36m</label>[39m
+                  [36m<input[39m
+
+ Test Files  1 failed | 6 passed (7)
+      Tests  5 failed | 65 passed (70)
+   Start at  20:21:51
+   Duration  26.05s (environment 51%, tests 29%, setup 10%, import 8%, transform 1%)
+
+Environment  jsdom was created 7 times · 12.36s total, 51% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+                    [33maria-invalid[39m=[32m"false"[39m
+                    [33mclass[39m=[32m"w-full rounded-lg border border-input bg-surface px-3 py-2.5 text-sm 
+text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 
+focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 
+aria-invalid:border-destructive"[39m
+                    [33mid[39m=[32m"sender.address"[39m
+                    [33mname[39m=[32m"sender.address"[39m
+                    [33mtype[39m=[32m"text"[39m
+                  [36m/>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"space-y-3"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"flex flex-wrap items-center gap-3"[39m
+                [36m>[39m
+                  [36m<label[39m
+                    [33mclass[39m=[32m"mb-1.5 block text-sm font-semibold text-foreground"[39m
+                    [33mfor[39m=[32m"sender.model"[39m
+                  [36m>[39m
+                    [0mĐịa giới hành chính[0m
+                  [36m</label>[39m
+                  [36m<select[39m
+                    [33mclass[39m=[32m"rounded-lg border border-input bg-surface px-3 py-2.5 text-sm 
+text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 
+focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 
+aria-invalid:border-destructive w-full max-w-full md:w-auto"[39m
+                    [33mid[39m=[32m"sender.model"[39m
+                  [36m>[39m
+                    [36m<option[39m
+                      [33mvalue[39m=[32m"new"[39m
+                    [36m>[39m
+                      [0mMới · Tỉnh/thành → Phường/xã[0m
+                    [36m</option>[39m
+                    [36m<option[39m
+                      [33mvalue[39m=[32m"legacy"[39m
+                    [36m>[39m
+                      [0mCũ · Tỉnh/thành → Quận/huyện → Phường/xã[0m
+                    [36m</option>[39m
+                  [36m</select>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"grid gap-3 md:grid-co...
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getElementError node_modules/@testing-library/dom/dist/query-helpers.js:20:35
+ ❯ getMultipleElementsFoundError node_modules/@testing-library/dom/dist/query-helpers.js:23:10
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:55:13
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/features/quotes/quotes.test.tsx:49:19
+     47|     expect(row.getAllByText('—')).toHaveLength(5)
+     48|     expect(row.queryByText(/Test Service|30.000|CARRIER_/)).toBeNull()
+     49|     expect(screen.getByText('30.000 đ')).toBeInTheDocument()
+       |                   ^
+     50|     expect(quote.rates).toHaveLength(1)
+     51|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

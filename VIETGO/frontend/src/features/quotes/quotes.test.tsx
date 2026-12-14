@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QuotesPage } from './QuotesPage'
 import { canSelect, formatMoney, quoteInputSchema, type QuoteInput, type QuoteResult } from './schema'
 import * as service from './service'
-import { carrierStatusLabels, feeStatusLabels } from './presentation'
+import { carrierStatusLabels, feeStatusLabels, ghnEstimatedChargeableGrams } from './presentation'
 import { testCatalog } from './address-catalog.test-data'
 
 const input: QuoteInput = { sender: { name: 'Sender', phone: '0900000001', address: 'Test A', provinceCode: '79', wardCode: '26734' },
@@ -23,6 +23,49 @@ function mount(onSelectRate = vi.fn(), initialInput: QuoteInput = input) {
 }
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs() })
 describe('Quotes', () => {
+  it('prevents duplicate submissions while a quote request is in flight and permits a new request afterwards', async () => {
+    let release!: (value: QuoteResult) => void
+    const create = vi.spyOn(service, 'createQuote').mockImplementationOnce(() => new Promise(resolve => { release = resolve })).mockResolvedValue(result())
+    mount(); const button = screen.getByRole('button', { name: 'Lấy báo giá mới' })
+    fireEvent.submit(button.closest('form')!); fireEvent.submit(button.closest('form')!)
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    await act(async () => { release(result()) })
+    await screen.findByRole('heading', { name: 'GHN · Test Service' })
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2))
+  })
+  it('explains GHN volumetric weight without inventing a fee or using missing dimensions', () => {
+    expect(ghnEstimatedChargeableGrams({ weightGrams: 500, lengthCm: 20, widthCm: 50, heightCm: 20 })).toBe(4000)
+    expect(ghnEstimatedChargeableGrams({ weightGrams: 500, lengthCm: 20 })).toBeNull()
+    expect(ghnEstimatedChargeableGrams({ weightGrams: 500, lengthCm: NaN, widthCm: 50, heightCm: 20 })).toBeNull()
+    expect(ghnEstimatedChargeableGrams({ weightGrams: 20000, lengthCm: 20, widthCm: 50, heightCm: 20 })).toBeNull()
+  })
+  it('always shows both carrier rows and keeps technical diagnostics off the ordinary form', () => {
+    mount()
+    expect(document.querySelectorAll('tr[data-carrier]')).toHaveLength(2)
+    expect(screen.getByRole('heading', { name: 'GHN' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'GHTK' })).toBeInTheDocument()
+    expect(screen.queryByText(/Production|Sandbox|mapping|15.301|contract|đã xác minh mã/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Chỉ báo giá|Chờ xác minh/ })).toBeNull()
+  })
+  it.each([
+    ['CARRIER_MAPPING_MISSING', 'Chưa lấy được giá cho địa chỉ này.'],
+    ['CARRIER_CONFIG_ERROR', 'Dịch vụ tạm thời chưa khả dụng.'],
+    ['CARRIER_TIMEOUT', 'Hãng phản hồi chậm. Vui lòng thử lại.'],
+    ['CARRIER_UNSUPPORTED_PARCEL', 'Dịch vụ chưa hỗ trợ kiện hàng này.'],
+    ['INVALID_ADDRESS', 'Vui lòng kiểm tra lại địa chỉ.'],
+  ])('keeps failed GHTK in the table for %s without inventing rates or exposing codes', async (errorCode, message) => {
+    const quote = result(); quote.attempts[1]!.errorCode = errorCode
+    vi.spyOn(service, 'createQuote').mockResolvedValue(quote); mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await screen.findByRole('heading', { name: 'GHN · Test Service' })
+    const row = within(document.querySelector('tr[data-carrier="GHTK"]') as HTMLElement)
+    expect(row.getByText(message)).toBeInTheDocument()
+    expect(row.getAllByText('—')).toHaveLength(5)
+    expect(row.queryByText(/Test Service|30.000|CARRIER_/)).toBeNull()
+    expect(screen.getAllByText('30.000 đ')).toHaveLength(2)
+    expect(quote.rates).toHaveLength(1)
+  })
   it('keeps old prices for reference but invalidates them when a newer request fails', async () => {
     const create = vi.spyOn(service, 'createQuote').mockResolvedValueOnce(result()).mockRejectedValueOnce(new Error('network'))
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
@@ -30,7 +73,7 @@ describe('Quotes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
     await screen.findByText('Không lấy được báo giá')
     expect(screen.getByText('Kết quả của lần báo giá trước')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Chờ xác minh Sandbox' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Chọn dịch vụ' })).toBeNull()
     expect(create).toHaveBeenCalledTimes(2)
   })
   it('ignores a response when editable shipment data changed during the request', async () => {
@@ -58,12 +101,10 @@ describe('Quotes', () => {
     vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
     const selected = mount()
     fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
-    const ghtk = await screen.findByRole('button', { name: 'Chỉ báo giá' })
-    const ghn = screen.getByRole('button', { name: 'Chờ xác minh Sandbox' })
-    expect(ghtk).toBeDisabled(); expect(ghn).toBeDisabled()
-    expect(screen.getByText('Hiện chỉ hỗ trợ báo giá và so sánh cước')).toBeInTheDocument()
+    await screen.findByText('23.210 đ')
+    expect(screen.queryByRole('button', { name: 'Chọn dịch vụ' })).toBeNull()
+    expect(screen.getByText('Hiện chỉ hỗ trợ so sánh cước.')).toBeInTheDocument()
     expect(screen.getByText('21.001 đ')).toBeInTheDocument(); expect(screen.getByText('23.210 đ')).toBeInTheDocument()
-    fireEvent.click(ghtk); fireEvent.click(ghn)
     expect(selected).not.toHaveBeenCalled(); expect(quote).toEqual(original)
   })
   it('verified address choices update codes without changing the RepeatBox snapshot format or trimming text', async () => {
@@ -88,7 +129,7 @@ describe('Quotes', () => {
   it('localizes every carrier/fee enum without modifying API values', () => {
     expect(Object.keys(carrierStatusLabels)).toEqual(['PENDING', 'SUCCESS', 'NO_SERVICE', 'FAILED', 'TIMEOUT', 'INVALID_RESPONSE'])
     expect(Object.keys(feeStatusLabels)).toEqual(['COMPLETE', 'PARTIAL', 'UNAVAILABLE'])
-    expect(carrierStatusLabels.TIMEOUT).toBe('Hết thời gian chờ')
+    expect(carrierStatusLabels.TIMEOUT).toBe('Hãng phản hồi chậm. Vui lòng thử lại.')
   })
   it.each(['success-failed', 'success-no-service', 'failed-no-service', 'unavailable-rates', 'both-no-service'] as const)('renders truthful notices for %s', async scenario => {
     const quote = result()
@@ -100,11 +141,12 @@ describe('Quotes', () => {
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
     await screen.findByRole('heading', { name: '4. So sánh đơn vị giao hàng' })
     expect(screen.queryByText(/Bạn có thể chọn dịch vụ/)).toBeNull()
-    screen.queryAllByRole('button', { name: 'Chờ xác minh Sandbox' }).forEach(button => expect(button).toBeDisabled())
-    if (scenario === 'failed-no-service') { expect(screen.getByText('Chưa có báo giá để chọn')).toBeInTheDocument(); expect(screen.queryByText('Không có dịch vụ phù hợp')).toBeNull() }
-    if (scenario === 'both-no-service') expect(screen.getByText(/Cả hai hãng không có dịch vụ phù hợp/)).toBeInTheDocument()
-    if (scenario === 'unavailable-rates') expect(screen.getByText('Không có báo giá khả dụng')).toBeInTheDocument()
-    if (scenario === 'success-no-service') expect(screen.getByText('Chỉ một hãng có dịch vụ')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chọn dịch vụ' })).toBeNull()
+    expect(document.querySelectorAll('tr[data-carrier]')).toHaveLength(2)
+    if (scenario === 'failed-no-service') { expect(screen.getByText('Chưa lấy được giá. Vui lòng thử lại.')).toBeInTheDocument(); expect(screen.getByText('Hãng chưa phục vụ tuyến này.')).toBeInTheDocument() }
+    if (scenario === 'both-no-service') expect(screen.getAllByText('Hãng chưa phục vụ tuyến này.')).toHaveLength(2)
+    if (scenario === 'unavailable-rates') expect(screen.getByText('Báo giá chưa khả dụng')).toBeInTheDocument()
+    if (scenario === 'success-no-service') expect(screen.getByText('Hãng chưa phục vụ tuyến này.')).toBeInTheDocument()
     expect(screen.queryByText(/GHN: SUCCESS|GHTK: FAILED|PARTIAL/)).toBeNull()
   })
   it('validates nested data and exact bigint VND', () => {
@@ -134,16 +176,16 @@ describe('Quotes', () => {
     const quote = result(); const create = vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
     const selected = mount()
     fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
-    const choose = await screen.findByRole('button', { name: 'Chờ xác minh Sandbox' })
+    await screen.findByRole('heading', { name: 'GHN · Test Service' })
     expect(create.mock.calls[0]![0]).toMatchObject(input)
-    expect(screen.getByText('Kết quả chưa đầy đủ')).toBeInTheDocument()
-    expect(screen.getAllByText(/Chưa có dữ liệu/).length).toBeGreaterThan(1)
-    expect(screen.getByText('Chưa có dữ liệu ETA')).toBeInTheDocument()
+    expect(screen.getByText('Chưa lấy được giá. Vui lòng thử lại.')).toBeInTheDocument()
+    expect(screen.getAllByText('—').length).toBeGreaterThan(1)
+    expect(screen.queryByText('Chưa có dữ liệu ETA')).toBeNull()
     expect(screen.getAllByText(/Mock \/ Demo/).length).toBeGreaterThan(0)
-    expect(choose).toBeDisabled(); fireEvent.click(choose)
+    expect(screen.queryByRole('button', { name: 'Chọn dịch vụ' })).toBeNull()
     expect(selected).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('COD (VND) *'), { target: { value: '1' } })
-    expect(choose).toBeDisabled()
+    expect(screen.getByText('Thông tin gửi hàng đã thay đổi')).toBeInTheDocument()
     expect(screen.queryByText(/Bạn có thể chọn dịch vụ/)).toBeNull()
   })
   it('shows pending and errors without stale selectable quotes', async () => {
@@ -158,6 +200,6 @@ describe('Quotes', () => {
   it('renders no-service result', async () => {
     vi.spyOn(service, 'createQuote').mockResolvedValue({ ...result(), rates: [], attempts: result().attempts.map(a => ({ ...a, status: 'NO_SERVICE', errorCode: null })) })
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
-    expect(await screen.findByText('Không có dịch vụ phù hợp')).toBeInTheDocument()
+    expect(await screen.findAllByText('Hãng chưa phục vụ tuyến này.')).toHaveLength(2)
   })
 })

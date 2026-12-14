@@ -1,0 +1,15 @@
+{
+  "checkedAt": "2026-12-14T13:51:14.062Z",
+  "scope": "STAGED_BLOBS",
+  "filesScanned": 63,
+  "violations": [],
+  "knownCredentialValuesPrinted": false,
+  "sharedSourceChanged": true,
+  "approvedSharedFiles": [
+    "VIETGO/backend/src/integrations/carriers/ghtk/ghtk-address-resolver.ts",
+    "VIETGO/backend/src/integrations/carriers/ghtk/ghtk.adapter.ts",
+    "VIETGO/backend/src/integrations/carriers/quote-catalog.ts",
+    "VIETGO/backend/src/integrations/carriers/quotes-live.test.ts"
+  ],
+  "dotenvIgnored": true
+}

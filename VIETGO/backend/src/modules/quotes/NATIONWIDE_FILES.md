@@ -1,11 +1,17 @@
-# File inventory
+# PR11 file inventory
 
-Base: origin/main17236cd; includes PR11 initial implementation and final review.
+Base origin/main17236cd. A=added, M=modified. No physical tracked source deletions. Historical logs retained.
 
-Only backend/src/modules/quotes and frontend/src/features/quotes changed. No shared source, no physical file deletions. A=added, M=modified. UI/catalog changes and final-review evidence are explained in [FINAL_REVIEW.md](./FINAL_REVIEW.md); initial implementation in [NATIONWIDE_HANDOVER.md](./NATIONWIDE_HANDOVER.md). Historical evidence is retained.
+Four approved shared integration files: GhtkAdapter (resolver/deadline/fee breakdown), new ghtk-address-resolver (validation/cache), quote-catalog (optional internal districtName), quotes-live tests (safe errors/breakdown). Other files remain in backend/src/modules/quotes and frontend/src/features/quotes. No schema/OpenAPI/Router/AppModule/Auth/Booking edits.
+
+[Current behavior, rationale, tests and limitations](./FINAL_REVIEW.md). Removed duplicate banner/cards/notices and redundant UI diagnostics in place; no referenced source file removed. New resolver belongs to the existing carrier integration layer, not a parallel adapter. Evidence files distinguish live, transport double and browser API double.
 
 | Status | File |
 | --- | --- |
+| A | `VIETGO/backend/src/integrations/carriers/ghtk/ghtk-address-resolver.ts` |
+| M | `VIETGO/backend/src/integrations/carriers/ghtk/ghtk.adapter.ts` |
+| M | `VIETGO/backend/src/integrations/carriers/quote-catalog.ts` |
+| M | `VIETGO/backend/src/integrations/carriers/quotes-live.test.ts` |
 | M | `VIETGO/backend/src/modules/quotes/ACCEPTANCE.md` |
 | M | `VIETGO/backend/src/modules/quotes/FINAL_HANDOVER.md` |
 | A | `VIETGO/backend/src/modules/quotes/FINAL_REVIEW.md` |
@@ -22,9 +28,13 @@ Only backend/src/modules/quotes and frontend/src/features/quotes changed. No sha
 | A | `VIETGO/backend/src/modules/quotes/catalog/catalog-store.ts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/catalog.test.ts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/demo.mts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/ghtk-adapter-resolver.test.ts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/ghtk-address-resolver.test.ts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/ghtk-verified.json` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/live-proof.mts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/production.env.example` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/quote-address-policy.ts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/resolve-ghtk.mts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/review-ghtk.mts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/sync.mts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/tsconfig.tools.json` |
@@ -37,7 +47,20 @@ Only backend/src/modules/quotes and frontend/src/features/quotes changed. No sha
 | A | `VIETGO/backend/src/modules/quotes/evidence/final-review-carrier-responses.json` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/final-review-ghtk.json` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/final-review-postgres.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-security.json` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/final-review-validation.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-backend.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-booking.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-candidates.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-carrier-responses.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-ghtk-directional.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-ghtk-normalized-fees.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-ghtk-resolved-fees.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-ghtk-resolver.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-postgres.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-resolver-tests.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-runtime-resolutions.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/implementation-validation.json` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-backend-final.txt` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-backend-first.txt` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-booking.txt` |
@@ -64,6 +87,7 @@ Only backend/src/modules/quotes and frontend/src/features/quotes changed. No sha
 | A | `VIETGO/frontend/src/features/quotes/address-catalog.test-data.ts` |
 | A | `VIETGO/frontend/src/features/quotes/address-catalog.test.tsx` |
 | A | `VIETGO/frontend/src/features/quotes/address-catalog.ts` |
+| M | `VIETGO/frontend/src/features/quotes/booking-limits.ts` |
 | A | `VIETGO/frontend/src/features/quotes/browser.nationwide.mjs` |
 | A | `VIETGO/frontend/src/features/quotes/catalog.snapshot.json` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/final-review-build.txt` |
@@ -80,6 +104,21 @@ Only backend/src/modules/quotes and frontend/src/features/quotes changed. No sha
 | A | `VIETGO/frontend/src/features/quotes/evidence/final-review/live-768.png` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/final-review/mock-expired.png` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/final-review/ui-results.json` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation-build.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation-frontend-failed.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation-frontend-first.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation-frontend.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/central-partial-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/comparison-desktop-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/desktop-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/live-1440.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/live-375.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/live-768.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/live-results.json` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/long-hung-comparison-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/long-hung-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/mock-expired.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/implementation/ui-results.json` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-build-final.txt` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-build.txt` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-frontend-final.txt` |
@@ -94,6 +133,7 @@ Only backend/src/modules/quotes and frontend/src/features/quotes changed. No sha
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/live-results.json` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/mock-expired.png` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide/ui-results.json` |
+| M | `VIETGO/frontend/src/features/quotes/presentation.ts` |
 | M | `VIETGO/frontend/src/features/quotes/quotes.test.tsx` |
 | M | `VIETGO/frontend/src/features/quotes/schema.ts` |
 | M | `VIETGO/frontend/src/features/quotes/service.test.ts` |

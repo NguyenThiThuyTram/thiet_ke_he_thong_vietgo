@@ -1,0 +1,44 @@
+[
+  {
+    "provinceCode": "vg-n-p-1000006",
+    "wardCode": "vg-n-w-1006135",
+    "ghtk": {
+      "province": "Đồng Nai",
+      "ward": "Phường Long Hưng",
+      "district": "Long Hưng",
+      "streets": [
+        "Đường Nguyễn Văn Tỏ"
+      ]
+    },
+    "evidence": "https://pro-docs.ghtk.vn/4_api_services/#49-api-get-parse-address; public street: https://cdn.thuvienphapluat.vn/uploads/Hoidapphapluat/2025/NTKL/09082025/dia-chi-dong-nai.pdf; parse province/ward agreement and recognized level4; delivery=true only for target to Thu Duc at 2026-12-14T13:14:49.542Z; other directions may be NO_SERVICE; no physical house verification",
+    "checkedAt": "2026-12-14T13:31:09.068Z"
+  },
+  {
+    "provinceCode": "vg-n-p-1000006",
+    "wardCode": "vg-n-w-1006132",
+    "ghtk": {
+      "province": "Đồng Nai",
+      "ward": "Phường Biên Hòa",
+      "district": "Biên Hòa",
+      "streets": [
+        "Đường Nguyễn Tri Phương"
+      ]
+    },
+    "evidence": "https://pro-docs.ghtk.vn/4_api_services/#49-api-get-parse-address; public street: https://cdn.thuvienphapluat.vn/uploads/Hoidapphapluat/2025/NTKL/09082025/dia-chi-dong-nai.pdf; parse province/ward agreement and recognized level4; delivery=true only for target to Thu Duc, Thu Duc to target at 2026-12-14T13:14:49.542Z; other directions may be NO_SERVICE; no physical house verification",
+    "checkedAt": "2026-12-14T13:31:09.071Z"
+  },
+  {
+    "provinceCode": "vg-n-p-1000003",
+    "wardCode": "vg-n-w-1003809",
+    "ghtk": {
+      "province": "Đà Nẵng",
+      "ward": "Phường Hải Châu",
+      "district": "Hải Châu",
+      "streets": [
+        "Đường Trần Phú"
+      ]
+    },
+    "evidence": "https://pro-docs.ghtk.vn/4_api_services/#49-api-get-parse-address; public street: https://cttdt.danangportal.gov.vn/vi/web/dng/w/dau-tu-xay-dung-cong-vien-tai-khu-dat-so-2-tran-phu-phuong-hai-chau; parse province/ward agreement and recognized level4; delivery=true only for target to Thu Duc at 2026-12-14T13:14:49.542Z; other directions may be NO_SERVICE; no physical house verification",
+    "checkedAt": "2026-12-14T13:31:09.072Z"
+  }
+]

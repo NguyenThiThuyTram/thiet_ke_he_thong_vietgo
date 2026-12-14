@@ -41,7 +41,9 @@ export class QuoteAddressPolicy {
     else if (carrier === 'GHN' && input.parcel.weightGrams >= 20000) code = 'CARRIER_UNSUPPORTED_PARCEL';
     else if ([input.sender, input.receiver].some(contact => {
       const mapping = catalog.addresses.find(a => a.provinceCode === contact.provinceCode && a.wardCode === contact.wardCode);
-      return carrier === 'GHN' ? !mapping?.ghn : !mapping?.ghtk;
+      // GHTK uses the approved address resolver inside the existing adapter.
+      // Hierarchy and environment checks remain here; unresolved detail is NOT a NO_SERVICE.
+      return carrier === 'GHN' && !mapping?.ghn;
     })) code = 'CARRIER_MAPPING_MISSING';
     if (!code && carrier === 'GHN' && [input.sender, input.receiver].some(contact => {
       const alias = catalog.nationwide.aliases?.find(a => a.provinceCode === contact.provinceCode && a.wardCode === contact.wardCode);

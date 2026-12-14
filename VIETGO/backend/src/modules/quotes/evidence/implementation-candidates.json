@@ -1,0 +1,68 @@
+{
+  "checkedAt": "2026-12-14T13:33:36.200Z",
+  "cases": [
+    {
+      "target": {
+        "province": "Hồ Chí Minh",
+        "ward": "Phường Dĩ An",
+        "address": "455 Trần Hưng Đạo, khu phố Bình Minh 2",
+        "source": "https://thuvienphapluat.vn/van-ban/Cong-nghe-thong-tin/Quyet-dinh-7421-QD-UBND-2026-ma-dinh-danh-dien-tu-don-vi-hanh-chinh-nha-nuoc-Ho-Chi-Minh-734937.aspx"
+      },
+      "status": 200,
+      "success": true,
+      "province": {
+        "name": "TP Hồ Chí Minh",
+        "id": null,
+        "type": 0
+      },
+      "district": {
+        "name": "Phường Dĩ An",
+        "id": null,
+        "type": 3
+      },
+      "ward": {
+        "name": "Phường Dĩ An",
+        "id": null,
+        "type": 1
+      },
+      "hamlet": {
+        "name": "Đường Trần Hưng Đạo số lẻ (361 đến 485)",
+        "id": null,
+        "type": 29
+      }
+    },
+    {
+      "target": {
+        "province": "Hồ Chí Minh",
+        "ward": "Phường Sài Gòn",
+        "address": "86 Lê Thánh Tôn",
+        "source": "https://hdnd.hochiminhcity.gov.vn/lien-he"
+      },
+      "status": 200,
+      "success": true,
+      "province": {
+        "name": "TP Hồ Chí Minh",
+        "id": null,
+        "type": 0
+      },
+      "district": {
+        "name": "Phường Sài Gòn",
+        "id": null,
+        "type": 3
+      },
+      "ward": {
+        "name": "Phường Sài Gòn",
+        "id": null,
+        "type": 1
+      },
+      "hamlet": {
+        "name": "Ủy Ban Nhân Dân Thành Phố Hồ Chí Minh",
+        "id": null,
+        "type": 4
+      }
+    }
+  ],
+  "requests": 2,
+  "retries": 0,
+  "productionOrdersCreated": 0
+}

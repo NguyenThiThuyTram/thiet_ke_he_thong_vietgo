@@ -39,6 +39,7 @@ export function compileCatalog(snapshot: NationwideSnapshot, previous: QuoteCata
     const old = previous.addresses.find(a => same(w.ghn, a.ghn));
     if (snapshot.environment === 'PRODUCTION' && old?.ghtk) w.ghtk = old.ghtk;
     return { provinceCode: w.provinceCode, wardCode: w.code, provinceName: provinces.get(w.provinceCode)!.name, wardName: w.name,
+      ...(w.districtCode ? { districtName: snapshot.districts.find(d => d.code === w.districtCode)!.name } : {}),
       evidence: `${snapshot.source}; ${snapshot.generatedAt}; ${snapshot.environment}; exact carrier IDs`, ghn: w.ghn,
       ...(w.ghtk ? { ghtk: w.ghtk } : {}) };
   });

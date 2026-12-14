@@ -1,45 +1,53 @@
-import { Alert, Badge, Button, Card } from '@/components/ui'
+import { Alert, Badge, Button } from '@/components/ui'
 import type { ReactNode } from 'react'
 import { canSelect, formatMoney, rateDeadline, type BookingSelection, type QuoteInput, type QuoteResult } from './schema'
 import { bookingLimit } from './booking-limits'
-import { carrierStatusLabels, feeStatusLabels, quoteNotices } from './presentation'
+import { attemptMessage, feeStatusLabels, ghnEstimatedChargeableGrams } from './presentation'
 
-export function QuoteComparison({ quote, input, now, pending, changed, outdated, onSelectRate }: {
-  quote: QuoteResult; input: QuoteInput; now: number; pending: boolean; changed: boolean; outdated: boolean; onSelectRate?: (value: BookingSelection) => void;
+export function QuoteComparison({ quote, input, now, pending, changed, outdated, failed, onSelectRate }: {
+  quote?: QuoteResult; input?: QuoteInput; now: number; pending: boolean; changed: boolean; outdated: boolean; failed?: boolean; onSelectRate?: (value: BookingSelection) => void;
 }) {
-  const reason = (code: string | null, status: QuoteResult['attempts'][number]['status']) => code === 'CARRIER_MAPPING_MISSING' ? 'Thiếu mapping địa chỉ đã xác minh'
-    : code === 'CARRIER_CONFIG_ERROR' ? 'Lỗi cấu hình/xác thực môi trường'
-      : code === 'CARRIER_ERROR' ? 'Lỗi API hãng; chưa đủ dữ liệu để phân loại lỗi xác thực'
-      : code === 'CARRIER_UNSUPPORTED_PARCEL' ? 'GHN từ 20kg cần số đo/trọng lượng từng mặt hàng; contract hiện chưa hỗ trợ'
-        : carrierStatusLabels[status]
+  const money = (value: string | null) => value === null ? '—' : formatMoney(value)
+  const chargeable = input ? ghnEstimatedChargeableGrams(input.parcel) : null
+  const cell = (label: string, value: ReactNode) => <td className="block min-w-0 px-3 py-2 align-top xl:table-cell xl:py-5"><span className="mr-2 text-muted-foreground xl:hidden">{label}:</span>{value}</td>
   return <section aria-label="So sánh báo giá" className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere]">
-    <div className="flex flex-wrap items-end justify-between gap-2"><h2 className="text-xl font-bold">4. So sánh đơn vị giao hàng</h2><p className="text-sm text-muted-foreground">Giá theo phản hồi hãng · VND</p></div>
-    {changed && <Alert tone="warning" title="Thông tin gửi hàng đã thay đổi">Hãy lấy báo giá mới trước khi chọn dịch vụ.</Alert>}
-    {outdated && <Alert tone="warning" title="Kết quả của lần báo giá trước">Giữ để đối chiếu. Kết quả này không được dùng cho yêu cầu mới, kể cả khi yêu cầu mới thất bại.</Alert>}
-    {quoteNotices(quote, now, false).map(notice => <Alert key={notice.title} tone={notice.tone} title={notice.title}>{notice.message}</Alert>)}
-    <div className="grid gap-3 xl:grid-cols-2">{quote.attempts.map(a => <Card key={a.carrier}><strong>{a.carrier}</strong><p className="mt-1 text-sm">{reason(a.errorCode, a.status)}{a.isMock ? ' · Mock / Demo' : ''}</p></Card>)}</div>
+    <div className="flex flex-wrap items-end justify-between gap-2"><h2 className="text-xl font-bold">4. So sánh đơn vị giao hàng</h2><p className="text-sm text-muted-foreground">Đơn vị: VND</p></div>
+    {changed && <Alert tone="warning" title="Thông tin gửi hàng đã thay đổi">Hãy lấy báo giá mới.</Alert>}
+    {outdated && <Alert tone="warning" title="Kết quả của lần báo giá trước">Vui lòng lấy lại giá trước khi sử dụng.</Alert>}
     <div className="max-w-full overflow-x-auto rounded-xl border border-border bg-background p-3 xl:p-0">
       <table className="block w-full min-w-0 text-left text-sm xl:table"><caption className="sr-only">Bảng báo giá GHN và GHTK</caption>
-        <thead className="hidden bg-muted/50 xl:table-header-group"><tr>{['Hãng / dịch vụ', 'ETA', 'Phí vận chuyển', 'Phí khai giá', 'Phụ phí / dịch vụ', 'Tổng phí', 'Trạng thái / chọn'].map(label => <th key={label} className="px-3 py-4 font-medium">{label}</th>)}</tr></thead>
-        <tbody className="grid grid-cols-1 gap-4 xl:table-row-group">{quote.rates.map(rate => {
-          const valid = canSelect(rate, now), limit = bookingLimit(rate.carrier), mock = quote.attempts.some(a => a.carrier === rate.carrier && a.isMock)
-          const eta = rate.etaExpectedAt ? new Date(rate.etaExpectedAt).toLocaleString('vi-VN') : rate.etaMinDays !== null && rate.etaMaxDays !== null ? `${rate.etaMinDays}–${rate.etaMaxDays} ngày` : 'Chưa có dữ liệu ETA'
-          const cell = (label: string, value: ReactNode) => <td className="block min-w-0 px-3 py-2 align-top xl:table-cell xl:py-5"><span className="mr-2 text-muted-foreground xl:hidden">{label}:</span>{value}</td>
-          return <tr key={rate.id} className="grid min-w-0 grid-cols-1 rounded-xl border border-border bg-background p-2 xl:table-row xl:rounded-none xl:border-x-0 xl:border-t-0 xl:p-0">
-            <td className="px-3 py-3 align-top xl:py-5"><h3 className="font-semibold">{rate.carrier} · {rate.serviceName}</h3>{mock && <Badge>Mock / Demo</Badge>}<p className="mt-2 text-xs text-muted-foreground">Hiệu lực đến {new Date(rateDeadline(rate)).toLocaleString('vi-VN')}</p></td>
-            {cell('ETA', eta)}{cell('Phí vận chuyển', formatMoney(rate.shippingFee))}
-            {cell('Phí khai giá', rate.carrier === 'GHTK' ? formatMoney(rate.serviceFee) : 'Chưa có dữ liệu')}
-            {cell('Phụ phí / dịch vụ', <><p>Phụ phí: {formatMoney(rate.surchargeFee)}</p>{rate.carrier !== 'GHTK' && <p>Dịch vụ: {formatMoney(rate.serviceFee)}</p>}</>)}
-            {cell('Tổng phí', <><strong className="text-base text-primary">{formatMoney(rate.totalFee)}</strong><p className="mt-1 text-xs text-muted-foreground">{feeStatusLabels[rate.feeDataStatus]}</p></>)}
-            <td className="px-3 py-3 align-top xl:max-w-56 xl:py-5"><p className="mb-2">{valid ? 'Khả dụng' : now >= rateDeadline(rate) ? 'Báo giá hết hạn — hãy lấy báo giá mới' : 'Dịch vụ không khả dụng hoặc thiếu phí cần thiết'}</p>
-              <p className="mb-3 text-xs text-muted-foreground" role="note">{limit}</p>
-              <Button type="button" disabled={!!limit || !valid || changed || outdated || pending || !onSelectRate} onClick={() => {
-                if (!limit && canSelect(rate) && !changed && !outdated) onSelectRate?.({ quoteId: quote.id, rateId: rate.id, rate, input, isMock: mock, result: quote })
-              }}>{rate.carrier === 'GHTK' ? 'Chỉ báo giá' : 'Chờ xác minh Sandbox'}</Button></td>
-          </tr>
+        <thead className="hidden bg-muted/50 xl:table-header-group"><tr>{['Hãng / dịch vụ', 'Dự kiến giao', 'Phí vận chuyển', 'Phí khai giá', 'Phụ phí', 'Tổng phí', 'Trạng thái'].map(label => <th key={label} className="px-3 py-4 font-medium">{label}</th>)}</tr></thead>
+        <tbody className="grid grid-cols-1 gap-4 xl:table-row-group">{(['GHN', 'GHTK'] as const).flatMap(carrier => {
+          const attempt = quote?.attempts.find(a => a.carrier === carrier)
+          const rates = quote?.rates.filter(rate => rate.carrier === carrier) ?? []
+          return (rates.length ? rates : [null]).map((rate, index) => {
+            const valid = rate ? canSelect(rate, now) : false, limit = bookingLimit(carrier)
+            const expired = rate ? now >= rateDeadline(rate) : false
+            const eta = rate?.etaExpectedAt ? new Date(rate.etaExpectedAt).toLocaleString('vi-VN') : rate && rate.etaMinDays !== null && rate.etaMaxDays !== null ? `${rate.etaMinDays}–${rate.etaMaxDays} ngày` : '—'
+            const status = pending ? 'Đang lấy báo giá…' : changed || outdated ? 'Cần lấy báo giá mới' : expired ? 'Báo giá đã hết hạn.'
+              : rate ? valid ? 'Đã có báo giá' : 'Báo giá chưa khả dụng' : failed ? 'Chưa lấy được giá. Vui lòng thử lại.' : attemptMessage(attempt)
+            return <tr key={rate?.id ?? `${carrier}-${index}`} data-carrier={carrier} className="grid min-w-0 grid-cols-1 rounded-xl border border-border bg-background p-2 xl:table-row xl:rounded-none xl:border-x-0 xl:border-t-0 xl:p-0">
+              <td className="px-3 py-3 align-top xl:py-5"><h3 className="font-semibold">{carrier}{rate ? ` · ${rate.serviceName}` : ''}</h3>{attempt?.isMock && <Badge>Mock / Demo</Badge>}
+                {rate && <p className="mt-2 text-xs text-muted-foreground">Hiệu lực đến {new Date(rateDeadline(rate)).toLocaleTimeString('vi-VN')}</p>}</td>
+              {cell('Dự kiến giao', eta)}{cell('Phí vận chuyển', rate ? money(rate.shippingFee) : '—')}
+              {cell('Phí khai giá', rate && carrier === 'GHTK' ? money(rate.serviceFee) : '—')}
+              {cell('Phụ phí', rate ? money(rate.surchargeFee) : '—')}
+              {cell('Tổng phí', <strong className="whitespace-nowrap text-base tabular-nums text-primary">{rate ? money(rate.totalFee) : '—'}</strong>)}
+              <td className="px-3 py-3 align-top xl:max-w-48 xl:py-5"><p role="status">{status}</p>
+                {rate && quote && input && !limit && onSelectRate && <Button type="button" className="mt-3" disabled={!valid || changed || outdated || pending} onClick={() => {
+                  if (canSelect(rate) && !changed && !outdated && !pending) onSelectRate({ quoteId: quote.id, rateId: rate.id, rate, input, isMock: !!attempt?.isMock, result: quote })
+                }}>Chọn dịch vụ</Button>}</td>
+            </tr>
+          })
         })}</tbody>
       </table>
     </div>
-    <p className="text-xs leading-relaxed text-muted-foreground">Phí thiếu giữ nguyên “Chưa có dữ liệu”. Tổng phí là số hãng trả về, không cộng lại phụ phí. GHN có thể tính theo kích thước; API phí GHTK không có cùng bộ tham số kích thước/COD/người trả. Chưa gắn nhãn rẻ nhất khi chưa xác minh cùng cơ sở tính phí. ETA chỉ hiển thị khi hãng cung cấp.</p>
+    <p className="text-xs text-muted-foreground">Hiện chỉ hỗ trợ so sánh cước.</p>
+    <details className="text-sm text-muted-foreground"><summary className="cursor-pointer">Chi tiết giá</summary><div className="mt-2 space-y-2">
+      <p>Tổng phí theo phản hồi hãng. Dấu “—” là khoản phí hoặc thời gian hãng chưa cung cấp.</p>
+      <p>GHN có thể tính theo kích thước kiện. Báo giá GHTK hiện chưa phản ánh cùng bộ thông tin kích thước, COD và người trả phí.</p>
+      {chargeable !== null && <p>Khối lượng tính cước GHN tham khảo: {chargeable.toLocaleString('vi-VN')} g. <a href="https://ghn.vn/blogs/thong-tin-giao-hang/cach-tinh-khoi-luong-hang-hoa" target="_blank" rel="noreferrer" className="underline">Cách quy đổi</a>. Cước cuối theo phản hồi hãng.</p>}
+      {quote?.rates.map(rate => <p key={rate.id}>{rate.carrier}: {feeStatusLabels[rate.feeDataStatus]}{rate.carrier === 'GHN' && rate.serviceFee !== null ? ` · Phí dịch vụ: ${money(rate.serviceFee)}` : ''}</p>)}
+    </div></details>
   </section>
 }

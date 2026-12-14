@@ -44,14 +44,22 @@ const http = app.get(CarrierHttpClient), original = http.requestJson.bind(http);
 http.requestJson = async <T,>(url: string, init: RequestInit = {}): Promise<T> => {
   const target = new URL(url), ghn = target.origin === 'https://online-gateway.ghn.vn';
   if (!(ghn && init.method === 'POST' && ['/shiip/public-api/v2/shipping-order/fee', '/shiip/public-api/v2/shipping-order/available-services', '/shiip/public-api/v2/shipping-order/leadtime'].includes(target.pathname)
-    || target.origin === 'https://services.giaohangtietkiem.vn' && (init.method ?? 'GET') === 'GET' && target.pathname === '/services/shipment/fee')) throw new Error('CARRIER_OPERATION_FORBIDDEN_IN_QUOTES_DEMO');
+    || target.origin === 'https://services.giaohangtietkiem.vn' && (init.method ?? 'GET') === 'GET'
+      && ['/services/shipment/fee', '/open/api/v1/address/parse-address'].includes(target.pathname))) throw new Error('CARRIER_OPERATION_FORBIDDEN_IN_QUOTES_DEMO');
   const result = await original<T>(url, init);
+  if (target.pathname === '/open/api/v1/address/parse-address') {
+    const parsed = result as { success?: boolean; data?: { province?: { name?: unknown }; ward?: { name?: unknown }; hamlet?: { name?: unknown } } };
+    appendFileSync(join(directory, 'resolver-responses.jsonl'), JSON.stringify({ at: new Date().toISOString(), tag: context.getStore(), carrier: 'GHTK',
+      path: target.pathname, success: parsed.success === true, province: typeof parsed.data?.province?.name === 'string' ? parsed.data.province.name : null,
+      ward: typeof parsed.data?.ward?.name === 'string' ? parsed.data.ward.name : null, recognizedDetail: typeof parsed.data?.hamlet?.name === 'string' && !!parsed.data.hamlet.name.trim(), rawAddressSaved: false }) + '\n');
+  }
   if (target.pathname.endsWith('/fee')) {
-    const body = result as { data?: { total?: unknown; service_fee?: unknown }; fee?: { fee?: unknown; ship_fee_only?: unknown; insurance_fee?: unknown; delivery?: unknown } };
+    const body = result as { data?: { total?: unknown; service_fee?: unknown; insurance_fee?: unknown }; fee?: { fee?: unknown; ship_fee_only?: unknown; insurance_fee?: unknown; delivery?: unknown; extFees?: Array<{ amount?: unknown }> } };
     const scalar = (v: unknown) => typeof v === 'number' && Number.isFinite(v) || typeof v === 'boolean' ? v : null;
     appendFileSync(join(directory, 'carrier-responses.jsonl'), JSON.stringify({ at: new Date().toISOString(), tag: context.getStore(), carrier: ghn ? 'GHN' : 'GHTK',
       path: target.pathname, environment: 'PRODUCTION', total: scalar(ghn ? body.data?.total : body.fee?.fee),
-      baseFee: scalar(ghn ? body.data?.service_fee : body.fee?.ship_fee_only), insurance: scalar(body.fee?.insurance_fee), delivery: scalar(body.fee?.delivery) }) + '\n');
+      baseFee: scalar(ghn ? body.data?.service_fee : body.fee?.ship_fee_only), insurance: scalar(ghn ? body.data?.insurance_fee : body.fee?.insurance_fee), delivery: scalar(body.fee?.delivery),
+      extraFees: !ghn && Array.isArray(body.fee?.extFees) ? body.fee.extFees.map(extra => scalar(extra.amount)) : null }) + '\n');
   }
   return result;
 };

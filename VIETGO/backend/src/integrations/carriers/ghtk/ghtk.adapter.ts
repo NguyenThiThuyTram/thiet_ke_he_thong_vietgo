@@ -2,9 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { UnavailableCarrierAdapter } from '../unavailable-carrier.adapter.js';
 import { EnvService } from '../../../config/env.service.js';
-import { CarrierHttpClient } from '../carrier-http.client.js';
-import { CarrierQuoteCatalog, QuoteMappingError } from '../quote-catalog.js';
-import type { CarrierRateResult, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
+import { CarrierHttpClient, CarrierTransportError } from '../carrier-http.client.js';
+import { CarrierQuoteCatalog, QuoteMappingError, type QuoteCatalog } from '../quote-catalog.js';
+import type { CarrierRateResult, ContactAddress, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
+import { GhtkResolutionCache, resolveGhtkAddress, type ParsedAddress } from './ghtk-address-resolver.js';
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, result } from '../quote-transport.js';
 
 export function pickupAddressHash(address: string): string {
@@ -15,13 +16,38 @@ function verifiedStreet(address: string, streets: string[] | undefined): string 
   return streets?.find(street => address.normalize('NFC').toLocaleLowerCase('vi').startsWith(`${street.normalize('NFC').toLocaleLowerCase('vi')},`)
     || address.normalize('NFC').toLocaleLowerCase('vi') === street.normalize('NFC').toLocaleLowerCase('vi'));
 }
+class AddressResolutionError extends Error {
+  constructor(readonly code: 'CARRIER_MAPPING_MISSING' | 'INVALID_ADDRESS') { super(code); }
+}
 
 @Injectable()
 export class GhtkAdapter extends UnavailableCarrierAdapter {
   readonly carrier = 'GHTK' as const;
+  private readonly resolutionCache = new GhtkResolutionCache();
   constructor(@Inject(EnvService) private readonly env: EnvService,
     @Inject(CarrierHttpClient) private readonly http: CarrierHttpClient,
     @Inject(CarrierQuoteCatalog) private readonly catalog: CarrierQuoteCatalog) { super(); }
+
+  private async resolveAddress(catalog: QuoteCatalog, contact: ContactAddress, base: string, signal: AbortSignal) {
+    const mapping = this.catalog.address(catalog, contact);
+    // Preserve reviewed legacy mappings; never infer an old/new crosswalk.
+    const model = mapping.ghn && 'wardId' in mapping.ghn ? 'new' : 'legacy';
+    if (mapping.ghtk && (model === 'legacy' || verifiedStreet(contact.address, mapping.ghtk.streets))) return mapping.ghtk;
+    const revision = createHash('sha256').update(JSON.stringify(catalog)).digest('hex');
+    const account = createHash('sha256').update(this.env.ghtkToken + '\0' + (this.env.ghtkPartnerCode ?? '')).digest('hex');
+    const scope = `${base}:${account}:${revision}:${contact.provinceCode}:${contact.wardCode}`;
+    const resolved = await this.resolutionCache.resolve(scope, contact.address, async () => {
+      if (signal.aborted) throw signal.reason;
+      const query = new URLSearchParams({ address: `${contact.address}, ${mapping.wardName}, ${mapping.districtName ? mapping.districtName + ', ' : ''}${mapping.provinceName}` });
+      const headers: Record<string, string> = { Token: this.env.ghtkToken, 'Content-Type': 'application/json' };
+      if (this.env.ghtkPartnerCode) headers['X-Client-Source'] = this.env.ghtkPartnerCode;
+      const parsed = object(await this.http.requestJson(`${base}/open/api/v1/address/parse-address?${query}`, { method: 'GET', headers, signal })) as unknown as ParsedAddress;
+      if (typeof parsed.success !== 'boolean') throw new InvalidQuoteResponse();
+      return resolveGhtkAddress({ province: mapping.provinceName, ward: mapping.wardName, model, district: mapping.districtName }, parsed);
+    });
+    if (resolved.status !== 'RESOLVED') throw new AddressResolutionError(resolved.errorCode);
+    return resolved.mapping;
+  }
 
   override async getRates(input: NormalizedRateRequest): Promise<CarrierRateResult> {
     const signal = AbortSignal.timeout(Math.min(this.env.carrierRequestTimeoutMs, 9500));
@@ -29,8 +55,9 @@ export class GhtkAdapter extends UnavailableCarrierAdapter {
       const base = baseUrl(this.env.ghtkBaseUrl, ['https://services.giaohangtietkiem.vn', 'https://services-staging.ghtklab.com']);
       if (!this.env.ghtkToken) throw new CarrierBusinessError();
       const catalog = this.catalog.load();
-      const sender = this.catalog.address(catalog, input.sender).ghtk, receiver = this.catalog.address(catalog, input.receiver).ghtk;
-      if (!sender || !receiver) throw new QuoteMappingError();
+      const sender = await this.resolveAddress(catalog, input.sender, base, signal);
+      const receiver = await this.resolveAddress(catalog, input.receiver, base, signal);
+      if (signal.aborted) throw signal.reason;
       const mappings = catalog.services.filter(s => s.carrier === 'GHTK');
       if (!mappings.length) throw new QuoteMappingError();
       const calls = await Promise.allSettled(mappings.map(async mapping => {
@@ -62,9 +89,11 @@ export class GhtkAdapter extends UnavailableCarrierAdapter {
         rate.shippingFeeVnd = amount(proShape ? fee.ship_fee_only : fee.fee); rate.serviceFeeVnd = amount(fee.insurance_fee);
         if (fee.extFees !== undefined) {
           if (!Array.isArray(fee.extFees)) throw new InvalidQuoteResponse();
-          for (const extra of fee.extFees) amount(object(extra).amount);
+          const values = fee.extFees.map(extra => amount(object(extra).amount));
+          if (values.every(value => value !== null)) rate.surchargeFeeVnd = amount(values.reduce((sum, value) => sum + BigInt(value!), 0n).toString());
         }
-        // extFees are not summed; ETA not documented. Inclusive fee requires explicit account evidence.
+        // Breakdown only: never add extFees again to the authoritative inclusive total.
+        // ETA is not documented. Legacy inclusive fee still requires explicit account evidence.
         rate.totalFeeVnd = proShape ? amount(fee.fee) : catalog.ghtkInclusiveFeeEvidence ? rate.shippingFeeVnd : null;
         return rate;
       }));
@@ -73,6 +102,12 @@ export class GhtkAdapter extends UnavailableCarrierAdapter {
       const rejected = calls.find(c => c.status === 'rejected');
       if (rejected?.status === 'rejected') throw rejected.reason;
       return result([]);
-    } catch (error) { return failure(error, signal); }
+    } catch (error) {
+      if (error instanceof AddressResolutionError) return { status: 'FAILED', rates: [], rawReference: null, errorCode: error.code };
+      if (error instanceof CarrierTransportError && [401, 403].includes(error.status ?? 0)) {
+        return { status: 'FAILED', rates: [], rawReference: null, errorCode: 'CARRIER_CONFIG_ERROR' };
+      }
+      return failure(error, signal);
+    }
   }
 }
