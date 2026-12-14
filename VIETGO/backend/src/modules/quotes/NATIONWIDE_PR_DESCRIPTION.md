@@ -1,3 +1,7 @@
+## UC-01 close: Quote123 timeout
+
+Parallel sender/receiver resolution under unchanged9.5s deadline; validated catalog memoization and per-revision hashing.87/87 affected backend and61/61 affected frontend pass; typecheck/build/lint pass. Public equivalent route quote129: GHN46503/GHTK31650,1892ms UI request (resolver457ms, fee1296ms); quote123 historical TIMEOUT is unchanged. GHN Sandbox Shop246323, Sandbox-only service53320, genuine fee20900VND; no order or production rate/service reuse. [Current handover and precise limits](./FINAL_REVIEW.md).
+
 # UC-01 Quotes — nationwide catalog, production rates and product UI
 
 Base `main`17236cd; head `feature/quotes-nationwide-goship`. Tiếp tục module đã review, không viết lại; lịch sử và baseline nằm trong FINAL_REVIEW. PR chưa merge, không auto-merge/main/force push.

@@ -1,5 +1,19 @@
 # PR #11 — final implementation, 14/12/2026
 
+## Chốt UC-01 — tối ưu timeout Quote123 (22:00 ngày14/12)
+
+- Quote123 lịch sử: GHN622ms, GHTK TIMEOUT9633ms. Không có stage timing trước instrumentation nên không suy đoán chính xác resolver hay fee đã chậm; không sửa record lịch sử.
+- Sửa GhtkAdapter resolve sender/receiver bằng Promise.all, vẫn một deadline9,5s; CarrierQuoteCatalog cache JSON đã validate theo path/mtime/size, invalidate khi đổi/xóa file; WeakMap memoize revision theo catalog object, chỉ hash scope một lần mỗi quote. Không đổi guard/schema/HTTP contract.
+- Regression mới chứng minh cả hai resolver đã bắt đầu trước khi một bên hoàn tất; cache reuse/invalidation/removal được kiểm tra. Không tăng timeout hoặc retry carrier.
+- UI→carrier→POST/GET→DB→UI: quote128 Thủ Đức21001/23210; quote129 cùng tuyến/kiện của123 (Long Hưng→Thủ Đức500g20×50×20) bằng đường công khai carrier nhận diện: **46503/31650**, UI request1892ms, resolver457ms, fee1296ms; quote130 GHN15501/GHTKNO_SERVICE. Quote129 có một resolver cache hit từ lượt kiểm tra trước; test barrier riêng chứng minh cold parallel. Không coi đây là replay nguyên văn địa chỉ cá nhân của123 hoặc cam kết carrier luôn phản hồi dưới deadline.
+- Lượt126 với địa chỉ công khai188-190NguyễnVănTỏ được carrier parse success nhưng thiếu detail: giữ UNVERIFIED, không gọi fee. Không sửa thành công giả. Địa chỉ công khai hợp lệ không đồng nghĩa dữ liệu hãng đã nhận diện đầy đủ.
+- **GHN Sandbox PASS quote-only:** Shop246323 active, district3695/ward90737 được lấy và kiểm chứng riêng từ Sandbox; service53320/type2 từ available-services Sandbox;500g20×15×10 fee **20900VND**. [Response đã lọc](./evidence/uc01-close-sandbox.json). Không ghi vào rate/service Production, không dùng token/mã Production, không tạo vận đơn. Sandbox DB/Booking không được tuyên bố PASS.
+- **Kiểm tra bị ảnh hưởng:87/87 backend**, gồm Quotes/Carrier/PostgreSQL HTTP/ownership/expiry/partial success/validation/catalog/resolver/RepeatBox; **61/61 frontend Quotes/RepeatBox/API client**. Typecheck/build backend/frontend+tools và lint Quotes đạt. Đây là scope hẹp theo yêu cầu, không gọi là chạy lại toàn repository. [Backend](./evidence/uc01-close-tests.txt), [frontend](../../../../frontend/src/features/quotes/evidence/uc01-close-tests.txt).
+- Chrome3 live +10 checks: form/COD/payer, responsive375/768/1440, loading, timeout đúng tiếng Việt, stale/expiry/new-request503, partial success và Booking denial. Callback Booking vẫn bị chặn khi chưa sẵn sàng; DTO selection/RepeatBox giữ contract, không triển khai module khác. [UI](../../../../frontend/src/features/quotes/evidence/uc01-close/ui-results.json), [timing](./evidence/uc01-close-timing.json), [DB](./evidence/uc01-close-postgres.json).
+- Production quote-only vẫn ở API3036/FE5187, khởi động21:58, TTL120phút (~23:58 giờ Việt Nam). Main cần fetch kiểm tra trước push, không tự merge. Booking baseline2/8/2 là lịch sử bàn giao Giang/Trâm, không chạy lại Booking trong lượt UC01 này. GHTK còn giới hạn nhận diện địa chỉ/legacy crosswalk và khả năng phục vụ theo chiều; không nghiệm thu toàn quốc.
+
+---
+
 ## Trạng thái hiện tại — thay thế kết luận giới hạn3 mapping bên dưới
 
 Đã xử lý giao diện sản phẩm và nguyên nhân GHTK bị chặn bởi thiết kế mapping tĩnh. Người dùng xác nhận Trâm duyệt tích hợp resolver vào shared adapter trong phiên làm việc này. Giữ GhtkAdapter hiện có, không thêm adapter song song; không sửa schema/migration/OpenAPI/Router/AppModule/Auth/Booking hoặc cấu hình hybrid của nhóm. Hai API UC-01 vẫn POST `/api/v1/quotes` và GET `/api/v1/quotes/{quoteId}`, JWT/role USER/ownership và RepeatBox snapshot giữ nguyên.

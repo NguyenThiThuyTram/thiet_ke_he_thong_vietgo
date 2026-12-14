@@ -46,7 +46,13 @@ http.requestJson = async <T,>(url: string, init: RequestInit = {}): Promise<T> =
   if (!(ghn && init.method === 'POST' && ['/shiip/public-api/v2/shipping-order/fee', '/shiip/public-api/v2/shipping-order/available-services', '/shiip/public-api/v2/shipping-order/leadtime'].includes(target.pathname)
     || target.origin === 'https://services.giaohangtietkiem.vn' && (init.method ?? 'GET') === 'GET'
       && ['/services/shipment/fee', '/open/api/v1/address/parse-address'].includes(target.pathname))) throw new Error('CARRIER_OPERATION_FORBIDDEN_IN_QUOTES_DEMO');
-  const result = await original<T>(url, init);
+  const started = performance.now(); let outcome = 'ERROR';
+  let result: T;
+  try { result = await original<T>(url, init); outcome = 'OK'; }
+  finally {
+    appendFileSync(join(directory, 'timings.jsonl'), JSON.stringify({ tag: context.getStore(), carrier: ghn ? 'GHN' : 'GHTK', path: target.pathname,
+      elapsedMs: Math.round(performance.now() - started), outcome, rawAddressSaved: false }) + '\n');
+  }
   if (target.pathname === '/open/api/v1/address/parse-address') {
     const parsed = result as { success?: boolean; data?: { province?: { name?: unknown }; ward?: { name?: unknown }; hamlet?: { name?: unknown } } };
     appendFileSync(join(directory, 'resolver-responses.jsonl'), JSON.stringify({ at: new Date().toISOString(), tag: context.getStore(), carrier: 'GHTK',

@@ -13,9 +13,9 @@ const catalog: QuoteCatalog = { version: 1, addresses: [
 const contact = { name: 'TEST', phone: '0900000001', address: 'Đường Phan Đình Phùng', provinceCode: 'p', wardCode: 'w' };
 const input: NormalizedRateRequest = { sender: contact, receiver: contact, payer: 'SHOP', codAmountVnd: '0', parcel: { description: '', weightGrams: 500, lengthCm: null, widthCm: null, heightCm: null, declaredValueVnd: null, items: [] } };
 const parsed = () => ({ success: true, data: { province: { name: 'Hà Nội', type: 0 }, district: { name: 'Phường Ba Đình', type: 3 }, ward: { name: 'Phường Ba Đình', type: 1 }, hamlet: { name: 'Đường Phan Đình Phùng', type: 21 } } });
-function setup(timeout = 500) {
+function setup(timeout = 500, source = catalog) {
   const env = { ghtkBaseUrl: 'https://services.giaohangtietkiem.vn', ghtkToken: 'synthetic-only', carrierRequestTimeoutMs: timeout } as EnvService;
-  const provider = new CarrierQuoteCatalog(env); provider.load = () => structuredClone(catalog);
+  const provider = new CarrierQuoteCatalog(env); provider.load = () => structuredClone(source);
   return new GhtkAdapter(env, new CarrierHttpClient(env), provider);
 }
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
@@ -34,6 +34,27 @@ test('existing adapter resolves a missing mapping, caches it, and never forwards
     const adapter = setup(); const first = await adapter.getRates(input), second = await adapter.getRates(input);
     assert.equal(first.status, 'SUCCESS'); assert.equal(first.rates[0].totalFeeVnd, '10000'); assert.equal(second.status, 'SUCCESS');
     assert.equal(resolves, 1); assert.equal(fees, 2);
+  });
+});
+test('sender and receiver resolvers start in parallel before either completes', async () => {
+  const source = structuredClone(catalog);
+  source.addresses.push({ ...source.addresses[0], wardCode: 'w2', wardName: 'Phường Test Hai', ghn: { wardId: 124 } });
+  let release!: () => void, count = 0;
+  const gate = new Promise<void>(resolve => { release = resolve });
+  await run(async url => {
+    if (String(url).includes('parse-address')) {
+      count++; await gate; const value = parsed();
+      if (new URL(String(url)).searchParams.get('address')!.includes('Phường Test Hai')) {
+        value.data.ward.name = value.data.district.name = 'Phường Test Hai';
+      }
+      return json(value);
+    }
+    return json({ success: true, fee: { delivery: true, fee: 10000, ship_fee_only: 9000 } });
+  }, async () => {
+    const request = setup(500, source).getRates({ ...input, receiver: { ...contact, wardCode: 'w2' } });
+    await new Promise(resolve => setImmediate(resolve));
+    try { assert.equal(count, 2); } finally { release(); }
+    assert.equal((await request).status, 'SUCCESS');
   });
 });
 test('parse success without recognized detail is unverified and never calls fee', async () => {

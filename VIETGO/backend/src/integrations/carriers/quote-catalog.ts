@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { EnvService } from '../../config/env.service.js';
 import type { ContactAddress } from './interfaces/carrier-adapter.js';
 
@@ -46,9 +46,15 @@ export function validateCatalog(value: unknown): QuoteCatalog {
 }
 @Injectable()
 export class CarrierQuoteCatalog {
+  private cached?: { path: string; modified: number; size: number; value: QuoteCatalog };
   constructor(@Inject(EnvService) private readonly env: EnvService) {}
   load(): QuoteCatalog {
-    try { return validateCatalog(JSON.parse(readFileSync(this.env.carrierQuoteCatalogPath, 'utf8'))); }
+    try {
+      const path = this.env.carrierQuoteCatalogPath, stat = statSync(path);
+      if (this.cached?.path === path && this.cached.modified === stat.mtimeMs && this.cached.size === stat.size) return this.cached.value;
+      const value = validateCatalog(JSON.parse(readFileSync(path, 'utf8')));
+      this.cached = { path, modified: stat.mtimeMs, size: stat.size, value }; return value;
+    }
     catch { throw new QuoteMappingError(); }
   }
   address(catalog: QuoteCatalog, contact: ContactAddress): AddressMapping {

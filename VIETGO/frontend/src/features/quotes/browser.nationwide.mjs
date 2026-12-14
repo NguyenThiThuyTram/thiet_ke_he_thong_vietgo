@@ -8,12 +8,13 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 const { chromium } = await import(pathToFileURL(path.join(process.env.QUOTES_PLAYWRIGHT_PATH, 'index.mjs')).href)
 const catalog = JSON.parse(await fs.readFile('src/features/quotes/catalog.snapshot.json', 'utf8'))
-const implementation = process.argv.includes('--implementation')
-const directory = `src/features/quotes/evidence/${implementation ? 'implementation' : process.argv.includes('--final-review') ? 'final-review' : 'nationwide'}`
+const closeUc01 = process.argv.includes('--close-uc01')
+const implementation = process.argv.includes('--implementation') || closeUc01
+const directory = `src/features/quotes/evidence/${closeUc01 ? 'uc01-close' : implementation ? 'implementation' : process.argv.includes('--final-review') ? 'final-review' : 'nationwide'}`
 await fs.mkdir(directory, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const cases = [], checks = [], errors = []
-const uiOnly = process.argv.includes('--ui-only')
+const uiOnly = process.argv.includes('--ui-only') || closeUc01
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } })
   page.on('pageerror', error => errors.push(error.message))
@@ -45,6 +46,7 @@ try {
     await location('receiver', 'Hồ Chí Minh', 'Phường Thủ Đức', 'Đường Đặng Văn Bi')
   }
   const quote = async name => {
+    const started = Date.now()
     const pending = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/quotes'))
     await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
     const r = await pending; assert.equal(r.status(), 201)
@@ -54,7 +56,7 @@ try {
     assert.equal(get.status(), 200); const restored = await get.json()
     assert.deepEqual(restored.rates.map(x => [x.id, x.totalFee]), value.rates.map(x => [x.id, x.totalFee]))
     await page.getByRole('heading', { name: '4. So sánh đơn vị giao hàng' }).waitFor()
-    cases.push({ name, quoteId: value.id, trace: r.headers()['x-quotes-demo-trace'],
+    cases.push({ name, quoteId: value.id, trace: r.headers()['x-quotes-demo-trace'], requestElapsedMs: Date.now() - started,
       input: { sender: { provinceCode: input.sender.provinceCode, wardCode: input.sender.wardCode }, receiver: { provinceCode: input.receiver.provinceCode, wardCode: input.receiver.wardCode }, parcel: input.parcel, codAmount: input.codAmount, payer: input.payer },
       attempts: value.attempts, rates: value.rates, postStatus: r.status(), getStatus: get.status() })
     return { value, input, authorization: r.request().headers().authorization }
@@ -92,7 +94,8 @@ try {
     if (implementation) {
       await page.locator('[id="parcel.widthCm"]').fill('50'); await page.locator('[id="parcel.heightCm"]').fill('20')
       await page.locator('[id="parcel.description"]').fill('Giày dép')
-      await location('sender', 'Đồng Nai', 'Phường Long Hưng', 'Đường Nguyễn Văn Tỏ, khu phố Thái Hòa')
+      await location('sender', 'Đồng Nai', 'Phường Long Hưng', closeUc01 ? 'Nguyễn Văn Tỏ, khu phố Thái Hòa' : 'Đường Nguyễn Văn Tỏ, khu phố Thái Hòa')
+      if (closeUc01) await location('receiver', 'Hồ Chí Minh', 'Phường Thủ Đức', '1 Võ Văn Ngân')
       await quote('TC02-final-Long-Hung-500g-20x50x20-with-fee-breakdown')
       await page.screenshot({ path: path.join(directory, 'long-hung-live.png'), fullPage: true })
       await page.locator('section[aria-label="So sánh báo giá"]').screenshot({ path: path.join(directory, 'long-hung-comparison-live.png') })

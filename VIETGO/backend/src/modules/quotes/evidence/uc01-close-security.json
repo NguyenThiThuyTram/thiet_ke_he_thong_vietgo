@@ -1,0 +1,13 @@
+{
+  "checkedAt": "2026-12-14T15:02:55.692Z",
+  "scope": "STAGED_BLOBS",
+  "filesScanned": 22,
+  "violations": [],
+  "knownCredentialValuesPrinted": false,
+  "sharedSourceChanged": true,
+  "approvedSharedFiles": [
+    "VIETGO/backend/src/integrations/carriers/ghtk/ghtk.adapter.ts",
+    "VIETGO/backend/src/integrations/carriers/quote-catalog.ts"
+  ],
+  "dotenvIgnored": true
+}

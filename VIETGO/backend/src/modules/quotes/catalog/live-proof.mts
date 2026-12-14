@@ -6,10 +6,11 @@ import { Client } from 'pg';
 import assert from 'node:assert/strict';
 
 type Case = { name: string; quoteId: string; trace: string; input: { parcel: { weightGrams: number }; payer: string; codAmount: string }; attempts: { carrier: string; status: string; errorCode: string | null }[]; rates: { id: string; carrier: string; totalFee: string | null; serviceFee: string | null; shippingFee: string | null; surchargeFee: string | null }[] };
-const implementation = process.argv.includes('--implementation');
-const browser = JSON.parse(readFileSync(`../frontend/src/features/quotes/evidence/${implementation ? 'implementation' : 'nationwide'}/live-results.json`, 'utf8')) as { cases: Case[] };
+const closeUc01 = process.argv.includes('--close-uc01');
+const implementation = process.argv.includes('--implementation') || closeUc01;
+const browser = closeUc01 ? { cases: [] as Case[] } : JSON.parse(readFileSync(`../frontend/src/features/quotes/evidence/${implementation ? 'implementation' : 'nationwide'}/live-results.json`, 'utf8')) as { cases: Case[] };
 const review = process.argv.includes('--final-review');
-const uiFile = `../frontend/src/features/quotes/evidence/${implementation ? 'implementation' : review ? 'final-review' : 'nationwide'}/ui-results.json`;
+const uiFile = `../frontend/src/features/quotes/evidence/${closeUc01 ? 'uc01-close' : implementation ? 'implementation' : review ? 'final-review' : 'nationwide'}/ui-results.json`;
 if (existsSync(uiFile)) {
   const ui = JSON.parse(readFileSync(uiFile, 'utf8')) as { cases: Case[] };
   browser.cases.push(...ui.cases.filter(c => !browser.cases.some(existing => existing.quoteId === c.quoteId)));
@@ -50,13 +51,13 @@ try {
   }
   const proof = { checkedAt: new Date().toISOString(), environment: 'PRODUCTION_CARRIER_RESPONSES_HTTP_POST_GET_UI_LOCAL_POSTGRESQL', readOnly: true,
     cases, matched: cases.length, productionOrdersCreated: 0, sensitiveFieldsSelected: false };
-  const prefix = implementation ? 'implementation' : review ? 'final-review' : 'nationwide';
+  const prefix = closeUc01 ? 'uc01-close' : implementation ? 'implementation' : review ? 'final-review' : 'nationwide';
   writeFileSync(`src/modules/quotes/evidence/${prefix}-postgres.json`, JSON.stringify(proof, null, 2));
   writeFileSync(`src/modules/quotes/evidence/${prefix}-carrier-responses.json`, JSON.stringify(responses.filter(r => browser.cases.some(c => c.trace === r.tag)), null, 2));
   const resolverFile = join(tmpdir(), 'vietgo-quotes-nationwide/resolver-responses.jsonl');
   if (implementation && existsSync(resolverFile)) {
     const parsed = readFileSync(resolverFile, 'utf8').trim().split('\n').map(line => JSON.parse(line) as { tag: string });
-    writeFileSync('src/modules/quotes/evidence/implementation-runtime-resolutions.json', JSON.stringify(parsed.filter(r => browser.cases.some(c => c.trace === r.tag)), null, 2));
+    writeFileSync(`src/modules/quotes/evidence/${prefix}-runtime-resolutions.json`, JSON.stringify(parsed.filter(r => browser.cases.some(c => c.trace === r.tag)), null, 2));
   }
   console.log(JSON.stringify({ matchedCases: cases.length, carrierPostGetUiDatabaseMatch: true, productionOrdersCreated: 0 })); await db.query('ROLLBACK');
 } finally { await db.end(); }

@@ -24,18 +24,17 @@ class AddressResolutionError extends Error {
 export class GhtkAdapter extends UnavailableCarrierAdapter {
   readonly carrier = 'GHTK' as const;
   private readonly resolutionCache = new GhtkResolutionCache();
+  private readonly revisions = new WeakMap<QuoteCatalog, string>();
   constructor(@Inject(EnvService) private readonly env: EnvService,
     @Inject(CarrierHttpClient) private readonly http: CarrierHttpClient,
     @Inject(CarrierQuoteCatalog) private readonly catalog: CarrierQuoteCatalog) { super(); }
 
-  private async resolveAddress(catalog: QuoteCatalog, contact: ContactAddress, base: string, signal: AbortSignal) {
+  private async resolveAddress(catalog: QuoteCatalog, contact: ContactAddress, base: string, signal: AbortSignal, scopeBase: string) {
     const mapping = this.catalog.address(catalog, contact);
     // Preserve reviewed legacy mappings; never infer an old/new crosswalk.
     const model = mapping.ghn && 'wardId' in mapping.ghn ? 'new' : 'legacy';
     if (mapping.ghtk && (model === 'legacy' || verifiedStreet(contact.address, mapping.ghtk.streets))) return mapping.ghtk;
-    const revision = createHash('sha256').update(JSON.stringify(catalog)).digest('hex');
-    const account = createHash('sha256').update(this.env.ghtkToken + '\0' + (this.env.ghtkPartnerCode ?? '')).digest('hex');
-    const scope = `${base}:${account}:${revision}:${contact.provinceCode}:${contact.wardCode}`;
+    const scope = `${scopeBase}:${contact.provinceCode}:${contact.wardCode}`;
     const resolved = await this.resolutionCache.resolve(scope, contact.address, async () => {
       if (signal.aborted) throw signal.reason;
       const query = new URLSearchParams({ address: `${contact.address}, ${mapping.wardName}, ${mapping.districtName ? mapping.districtName + ', ' : ''}${mapping.provinceName}` });
@@ -55,8 +54,14 @@ export class GhtkAdapter extends UnavailableCarrierAdapter {
       const base = baseUrl(this.env.ghtkBaseUrl, ['https://services.giaohangtietkiem.vn', 'https://services-staging.ghtklab.com']);
       if (!this.env.ghtkToken) throw new CarrierBusinessError();
       const catalog = this.catalog.load();
-      const sender = await this.resolveAddress(catalog, input.sender, base, signal);
-      const receiver = await this.resolveAddress(catalog, input.receiver, base, signal);
+      let revision = this.revisions.get(catalog);
+      if (!revision) { revision = createHash('sha256').update(JSON.stringify(catalog)).digest('hex'); this.revisions.set(catalog, revision); }
+      const account = createHash('sha256').update(this.env.ghtkToken + '\0' + (this.env.ghtkPartnerCode ?? '')).digest('hex');
+      const scope = `${base}:${account}:${revision}`;
+      const [sender, receiver] = await Promise.all([
+        this.resolveAddress(catalog, input.sender, base, signal, scope),
+        this.resolveAddress(catalog, input.receiver, base, signal, scope),
+      ]);
       if (signal.aborted) throw signal.reason;
       const mappings = catalog.services.filter(s => s.carrier === 'GHTK');
       if (!mappings.length) throw new QuoteMappingError();

@@ -1,0 +1,278 @@
+{
+  "checkedAt": "2026-12-14T15:00:41.318Z",
+  "environment": "REAL_AUTH_LIVE_SCREENSHOTS_PLUS_EXPLICIT_API_DOUBLE_SCENARIOS",
+  "catalogVersion": "2026-12-14T13:31:09.072Z",
+  "cases": [
+    {
+      "name": "south-intracity-500g",
+      "quoteId": "128",
+      "trace": "2c1aa04f-09cc-4d96-be2f-a036b5341c3a",
+      "requestElapsedMs": 2255,
+      "input": {
+        "sender": {
+          "provinceCode": "vg-n-p-1000001",
+          "wardCode": "vg-n-w-1003580"
+        },
+        "receiver": {
+          "provinceCode": "vg-n-p-1000001",
+          "wardCode": "vg-n-w-1003580"
+        },
+        "parcel": {
+          "description": "Quần áo",
+          "weightGrams": 500,
+          "lengthCm": 20,
+          "widthCm": 15,
+          "heightCm": 10,
+          "declaredValue": "200000",
+          "items": []
+        },
+        "codAmount": "0",
+        "payer": "SHOP"
+      },
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "rates": [
+        {
+          "id": "205",
+          "carrier": "GHN",
+          "serviceCode": "GHN-TYPE-2",
+          "serviceName": "Hàng nhẹ",
+          "shippingFee": "21001",
+          "surchargeFee": null,
+          "serviceFee": null,
+          "totalFee": "21001",
+          "feeDataStatus": "PARTIAL",
+          "etaMinDays": null,
+          "etaMaxDays": null,
+          "etaExpectedAt": null,
+          "isAvailable": true,
+          "quotedAt": "2026-12-14T15:00:31.543Z",
+          "expiresAt": "2026-12-14T15:15:31.543Z"
+        },
+        {
+          "id": "206",
+          "carrier": "GHTK",
+          "serviceCode": "GHTK-ROAD",
+          "serviceName": "Đường bộ",
+          "shippingFee": "22000",
+          "surchargeFee": "1210",
+          "serviceFee": "0",
+          "totalFee": "23210",
+          "feeDataStatus": "COMPLETE",
+          "etaMinDays": null,
+          "etaMaxDays": null,
+          "etaExpectedAt": null,
+          "isAvailable": true,
+          "quotedAt": "2026-12-14T15:00:33.313Z",
+          "expiresAt": "2026-12-14T15:15:33.313Z"
+        }
+      ],
+      "postStatus": 201,
+      "getStatus": 200
+    },
+    {
+      "name": "TC02-final-Long-Hung-500g-20x50x20-with-fee-breakdown",
+      "quoteId": "129",
+      "trace": "3acb9089-e307-49ec-8cac-239a937ff109",
+      "requestElapsedMs": 1892,
+      "input": {
+        "sender": {
+          "provinceCode": "vg-n-p-1000006",
+          "wardCode": "vg-n-w-1006135"
+        },
+        "receiver": {
+          "provinceCode": "vg-n-p-1000001",
+          "wardCode": "vg-n-w-1003580"
+        },
+        "parcel": {
+          "description": "Giày dép",
+          "weightGrams": 500,
+          "lengthCm": 20,
+          "widthCm": 50,
+          "heightCm": 20,
+          "declaredValue": "200000",
+          "items": []
+        },
+        "codAmount": "0",
+        "payer": "SHOP"
+      },
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "rates": [
+        {
+          "id": "207",
+          "carrier": "GHN",
+          "serviceCode": "GHN-TYPE-2",
+          "serviceName": "Hàng nhẹ",
+          "shippingFee": "46503",
+          "surchargeFee": null,
+          "serviceFee": null,
+          "totalFee": "46503",
+          "feeDataStatus": "PARTIAL",
+          "etaMinDays": null,
+          "etaMaxDays": null,
+          "etaExpectedAt": null,
+          "isAvailable": true,
+          "quotedAt": "2026-12-14T15:00:34.720Z",
+          "expiresAt": "2026-12-14T15:15:34.720Z"
+        },
+        {
+          "id": "208",
+          "carrier": "GHTK",
+          "serviceCode": "GHTK-ROAD",
+          "serviceName": "Đường bộ",
+          "shippingFee": "30000",
+          "surchargeFee": "1650",
+          "serviceFee": "0",
+          "totalFee": "31650",
+          "feeDataStatus": "COMPLETE",
+          "etaMinDays": null,
+          "etaMaxDays": null,
+          "etaExpectedAt": null,
+          "isAvailable": true,
+          "quotedAt": "2026-12-14T15:00:36.287Z",
+          "expiresAt": "2026-12-14T15:15:36.287Z"
+        }
+      ],
+      "postStatus": 201,
+      "getStatus": 200
+    },
+    {
+      "name": "central-live-screenshot",
+      "quoteId": "130",
+      "trace": "c2d2fa5c-6bf5-41e2-97e1-5b5d63d8bb76",
+      "requestElapsedMs": 633,
+      "input": {
+        "sender": {
+          "provinceCode": "vg-n-p-1000003",
+          "wardCode": "vg-n-w-1003809"
+        },
+        "receiver": {
+          "provinceCode": "vg-n-p-1000003",
+          "wardCode": "vg-n-w-1003809"
+        },
+        "parcel": {
+          "description": "Quần áo",
+          "weightGrams": 500,
+          "lengthCm": 20,
+          "widthCm": 15,
+          "heightCm": 10,
+          "declaredValue": "200000",
+          "items": []
+        },
+        "codAmount": "0",
+        "payer": "SHOP"
+      },
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "NO_SERVICE",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "rates": [
+        {
+          "id": "209",
+          "carrier": "GHN",
+          "serviceCode": "GHN-TYPE-2",
+          "serviceName": "Hàng nhẹ",
+          "shippingFee": "15501",
+          "surchargeFee": null,
+          "serviceFee": null,
+          "totalFee": "15501",
+          "feeDataStatus": "PARTIAL",
+          "etaMinDays": null,
+          "etaMaxDays": null,
+          "etaExpectedAt": null,
+          "isAvailable": true,
+          "quotedAt": "2026-12-14T15:00:37.054Z",
+          "expiresAt": "2026-12-14T15:15:37.054Z"
+        }
+      ],
+      "postStatus": 201,
+      "getStatus": 200
+    }
+  ],
+  "checks": [
+    {
+      "name": "clean product UI, both carriers, no disabled booking controls or debug banners",
+      "status": "PASS"
+    },
+    {
+      "name": "live responsive 375",
+      "status": "PASS"
+    },
+    {
+      "name": "live responsive 768",
+      "status": "PASS"
+    },
+    {
+      "name": "live responsive 1440",
+      "status": "PASS"
+    },
+    {
+      "name": "REAL_HTTP: forged province/ward relationship rejected422 before carrier dispatch",
+      "status": "PASS"
+    },
+    {
+      "name": "API_DOUBLE: partial timeout, null fees/ETA, expiry while open",
+      "status": "PASS"
+    },
+    {
+      "name": "API_DOUBLE: edited input rejects late response",
+      "status": "PASS"
+    },
+    {
+      "name": "API_DOUBLE: 503 is displayed without mock fallback or selectable rates",
+      "status": "PASS"
+    },
+    {
+      "name": "API_DOUBLE: GHN timeout preserves GHTK comparison, no Booking",
+      "status": "PASS"
+    },
+    {
+      "name": "direct Booking for both carriers denied by backend before dispatch",
+      "status": "PASS"
+    }
+  ],
+  "consoleErrors": [],
+  "shipmentOperationsAllowed": false,
+  "productionOrdersCreated": 0,
+  "noJwtBroker": true,
+  "sourcePublicStreets": [
+    "GHN/GHTK verified public Thủ Đức route",
+    "https://datafiles.hanoi.gov.vn/gov-hni/6249/VanBan/2026/1/29/KH-47-2026.pdf",
+    "https://cttdt.danangportal.gov.vn/vi/web/dng/w/dau-tu-xay-dung-cong-vien-tai-khu-dat-so-2-tran-phu-phuong-hai-chau"
+  ]
+}

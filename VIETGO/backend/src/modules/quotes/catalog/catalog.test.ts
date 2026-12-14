@@ -10,6 +10,7 @@ import { QuoteAddressPolicy } from './quote-address-policy.js';
 import type { EnvService } from '../../../config/env.service.js';
 import type { NormalizedRateRequest } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
 import { normalizeResult } from '../quote-rules.js';
+import { CarrierQuoteCatalog } from '../../../integrations/carriers/quote-catalog.js';
 
 const snapshot = (): NationwideSnapshot => ({ version: 2, environment: 'PRODUCTION', source: 'https://developer.ghn.vn/', sourceModel: 'TEST_DOUBLE', generatedAt: new Date().toISOString(),
   provinces: [{ code: 'p', name: 'Tỉnh mới', model: 'new', carrierId: 1 }, { code: 'op', name: 'Tỉnh cũ', model: 'legacy', carrierId: 2 }],
@@ -23,6 +24,18 @@ test('catalogue rejects duplicates/orphans/cross-model IDs but permits equal nam
   const duplicate = snapshot(); duplicate.wards.push({ ...duplicate.wards[0] }); assert.throws(() => validateSnapshot(duplicate), /DUPLICATE/);
   const orphan = snapshot(); orphan.wards[1].districtCode = 'missing'; assert.throws(() => validateSnapshot(orphan), /ORPHAN/);
   const wrongModel = snapshot(); wrongModel.wards[0].ghn = { districtId: 3, wardCode: '5' }; assert.throws(() => validateSnapshot(wrongModel), /CROSSWALK/);
+});
+
+test('carrier catalogue reuses a validated revision and invalidates it on file change or removal', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vietgo-catalog-test-')), path = join(directory, 'catalog.json');
+  try {
+    const value = compileCatalog(snapshot(), previous()); writeFileSync(path, JSON.stringify(value));
+    const provider = new CarrierQuoteCatalog({ carrierQuoteCatalogPath: path } as EnvService);
+    const first = provider.load(); assert.equal(provider.load(), first);
+    value.addresses[0].wardName = 'Updated official test name'; writeFileSync(path, JSON.stringify(value));
+    assert.notEqual(provider.load(), first); assert.equal(provider.load().addresses[0].wardName, 'Updated official test name');
+    unlinkSync(path); assert.throws(() => provider.load());
+  } finally { clean(directory); }
 });
 test('public catalogue exposes carrier-locked wards as unavailable without leaking carrier/admin fields', () => {
   const source = snapshot(); source.wards[1].supportType = 0;
