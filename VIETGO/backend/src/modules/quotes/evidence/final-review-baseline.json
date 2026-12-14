@@ -1,0 +1,219 @@
+{
+  "checkedAt": "2026-12-14T12:42:15.709Z",
+  "node": "v24.24.0",
+  "baseCommit": "17236cd7d2ecf2e53c1ecd7d49ef8005ce012d2d",
+  "testedBranch": "a58be0c30e3fb6f0125f4446da644a79c6be8eca",
+  "database": "separate disposable PostgreSQL16-alpine containers, same user/db/migrations",
+  "carrierTokens": "empty",
+  "main": {
+    "tests": 12,
+    "pass": 2,
+    "fail": 8,
+    "cancelled": 2,
+    "bookingUnavailable": true,
+    "timeout90000": true
+  },
+  "branch": {
+    "tests": 12,
+    "pass": 2,
+    "fail": 8,
+    "cancelled": 2,
+    "bookingUnavailable": true,
+    "timeout90000": true
+  },
+  "hashes": [
+    {
+      "path": "VIETGO/backend/package-lock.json",
+      "mainSha256": "58d882d5bcc911f2f5eb5047e34e196c511e09c65c5f2c477e269a2ebe8c59c4",
+      "branchSha256": "58d882d5bcc911f2f5eb5047e34e196c511e09c65c5f2c477e269a2ebe8c59c4",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/prisma/schema.prisma",
+      "mainSha256": "70e3851ed683e4e336d4ec6d3a4add29a5c0739dd4312784a1ae82ae9ee5a573",
+      "branchSha256": "70e3851ed683e4e336d4ec6d3a4add29a5c0739dd4312784a1ae82ae9ee5a573",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/carrier-http.client.ts",
+      "mainSha256": "0c52216ff55a0a7cf883b76555780b4f0c2001148fa28b2d72c701c1836625e7",
+      "branchSha256": "0c52216ff55a0a7cf883b76555780b4f0c2001148fa28b2d72c701c1836625e7",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/carrier-integration.module.ts",
+      "mainSha256": "0f386dbc54f8ba221a16f6d15b605869bae932beebd17a9c9a068772d61d5a4e",
+      "branchSha256": "0f386dbc54f8ba221a16f6d15b605869bae932beebd17a9c9a068772d61d5a4e",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/ghn/ghn.adapter.ts",
+      "mainSha256": "4e7fb25b896a64ba01b8059882974dcf53cf7d9f544e0b81e5b55f7ca35379f4",
+      "branchSha256": "4e7fb25b896a64ba01b8059882974dcf53cf7d9f544e0b81e5b55f7ca35379f4",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/ghtk/ghtk.adapter.ts",
+      "mainSha256": "81a6427e92868684ccb58e9fdb27b12442c0848c55dcb6563e4b29522d5c978f",
+      "branchSha256": "81a6427e92868684ccb58e9fdb27b12442c0848c55dcb6563e4b29522d5c978f",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/interfaces/carrier-adapter.ts",
+      "mainSha256": "89229bd396d0efd66732b0adf6abaa4474309d406876a94814f9433fb88a2fea",
+      "branchSha256": "89229bd396d0efd66732b0adf6abaa4474309d406876a94814f9433fb88a2fea",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/interfaces/carrier-support-gateway.ts",
+      "mainSha256": "347f4e513be2b6e7b5bba7b94f3dce2502a7bd6c418f644702d2aef8a67d86ff",
+      "branchSha256": "347f4e513be2b6e7b5bba7b94f3dce2502a7bd6c418f644702d2aef8a67d86ff",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/quote-catalog.ts",
+      "mainSha256": "4f9dd4b6c2819fb2c30f6e56ce88e93bafa1fdbbe2b7799129b361dcc4d8499f",
+      "branchSha256": "4f9dd4b6c2819fb2c30f6e56ce88e93bafa1fdbbe2b7799129b361dcc4d8499f",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/quote-transport.ts",
+      "mainSha256": "33c097a9cf4af1eb2f1e5ae069ad824a5313d9df3b37f2ccb05efc5040d6e178",
+      "branchSha256": "33c097a9cf4af1eb2f1e5ae069ad824a5313d9df3b37f2ccb05efc5040d6e178",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/quotes-live.test.ts",
+      "mainSha256": "fb5dccc7b60a1284a56dd3a46fa2e81b06c1562ed18f628ca8db19c4d7f1f866",
+      "branchSha256": "fb5dccc7b60a1284a56dd3a46fa2e81b06c1562ed18f628ca8db19c4d7f1f866",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/integrations/carriers/unavailable-carrier.adapter.ts",
+      "mainSha256": "ed7ab2ad81229b414bb0f74a81494168fc3f2dbbe829027f7e9d1608d5e3f9cf",
+      "branchSha256": "ed7ab2ad81229b414bb0f74a81494168fc3f2dbbe829027f7e9d1608d5e3f9cf",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/HANDOVER.md",
+      "mainSha256": "c49cd401ce1223df333539df76081c4e0fbb0ea9a2b3472c785d1418dd47f672",
+      "branchSha256": "c49cd401ce1223df333539df76081c4e0fbb0ea9a2b3472c785d1418dd47f672",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/application/shipments.service.ts",
+      "mainSha256": "88a703383795d040b4a4202765d7be23fbffd103c2d8518bd2a7a8a9ba39181e",
+      "branchSha256": "88a703383795d040b4a4202765d7be23fbffd103c2d8518bd2a7a8a9ba39181e",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/domain/booking-audit.ts",
+      "mainSha256": "f68870353753a8c02aee535e3cfa52f01dcc2f174ffc941c61fb2dac9dbe109d",
+      "branchSha256": "f68870353753a8c02aee535e3cfa52f01dcc2f174ffc941c61fb2dac9dbe109d",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/domain/booking-result.ts",
+      "mainSha256": "2111690565f1a17c88ae318fed6831d8820d6acff3f1846e758ff9c518750b95",
+      "branchSha256": "2111690565f1a17c88ae318fed6831d8820d6acff3f1846e758ff9c518750b95",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/infrastructure/shipment-data.ts",
+      "mainSha256": "bdb62f9d31b5ed2ae00075eca02435115ca1c2e130413cbcd319c7d390725c7d",
+      "branchSha256": "bdb62f9d31b5ed2ae00075eca02435115ca1c2e130413cbcd319c7d390725c7d",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/infrastructure/shipments.repository.ts",
+      "mainSha256": "52bb34f8351f6a54ab2912db7a048e8eb57b5b486ddcd445c8a246e39ff54f10",
+      "branchSha256": "52bb34f8351f6a54ab2912db7a048e8eb57b5b486ddcd445c8a246e39ff54f10",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/presentation/shipment.dto.ts",
+      "mainSha256": "8b957fbb17515b64199e67c87d8b8b4a42524f3ab43b0b8e71a538464602cb3c",
+      "branchSha256": "8b957fbb17515b64199e67c87d8b8b4a42524f3ab43b0b8e71a538464602cb3c",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/presentation/shipments.controller.ts",
+      "mainSha256": "1a086d88718d4749f84b2a5c0d09d539c2335279014265f6aef56ee913cf89f5",
+      "branchSha256": "1a086d88718d4749f84b2a5c0d09d539c2335279014265f6aef56ee913cf89f5",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/qa/G04-COVERAGE.md",
+      "mainSha256": "4e9c5496aedb2adb7be44ef93f239d5b863fe4753c887eeed840e6cb7697ae4b",
+      "branchSha256": "4e9c5496aedb2adb7be44ef93f239d5b863fe4753c887eeed840e6cb7697ae4b",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/qa/Start-ShipmentQa.ps1",
+      "mainSha256": "32416af4f1a9244dd2b8038250ac3841849263117a450aeb01b61fe8b3bb8b34",
+      "branchSha256": "32416af4f1a9244dd2b8038250ac3841849263117a450aeb01b61fe8b3bb8b34",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/qa/edge-driver.mjs",
+      "mainSha256": "6daec3a35c5bc0565111f803f10a137223f5bbf88876582189df92c1a4fcb691",
+      "branchSha256": "6daec3a35c5bc0565111f803f10a137223f5bbf88876582189df92c1a4fcb691",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/qa/shipment-browser.mjs",
+      "mainSha256": "6d90fa5eaebf37e7a68ff67bfeb477d8fd10b628cfbbe86edad621e6517ff3a7",
+      "branchSha256": "6d90fa5eaebf37e7a68ff67bfeb477d8fd10b628cfbbe86edad621e6517ff3a7",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/qa/shipment-qa-data.ts",
+      "mainSha256": "89e27728d343037576d4cb2ae62fcec961bfe33c00a94dfb585f4d613f6aa4be",
+      "branchSha256": "89e27728d343037576d4cb2ae62fcec961bfe33c00a94dfb585f4d613f6aa4be",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/qa/start-shipment-qa.mjs",
+      "mainSha256": "ea7ed60c96e1164b014452303ef9489b74aca57c938fdd8fc752e2e9338cc6be",
+      "branchSha256": "ea7ed60c96e1164b014452303ef9489b74aca57c938fdd8fc752e2e9338cc6be",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/shipments.module.ts",
+      "mainSha256": "88662224f2be8608925ea39fbf42a79763db8b6b5ba3b930be0d2ccecbc0b169",
+      "branchSha256": "88662224f2be8608925ea39fbf42a79763db8b6b5ba3b930be0d2ccecbc0b169",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/tests/booking-rules.test.ts",
+      "mainSha256": "e2a10b4fc9d6f76d00e8ef956f22b445ea7b7d50feb487b2eeb7e36b87bcd1a7",
+      "branchSha256": "e2a10b4fc9d6f76d00e8ef956f22b445ea7b7d50feb487b2eeb7e36b87bcd1a7",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/tests/shipment-contract.ts",
+      "mainSha256": "b44feaa05616f2ad5a76656b574dd6fd881455f635a72abc121621e07e90b599",
+      "branchSha256": "b44feaa05616f2ad5a76656b574dd6fd881455f635a72abc121621e07e90b599",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/tests/shipment-fixtures.ts",
+      "mainSha256": "4c673e6165e4d3c8c1f8037785757da9953ab75f2effba9fd53defd56f5cf595",
+      "branchSha256": "4c673e6165e4d3c8c1f8037785757da9953ab75f2effba9fd53defd56f5cf595",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/tests/shipment-test-app.ts",
+      "mainSha256": "fc72743a73590c08ad0a3f590ff62326f87257ad06faba5d3d4db9ec35cc2b78",
+      "branchSha256": "fc72743a73590c08ad0a3f590ff62326f87257ad06faba5d3d4db9ec35cc2b78",
+      "same": true
+    },
+    {
+      "path": "VIETGO/backend/src/modules/shipments/tests/shipments.integration.test.ts",
+      "mainSha256": "dff4493bc1d338399e2545014071f308f52b76f75a1dfa83b946ee0bd254f0dc",
+      "branchSha256": "dff4493bc1d338399e2545014071f308f52b76f75a1dfa83b946ee0bd254f0dc",
+      "same": true
+    }
+  ],
+  "noGuardOrTestChanged": true
+}

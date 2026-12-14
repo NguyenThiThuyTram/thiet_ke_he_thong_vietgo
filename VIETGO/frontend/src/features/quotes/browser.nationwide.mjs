@@ -8,7 +8,7 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 const { chromium } = await import(pathToFileURL(path.join(process.env.QUOTES_PLAYWRIGHT_PATH, 'index.mjs')).href)
 const catalog = JSON.parse(await fs.readFile('src/features/quotes/catalog.snapshot.json', 'utf8'))
-const directory = 'src/features/quotes/evidence/nationwide'
+const directory = `src/features/quotes/evidence/${process.argv.includes('--final-review') ? 'final-review' : 'nationwide'}`
 await fs.mkdir(directory, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const cases = [], checks = [], errors = []
@@ -65,6 +65,10 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: path.join(directory, 'desktop-live.png'), fullPage: true })
   await page.locator('section[aria-label="So sánh báo giá"]').screenshot({ path: path.join(directory, 'comparison-desktop-live.png') })
+  if (process.argv.includes('--final-review')) {
+    await page.locator('form details').nth(1).screenshot({ path: path.join(directory, 'goship-1-contact-live.png') })
+    await page.getByRole('heading', { name: '3. Thông tin hàng gửi' }).locator('..').screenshot({ path: path.join(directory, 'goship-2-parcel-live.png') })
+  }
   for (const width of [375, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 })
     await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))) })
@@ -99,8 +103,13 @@ try {
     await page.route('**/api/v1/quotes', async route => {
       if (route.request().method() !== 'POST') return route.continue()
       if (scenario === 'stale') await gate
+      const value = fixture(scenario === 'stale' ? 'STALE_RESPONSE_MUST_NOT_RENDER' : 'API double for expiry', scenario === 'partial' ? 1800 : 900000)
+      if (scenario === 'ghn-error') {
+        for (const attempt of value.attempts) attempt.carrier = attempt.carrier === 'GHN' ? 'GHTK' : 'GHN'
+        value.rates[0].carrier = 'GHTK'
+      }
       return route.fulfill({ status: scenario === 'error' ? 503 : 201, contentType: 'application/json', body: JSON.stringify(scenario === 'error'
-        ? { error: { code: 'CARRIERS_UNAVAILABLE', message: 'Browser API double' } } : fixture(scenario === 'stale' ? 'STALE_RESPONSE_MUST_NOT_RENDER' : 'API double for expiry', scenario === 'partial' ? 1800 : 900000)) })
+        ? { error: { code: 'CARRIERS_UNAVAILABLE', message: 'Browser API double' } } : value) })
     })
     await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
     await page.getByRole('heading', { name: 'GHN · API double for expiry' }).waitFor()
@@ -110,6 +119,7 @@ try {
     scenario = 'stale'; gate = new Promise(resolve => { release = resolve })
     await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
     await page.getByText('Đang lấy báo giá độc lập từ GHN/GHTK').waitFor()
+    if (process.argv.includes('--final-review')) await page.screenshot({ path: path.join(directory, 'api-double-loading.png'), fullPage: true })
     await page.locator('[id="sender.address"]').fill('Đường Võ Văn Ngân, dữ liệu UI double đã đổi')
     release(); await page.getByText('Đang lấy báo giá độc lập từ GHN/GHTK').waitFor({ state: 'hidden' })
     assert.equal(await page.getByText(/STALE_RESPONSE_MUST_NOT_RENDER/).count(), 0)
@@ -117,6 +127,11 @@ try {
     scenario = 'error'; await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
     await page.getByText('Hai hãng hiện không khả dụng', { exact: true }).waitFor()
     checks.push({ name: 'API_DOUBLE: 503 is displayed without mock fallback or selectable rates', status: 'PASS' })
+    if (process.argv.includes('--final-review')) await page.screenshot({ path: path.join(directory, 'api-double-error.png'), fullPage: true })
+    scenario = 'ghn-error'; await page.getByRole('button', { name: 'Lấy báo giá mới' }).click()
+    await page.getByRole('heading', { name: 'GHTK · API double for expiry' }).waitFor()
+    assert.ok(await page.getByRole('button', { name: 'Chỉ báo giá', exact: true }).isDisabled())
+    checks.push({ name: 'API_DOUBLE: GHN timeout preserves GHTK comparison, no Booking', status: 'PASS' })
   } else {
   await page.getByLabel('Tìm tỉnh/thành gửi', { exact: true }).fill('ha noi')
   await page.locator('[id="sender.province"]').selectOption(catalog.provinces.find(p => p.name === 'Hà Nội' && p.model === 'new').code)

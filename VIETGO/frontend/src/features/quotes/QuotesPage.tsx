@@ -33,7 +33,7 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
   const errors = form.formState.errors
   const field = (name: FieldPath<QuoteInput>, label: string, type = 'text', optional = false) => {
     const error = form.getFieldState(name, form.formState).error
-    return <div key={name}><Label htmlFor={name}>{label} {optional ? '(tùy chọn)' : '*'}</Label><Input id={name} type={type}
+    return <div key={name} className="min-w-0 space-y-2"><Label htmlFor={name}>{label} {optional ? '(tùy chọn)' : '*'}</Label><Input id={name} type={type}
       step={type === 'number' ? 'any' : undefined} aria-invalid={!!error} aria-describedby={error ? `${name}-error` : undefined}
       {...form.register(name, { setValueAs: (v: unknown) => optional && (v === '' || v == null) ? null : type === 'number' ? Number(v) : v })} />
       {error && <p id={`${name}-error`} className="text-sm text-error-foreground">{error.message}</p>}</div>
@@ -72,20 +72,19 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
     {catalogQuery.isError && <Alert tone="warning" title="Chưa cập nhật được danh mục">{catalog ? 'Đang giữ bản đã xác minh gần nhất.' : 'Không có danh mục hợp lệ để chọn địa chỉ.'}<Button type="button" variant="outline" onClick={() => { void catalogQuery.refetch() }}>Tải lại danh mục</Button></Alert>}
     <form onSubmit={event => { onInvalidateSelection?.(); void form.handleSubmit(submit)(event) }} className="space-y-5" noValidate>
       <fieldset className="space-y-5">
-        {(['sender', 'receiver'] as const).map((side, index) => <Card key={side}><details open><summary className="mb-5 cursor-pointer text-lg font-semibold">{index + 1}. {side === 'sender' ? 'Người gửi' : 'Người nhận'}</summary>
-          <div className="mb-4 grid gap-4 md:grid-cols-2">{field(`${side}.name`, 'Họ tên')}{field(`${side}.phone`, 'Điện thoại', 'tel')}</div>
-          <div className="mb-4">{field(`${side}.address`, 'Số nhà, tên đường, địa chỉ chi tiết')}</div>
+        {(['sender', 'receiver'] as const).map((side, index) => <Card key={side} className="p-4 sm:p-6"><details open><summary className="cursor-pointer border-b border-border pb-4 text-lg font-semibold">{index + 1}. {side === 'sender' ? 'Người gửi' : 'Người nhận'}<span className="ml-3 inline-block text-sm font-normal text-muted-foreground">{side === 'sender' ? 'Địa chỉ lấy hàng' : 'Địa chỉ giao hàng'}</span></summary>
+          <div className="my-5 space-y-5 [&>div]:sm:grid [&>div]:sm:grid-cols-[11rem_minmax(0,1fr)] [&>div]:sm:items-center [&>div]:sm:gap-x-5 [&>div>p]:sm:col-start-2">{field(`${side}.name`, 'Họ tên')}{field(`${side}.phone`, 'Điện thoại', 'tel')}{field(`${side}.address`, 'Địa chỉ chi tiết')}</div>
           <AddressSelector side={side} catalog={catalog} value={currentInput[side] ?? {}} invalid={!!(errors[side]?.provinceCode || errors[side]?.wardCode)} onChange={location => {
             form.setValue(`${side}.provinceCode`, location.provinceCode, { shouldDirty: true, shouldValidate: true })
             form.setValue(`${side}.wardCode`, location.wardCode, { shouldDirty: true, shouldValidate: true })
           }}/>
         </details></Card>)}
         <p className="text-xs text-muted-foreground">{catalog ? `${catalog.environment} · ${catalog.provinces.filter(p => p.model === 'new').length} tỉnh/thành mới · ${catalog.wards.length.toLocaleString('vi-VN')} phường theo hai hệ địa giới · nguồn lấy ngày ${new Date(catalog.sourceFetchedAt ?? catalog.generatedAt).toLocaleString('vi-VN')}. Phạm vi danh mục không đồng nghĩa mọi tuyến đã được hãng chấp nhận.` : 'Đang tải danh mục đã xác minh…'}</p>
-        <Card><h2 className="mb-4 text-lg font-semibold">3. Thông tin hàng gửi</h2><div className="mb-5 flex flex-wrap gap-2">{['Quần áo', 'Giày dép', 'Mỹ phẩm', 'Điện tử', 'Tài liệu', 'Thực phẩm', 'Đồ dễ vỡ', 'Khác'].map(name => <Button key={name} type="button" variant="outline" onClick={() => form.setValue('parcel.description', name, { shouldDirty: true })}>{name}</Button>)}</div><div className="grid gap-4 md:grid-cols-3">
-          {field('parcel.description', 'Mô tả hàng hóa', 'text', true)}{field('parcel.weightGrams', 'Trọng lượng (g)', 'number')}
+        <Card className="p-4 sm:p-6"><h2 className="mb-5 border-b border-border pb-4 text-lg font-semibold">3. Thông tin hàng gửi</h2><p className="mb-3 text-sm font-medium">Chọn nhanh loại hàng</p><div className="mb-5 flex flex-wrap gap-2">{['Quần áo', 'Giày dép', 'Mỹ phẩm', 'Điện tử', 'Tài liệu', 'Thực phẩm', 'Đồ dễ vỡ', 'Khác'].map(name => <Button key={name} type="button" variant="outline" onClick={() => form.setValue('parcel.description', name, { shouldDirty: true })}>{name}</Button>)}</div><div className="mb-5">{field('parcel.description', 'Mô tả hàng hóa', 'text', true)}</div><div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {field('parcel.weightGrams', 'Trọng lượng (g)', 'number')}
           {field('parcel.lengthCm', 'Dài (cm)', 'number', true)}{field('parcel.widthCm', 'Rộng (cm)', 'number', true)}{field('parcel.heightCm', 'Cao (cm)', 'number', true)}
           {field('parcel.declaredValue', 'Giá trị khai báo (VND)', 'text', true)}{field('codAmount', 'COD (VND)')}
-          <div><Label htmlFor="payer">Người trả phí *</Label><Select id="payer" {...form.register('payer')}><option value="SHOP">Người gửi</option><option value="RECEIVER">Người nhận</option></Select>{errors.payer && <p role="alert">{errors.payer.message}</p>}</div>
+          <div className="space-y-2"><Label htmlFor="payer">Người trả phí *</Label><Select id="payer" {...form.register('payer')}><option value="SHOP">Người gửi</option><option value="RECEIVER">Người nhận</option></Select>{errors.payer && <p role="alert">{errors.payer.message}</p>}</div>
         </div><h3 className="my-4 font-semibold">Mặt hàng (tùy chọn)</h3><div className="space-y-3">{items.fields.map((item, index) => <div key={item.id} className="grid gap-3 md:grid-cols-5">
           {field(`parcel.items.${index}.name`, 'Tên mặt hàng')}{field(`parcel.items.${index}.quantity`, 'Số lượng', 'number')}
           {field(`parcel.items.${index}.price`, 'Giá (VND)', 'text', true)}{field(`parcel.items.${index}.code`, 'Mã hàng', 'text', true)}

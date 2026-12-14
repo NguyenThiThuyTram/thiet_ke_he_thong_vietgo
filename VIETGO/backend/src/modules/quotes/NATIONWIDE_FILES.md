@@ -1,15 +1,17 @@
 # File inventory
 
-Base: origin/main 17236cd7d2ecf2e53c1ecd7d49ef8005ce012d2d.
+Base: origin/main17236cd; includes PR11 initial implementation and final review.
 
-Only the two Quotes directories are changed. No shared source files or physical file deletions. A = added; M = modified. Removed dead logic remains visible in the source diff.
+Only backend/src/modules/quotes and frontend/src/features/quotes changed. No shared source, no physical file deletions. A=added, M=modified. UI/catalog changes and final-review evidence are explained in [FINAL_REVIEW.md](./FINAL_REVIEW.md); initial implementation in [NATIONWIDE_HANDOVER.md](./NATIONWIDE_HANDOVER.md). Historical evidence is retained.
 
 | Status | File |
 | --- | --- |
 | M | `VIETGO/backend/src/modules/quotes/ACCEPTANCE.md` |
 | M | `VIETGO/backend/src/modules/quotes/FINAL_HANDOVER.md` |
+| A | `VIETGO/backend/src/modules/quotes/FINAL_REVIEW.md` |
 | M | `VIETGO/backend/src/modules/quotes/HANDOVER.md` |
 | M | `VIETGO/backend/src/modules/quotes/LIVE_SETUP.md` |
+| A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_FILES.md` |
 | A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_HANDOVER.md` |
 | A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_PR_DESCRIPTION.md` |
 | A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_RUNBOOK.md` |
@@ -23,10 +25,19 @@ Only the two Quotes directories are changed. No shared source files or physical 
 | A | `VIETGO/backend/src/modules/quotes/catalog/live-proof.mts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/production.env.example` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/quote-address-policy.ts` |
+| A | `VIETGO/backend/src/modules/quotes/catalog/review-ghtk.mts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/sync.mts` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/tsconfig.tools.json` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/verified-production-overlay.json` |
 | A | `VIETGO/backend/src/modules/quotes/catalog/verify-ghtk-central.mts` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-backend.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-baseline.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-booking-branch.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-booking-main.txt` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-carrier-responses.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-ghtk.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-postgres.json` |
+| A | `VIETGO/backend/src/modules/quotes/evidence/final-review-validation.json` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-backend-final.txt` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-backend-first.txt` |
 | A | `VIETGO/backend/src/modules/quotes/evidence/nationwide-booking.txt` |
@@ -55,6 +66,20 @@ Only the two Quotes directories are changed. No shared source files or physical 
 | A | `VIETGO/frontend/src/features/quotes/address-catalog.ts` |
 | A | `VIETGO/frontend/src/features/quotes/browser.nationwide.mjs` |
 | A | `VIETGO/frontend/src/features/quotes/catalog.snapshot.json` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review-build.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review-frontend.txt` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/api-double-error.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/api-double-loading.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/central-partial-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/comparison-desktop-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/desktop-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/goship-1-contact-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/goship-2-parcel-live.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/live-1440.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/live-375.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/live-768.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/mock-expired.png` |
+| A | `VIETGO/frontend/src/features/quotes/evidence/final-review/ui-results.json` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-build-final.txt` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-build.txt` |
 | A | `VIETGO/frontend/src/features/quotes/evidence/nationwide-frontend-final.txt` |
@@ -72,4 +97,3 @@ Only the two Quotes directories are changed. No shared source files or physical 
 | M | `VIETGO/frontend/src/features/quotes/quotes.test.tsx` |
 | M | `VIETGO/frontend/src/features/quotes/schema.ts` |
 | M | `VIETGO/frontend/src/features/quotes/service.test.ts` |
-| A | `VIETGO/backend/src/modules/quotes/NATIONWIDE_FILES.md` |

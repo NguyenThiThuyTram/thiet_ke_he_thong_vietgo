@@ -1,0 +1,183 @@
+✔ audit upgrades both a plain error and null without losing earlier verification results (5.9684ms)
+✔ carrier outcomes only confirm SUCCESS with a code and retain fees only when valid (1.8518ms)
+▶ Shipment HTTP integration on PostgreSQL 16
+  ✖ HTTP auth, ownership, validation and not-found responses (268.0202ms)
+  ✖ new SUCCESS commits PENDING before carrier and replays after expiry without another attempt (42.7411ms)
+  ✖ guards and mappers for USER/ADMIN detail and filtered, paged lists including legacy rows (99.9327ms)
+  ✖ rate validity and one booking per Rate under simultaneous different keys (66.4842ms)
+  ✖ simultaneous first requests with the same UUID share one shipment, attempt and carrier call (86.0697ms)
+  ✖ new/replayed FAILED, timeout/ambiguous UNKNOWN, and unavailable adapter fail closed (32.8721ms)
+  ✖ PENDING first response and replay remain 202 before threshold, then recover exactly once (26.3597ms)
+  ✖ live PENDING over 30s is protected while replays, recovery, and carrier completion race (88738.8811ms)
+✖ Shipment HTTP integration on PostgreSQL 16 (90020.0575ms)
+✖ backend restart after interrupted dispatch reconciles existing rows without sending again (10072.8423ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 2
+ℹ fail 8
+ℹ cancelled 2
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 103668.0673
+
+✖ failing tests:
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:2094
+✖ HTTP auth, ownership, validation and not-found responses (268.0202ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"77c65a68-b09e-4987-b63f-48069e52bac1"}}
+  
+  503 !== 403
+  
+      at json (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async expectError (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:37:19)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:64:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:50:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 403,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:3591
+✖ new SUCCESS commits PENDING before carrier and replays after expiry without another attempt (42.7411ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"4ef99733-2080-4d43-a3db-5fc687a51733"}}
+  
+  503 !== 201
+  
+      at json (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:82:20)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:69:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:5691
+✖ guards and mappers for USER/ADMIN detail and filtered, paged lists including legacy rows (99.9327ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"3a547b8f-9f09-4579-8e17-5e1717a24269"}}
+  
+  503 !== 201
+  
+      at json (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:110:19)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:105:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:7675
+✖ rate validity and one booking per Rate under simultaneous different keys (66.4842ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"cd102ed0-5f21-4c05-aaae-0b799c3bee1d"}}
+  
+  503 !== 422
+  
+      at json (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async expectError (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:37:19)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:142:7)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:139:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 422,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:8737
+✖ simultaneous first requests with the same UUID share one shipment, attempt and carrier call (86.0697ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:161:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:156:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:9426
+✖ new/replayed FAILED, timeout/ambiguous UNKNOWN, and unavailable adapter fail closed (32.8721ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"70618dbf-86cf-4af8-8661-a61e87ad2291"}}
+  
+  503 !== 200
+  
+      at json (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:183:23)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:169:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:10515
+✖ PENDING first response and replay remain 202 before threshold, then recover exactly once (26.3597ms)
+  AssertionError [ERR_ASSERTION]: {"error":{"code":"BOOKING_UNAVAILABLE","message":"Yêu cầu không thể hoàn tất","details":[],"requestId":"86c24b7f-1bf5-423f-ad9d-ec1253bfde47"}}
+  
+  503 !== 202
+  
+      at json (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:32:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:202:21)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async TestContext.<anonymous> (<main-checkout>\VIETGO\backend\src\modules\shipments\tests\shipments.integration.test.ts:195:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 503,
+    expected: 202,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:11793
+✖ live PENDING over 30s is protected while replays, recovery, and carrier completion race (88738.8811ms)
+  'test did not finish before its parent and was cancelled'
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:1:1821
+✖ Shipment HTTP integration on PostgreSQL 16 (90020.0575ms)
+  'test timed out after 90000ms'
+
+test at src\modules\shipments\tests\shipments.integration.test.ts:2:568
+✖ backend restart after interrupted dispatch reconciles existing rows without sending again (10072.8423ms)
+  'test could not be started because its parent finished'

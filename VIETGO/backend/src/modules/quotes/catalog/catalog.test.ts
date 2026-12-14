@@ -40,9 +40,32 @@ test('compilation preserves reviewed GHTK names and RepeatBox aliases only by ex
   assert.equal(compiled.addresses.some(a => a.wardCode === 'old-w'), true);
   const sandbox = snapshot(); sandbox.environment = 'SANDBOX';
   assert.equal(compileCatalog(sandbox, previous()).nationwide.wards[0].ghtk, undefined);
+  assert.equal(compileCatalog(sandbox, previous()).addresses.some(a => a.wardCode === 'old-w'), false);
   const serialized = JSON.stringify(publicCatalog(compiled.nationwide));
   assert.equal(/pickAddressId|addressSha256|Token|carrierId|wardId|districtId/.test(serialized), false);
 });
+test('profile mismatch fails each carrier closed, including sandbox versus production GHTK', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vietgo-catalog-test-')), path = join(directory, 'catalog.json');
+  const contact = { name: 'Test', phone: '0900000001', address: 'Test street', provinceCode: 'p', wardCode: 'w' };
+  const input: NormalizedRateRequest = { sender: contact, receiver: contact, payer: 'SHOP', codAmountVnd: '0', parcel: { description: '', weightGrams: 500, lengthCm: null, widthCm: null, heightCm: null, declaredValueVnd: null, items: [] } };
+  try {
+    for (const environment of ['PRODUCTION', 'SANDBOX'] as const) {
+      const source = snapshot(); source.environment = environment;
+      writeFileSync(path, JSON.stringify(compileCatalog(source, previous())));
+      const policy = new QuoteAddressPolicy({ carrierQuoteCatalogPath: path, ghnToken: 'synthetic', ghnShopId: '1', ghtkToken: 'synthetic',
+        ghnBaseUrl: environment === 'PRODUCTION' ? 'https://dev-online-gateway.ghn.vn' : 'https://online-gateway.ghn.vn',
+        ghtkBaseUrl: environment === 'PRODUCTION' ? 'https://services-staging.ghtklab.com' : 'https://services.giaohangtietkiem.vn' } as EnvService);
+      assert.equal(policy.preflight('GHN', input)?.errorCode, 'CARRIER_CONFIG_ERROR');
+      assert.equal(policy.preflight('GHTK', input)?.errorCode, 'CARRIER_CONFIG_ERROR');
+    }
+    writeFileSync(path, JSON.stringify(compileCatalog(snapshot(), previous())));
+    const hybrid = new QuoteAddressPolicy({ carrierQuoteCatalogPath: path, ghnToken: 'synthetic', ghnShopId: '1', ghtkToken: 'synthetic',
+      ghnBaseUrl: 'https://dev-online-gateway.ghn.vn', ghtkBaseUrl: 'https://services.giaohangtietkiem.vn' } as EnvService);
+    assert.equal(hybrid.preflight('GHN', input)?.errorCode, 'CARRIER_CONFIG_ERROR');
+    assert.equal(hybrid.preflight('GHTK', input), undefined);
+  } finally { clean(directory); }
+});
+
 test('failed catalogue publication restores last-known-good pair and rejects empty snapshots', () => {
   const directory = mkdtempSync(join(tmpdir(), 'vietgo-catalog-test-')), backend = join(directory, 'backend.json'), frontend = join(directory, 'public.json');
   try {

@@ -1,3 +1,5 @@
+> Current PR #11 final review (2026-12-14): [FINAL_REVIEW.md](./FINAL_REVIEW.md). Backend87/87, frontend64/64; Booking main/branch both2pass8fail2cancelled; Goship references now reviewed; GHTK mappings remain3/15301. The material below records earlier milestones.
+
 # Quotes toàn quốc và giao diện so sánh — bàn giao 14/12/2026
 
 Nhánh `feature/quotes-nationwide-goship`, tạo từ `origin/main=17236cd7d2ecf2e53c1ecd7d49ef8005ce012d2d`. PR10 đã merge; không tiếp tục sửa nhánh PR10. Fetch lại ngày14/12: main/Giangb2efb07 không đổi, không có branch tracking mới trong refs origin truy cập được. Không sửa cấu hình/adapter/schema/OpenAPI/Auth/Booking/Tracking/Router dùng chung.

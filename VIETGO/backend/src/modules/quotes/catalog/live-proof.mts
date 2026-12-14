@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 
 type Case = { name: string; quoteId: string; trace: string; input: { parcel: { weightGrams: number }; payer: string; codAmount: string }; attempts: { carrier: string; status: string; errorCode: string | null }[]; rates: { id: string; carrier: string; totalFee: string | null; serviceFee: string | null }[] };
 const browser = JSON.parse(readFileSync('../frontend/src/features/quotes/evidence/nationwide/live-results.json', 'utf8')) as { cases: Case[] };
-const uiFile = '../frontend/src/features/quotes/evidence/nationwide/ui-results.json';
+const review = process.argv.includes('--final-review');
+const uiFile = `../frontend/src/features/quotes/evidence/${review ? 'final-review' : 'nationwide'}/ui-results.json`;
 if (existsSync(uiFile)) {
   const ui = JSON.parse(readFileSync(uiFile, 'utf8')) as { cases: Case[] };
   browser.cases.push(...ui.cases.filter(c => !browser.cases.some(existing => existing.quoteId === c.quoteId)));
@@ -43,7 +44,8 @@ try {
   }
   const proof = { checkedAt: new Date().toISOString(), environment: 'PRODUCTION_CARRIER_RESPONSES_HTTP_POST_GET_UI_LOCAL_POSTGRESQL', readOnly: true,
     cases, matched: cases.length, productionOrdersCreated: 0, sensitiveFieldsSelected: false };
-  writeFileSync('src/modules/quotes/evidence/nationwide-postgres.json', JSON.stringify(proof, null, 2));
-  writeFileSync('src/modules/quotes/evidence/nationwide-carrier-responses.json', JSON.stringify(responses.filter(r => browser.cases.some(c => c.trace === r.tag)), null, 2));
+  const prefix = review ? 'final-review' : 'nationwide';
+  writeFileSync(`src/modules/quotes/evidence/${prefix}-postgres.json`, JSON.stringify(proof, null, 2));
+  writeFileSync(`src/modules/quotes/evidence/${prefix}-carrier-responses.json`, JSON.stringify(responses.filter(r => browser.cases.some(c => c.trace === r.tag)), null, 2));
   console.log(JSON.stringify({ matchedCases: cases.length, carrierPostGetUiDatabaseMatch: true, productionOrdersCreated: 0 })); await db.query('ROLLBACK');
 } finally { await db.end(); }

@@ -1,5 +1,9 @@
 # Quotes: nationwide carrier catalogue and comparison UI
 
+## Final review 14/12/2026
+
+Đã đối chiếu đủ ba ảnh Goship mới gửi, chỉnh contact label/input, section spacing và nhóm hàng. Backend **87/87**, frontend **64/64**, typecheck/build/lint feature đạt; Chrome2 live +9 checks. Booking main gốc và PR cùng2pass/8fail/2cancelled, chứng minh baseline main. GHTK8 GET có kiểm soát: Level4 có quyền nhưng cả4 fee payload delivery=false; mở rộng0, không publish mapping đoán. Siết alias/host Sandbox fail-closed, giữ Production live. [Bàn giao review + bảng đối chiếu ảnh + log baseline](./FINAL_REVIEW.md), [ảnh mới](../../../../frontend/src/features/quotes/evidence/final-review/desktop-live.png). Các số86/86 và ảnh cũ bên dưới là log trước final review.
+
 Base main17236cd, head feature/quotes-nationwide-goship. PR10 đã merge; PR này tiếp tục module hiện hữu, không viết lại hoặc sửa shared config/adapter/schema/OpenAPI/Router/Auth/Booking/Tracking.
 
 ## Phạm vi
@@ -33,7 +37,7 @@ GHTK total giữ fee.fee ở pro-shape, không cộng extFees; phí/ETA thiếu 
 
 ## Giới hạn / cần review trước tích hợp
 
-- Ba ảnh Goship chưa có trong attachment; bố cục theo mô tả, chưa thể nghiệm thu độ sát ảnh.
+- Ba ảnh Goship đã được cung cấp và đối chiếu trong FINAL_REVIEW.md; không thêm chức năng Booking/parser/dữ liệu giả để sao chép ảnh.
 - GHTK chưa có master-data toàn quốc được cấp quyền; không suy ra mapping từ tên. Sandbox national inventory chưa chạy; không dùng Production IDs cho Sandbox.
 - Main đanghybrid GHN Sandbox/GHTK Production; demo này có profile Production riêng. Trâm cần chốt catalog v2/profile trước áp vào luồng main. Catalog array cũ không được tự đoán thành v2. Không tự đổi global config.
 - Phân loại401/403 carrier chi tiết cần Trâm duyệt shared error mapping; adapter hiện gộp một số lỗi vào CARRIER_ERROR. Phone policy hiện chỉ mobile VN, số bàn cần thống nhất nếu mở rộng.

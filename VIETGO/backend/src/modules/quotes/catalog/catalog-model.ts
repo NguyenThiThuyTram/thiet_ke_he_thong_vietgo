@@ -43,7 +43,7 @@ export function compileCatalog(snapshot: NationwideSnapshot, previous: QuoteCata
       ...(w.ghtk ? { ghtk: w.ghtk } : {}) };
   });
   // Preserve existing RepeatBox/quote IDs as aliases in this single compiled catalogue.
-  const aliases = previous.addresses.filter(old => snapshot.wards.some(w => same(w.ghn, old.ghn)));
+  const aliases = snapshot.environment === 'PRODUCTION' ? previous.addresses.filter(old => snapshot.wards.some(w => same(w.ghn, old.ghn))) : [];
   snapshot.aliases = aliases.map(old => { const target = snapshot.wards.find(w => same(w.ghn, old.ghn))!;
     return { provinceCode: old.provinceCode, wardCode: old.wardCode, targetProvinceCode: target.provinceCode, targetWardCode: target.code }; });
   return { ...previous, addresses: [...addresses, ...aliases.filter(a => !addresses.some(n => n.provinceCode === a.provinceCode && n.wardCode === a.wardCode))], nationwide: snapshot };
