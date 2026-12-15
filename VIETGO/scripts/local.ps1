@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('backend', 'frontend', 'database', 'db-status', 'check', 'status')]
+  [ValidateSet('backend', 'frontend', 'database', 'db-status', 'sync-sandbox', 'check', 'status')]
   [string]$Service
 )
 
@@ -36,6 +36,10 @@ switch ($Service) {
   'db-status' {
     Push-Location (Join-Path $repoRoot 'backend')
     try { & npm.cmd run db:status } finally { Pop-Location }
+  }
+  'sync-sandbox' {
+    Push-Location (Join-Path $repoRoot 'backend')
+    try { & node src/modules/quotes/catalog/sync-sandbox.mjs } finally { Pop-Location }
   }
   'check' {
     Push-Location (Join-Path $repoRoot 'backend')
