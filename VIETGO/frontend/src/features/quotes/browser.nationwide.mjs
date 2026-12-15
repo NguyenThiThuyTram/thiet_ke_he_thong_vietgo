@@ -7,10 +7,11 @@ import console from 'node:console'
 import { randomUUID, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 const { chromium } = await import(pathToFileURL(path.join(process.env.QUOTES_PLAYWRIGHT_PATH, 'index.mjs')).href)
-const catalog = JSON.parse(await fs.readFile('src/features/quotes/catalog.snapshot.json', 'utf8'))
+const hybrid = process.argv.includes('--hybrid')
+const catalog = JSON.parse(await fs.readFile(`src/features/quotes/${hybrid ? 'hybrid.snapshot' : 'catalog.snapshot'}.json`, 'utf8'))
 const closeUc01 = process.argv.includes('--close-uc01')
 const implementation = process.argv.includes('--implementation') || closeUc01
-const directory = `src/features/quotes/evidence/${closeUc01 ? 'uc01-close' : implementation ? 'implementation' : process.argv.includes('--final-review') ? 'final-review' : 'nationwide'}`
+const directory = `src/features/quotes/evidence/${hybrid ? 'hybrid' : closeUc01 ? 'uc01-close' : implementation ? 'implementation' : process.argv.includes('--final-review') ? 'final-review' : 'nationwide'}`
 await fs.mkdir(directory, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const cases = [], checks = [], errors = []
@@ -102,8 +103,8 @@ try {
       await page.locator('[id="parcel.widthCm"]').fill('15'); await page.locator('[id="parcel.heightCm"]').fill('10')
       await page.locator('[id="parcel.description"]').fill('Quần áo')
     }
-    await location('sender', 'Đà Nẵng', 'Phường Hải Châu', 'Đường Trần Phú')
-    await location('receiver', 'Đà Nẵng', 'Phường Hải Châu', 'Đường Trần Phú')
+    await location('sender', 'Đà Nẵng', 'Phường Hải Châu', hybrid ? '2 Trần Phú' : 'Đường Trần Phú')
+    await location('receiver', 'Đà Nẵng', 'Phường Hải Châu', hybrid ? '2 Trần Phú' : 'Đường Trần Phú')
     const partial = await quote('central-live-screenshot')
     assert.equal(partial.value.attempts.find(a => a.carrier === 'GHTK').status, 'NO_SERVICE')
     await page.locator('section[aria-label="So sánh báo giá"]').screenshot({ path: path.join(directory, 'central-partial-live.png') })
@@ -221,7 +222,7 @@ try {
   }
   checks.push({ name: 'direct Booking for both carriers denied by backend before dispatch', status: 'PASS' })
   assert.deepEqual(errors, [])
-  const proof = { checkedAt: new Date().toISOString(), environment: uiOnly ? 'REAL_AUTH_LIVE_SCREENSHOTS_PLUS_EXPLICIT_API_DOUBLE_SCENARIOS' : 'PRODUCTION_QUOTES_REAL_AUTH_AND_POSTGRESQL', catalogVersion: catalog.generatedAt,
+  const proof = { checkedAt: new Date().toISOString(), environment: hybrid ? 'GHN_SANDBOX_GHTK_PRODUCTION_REAL_AUTH_DB_UI_PLUS_EXPLICIT_API_DOUBLES' : uiOnly ? 'REAL_AUTH_LIVE_SCREENSHOTS_PLUS_EXPLICIT_API_DOUBLE_SCENARIOS' : 'PRODUCTION_QUOTES_REAL_AUTH_AND_POSTGRESQL', catalogVersion: catalog.generatedAt,
     cases, checks, consoleErrors: errors, shipmentOperationsAllowed: false, productionOrdersCreated: 0, noJwtBroker: true,
     sourcePublicStreets: ['GHN/GHTK verified public Thủ Đức route', 'https://datafiles.hanoi.gov.vn/gov-hni/6249/VanBan/2026/1/29/KH-47-2026.pdf', 'https://cttdt.danangportal.gov.vn/vi/web/dng/w/dau-tu-xay-dung-cong-vien-tai-khu-dat-so-2-tran-phu-phuong-hai-chau'] }
   await fs.writeFile(path.join(directory, uiOnly ? 'ui-results.json' : 'live-results.json'), JSON.stringify(proof, null, 2))

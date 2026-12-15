@@ -5,6 +5,7 @@ export type District = { code: string; provinceCode: string; name: string; carri
 export type Ward = { code: string; provinceCode: string; districtCode?: string; name: string; supportType?: number;
   ghn: { wardId: number } | { districtId: number; wardCode: string }; ghtk?: { province: string; district?: string; ward: string; streets?: string[] } };
 export type NationwideSnapshot = { version: 2; environment: 'PRODUCTION' | 'SANDBOX'; generatedAt: string;
+  carrierEnvironments?: { GHN: 'PRODUCTION' | 'SANDBOX'; GHTK: 'PRODUCTION' | 'SANDBOX' };
   source: string; sourceModel: string; sourceFetchedAt?: string; provinces: Province[]; districts: District[]; wards: Ward[]; unresolvedLegacyDistricts?: string[];
   aliases?: Array<{ provinceCode: string; wardCode: string; targetProvinceCode: string; targetWardCode: string }> };
 export type NationwideCatalog = QuoteCatalog & { nationwide: NationwideSnapshot };
@@ -13,6 +14,7 @@ export function validateSnapshot(s: NationwideSnapshot): NationwideSnapshot {
   if (s?.version !== 2 || !['PRODUCTION', 'SANDBOX'].includes(s.environment) || !Number.isFinite(Date.parse(s.generatedAt))
     || !s.source?.startsWith('https://developer.ghn.') || !s.provinces?.length || !s.wards?.length || !Array.isArray(s.districts)) throw new Error('INVALID_CATALOG');
   const all = new Set<string>(), provinces = new Map(s.provinces.map(p => [p.code, p])), districts = new Map(s.districts.map(d => [d.code, d]));
+  if (s.carrierEnvironments && (s.carrierEnvironments.GHN !== s.environment || !['PRODUCTION', 'SANDBOX'].includes(s.carrierEnvironments.GHTK))) throw new Error('INVALID_CARRIER_PROFILE');
   for (const item of [...s.provinces, ...s.districts, ...s.wards]) {
     if (!item.code || item.code.length > 40 || !item.name?.trim() || item.name === 'undefined' || all.has(item.code)) throw new Error('DUPLICATE_OR_EMPTY_CATALOG_ENTRY');
     all.add(item.code);
@@ -53,6 +55,7 @@ export function compileCatalog(snapshot: NationwideSnapshot, previous: QuoteCata
 export function publicCatalog(snapshot: NationwideSnapshot) {
   validateSnapshot(snapshot);
   return { version: 2, environment: snapshot.environment, generatedAt: snapshot.generatedAt, source: snapshot.source, sourceModel: snapshot.sourceModel,
+    ...(snapshot.carrierEnvironments ? { carrierEnvironments: snapshot.carrierEnvironments } : {}),
     sourceFetchedAt: snapshot.sourceFetchedAt,
     aliases: (snapshot.aliases ?? []).map(a => ({ provinceCode: a.provinceCode, wardCode: a.wardCode, targetProvinceCode: a.targetProvinceCode, targetWardCode: a.targetWardCode })),
     unresolvedLegacyDistricts: snapshot.unresolvedLegacyDistricts ?? [],

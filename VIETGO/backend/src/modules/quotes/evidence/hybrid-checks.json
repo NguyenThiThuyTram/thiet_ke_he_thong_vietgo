@@ -1,0 +1,27 @@
+{
+  "checkedAt": "2026-12-15T10:42:30.860Z",
+  "node": "24.24.0",
+  "backendScopedTests": {
+    "passed": 38,
+    "failed": 0
+  },
+  "frontendScopedTests": {
+    "passed": 48,
+    "failed": 0
+  },
+  "backendTypecheckBuildExit": 0,
+  "toolsTypecheckExit": 0,
+  "frontendTypecheckExit": 0,
+  "frontendHybridBuildExit": 0,
+  "frontendFeatureLintExit": 0,
+  "backendLint": "No backend lint script configured",
+  "chrome": {
+    "live": 2,
+    "apiDoubleChecks": 9,
+    "consoleErrors": 0
+  },
+  "liveProofExit": 0,
+  "mainAncestor": "d1c19fa65d4434728b63b026ab069539e9688c48",
+  "bookingTestsRun": false,
+  "ordersCreated": 0
+}

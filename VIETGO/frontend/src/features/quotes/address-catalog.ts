@@ -1,6 +1,7 @@
 import { z } from 'zod'
 const named = z.object({ code: z.string().min(1).max(40), name: z.string().min(1) })
 export const addressCatalogSchema = z.object({ version: z.literal(2), environment: z.enum(['PRODUCTION', 'SANDBOX']), generatedAt: z.iso.datetime(), source: z.url(), sourceModel: z.string(),
+  carrierEnvironments: z.object({ GHN: z.enum(['PRODUCTION', 'SANDBOX']), GHTK: z.enum(['PRODUCTION', 'SANDBOX']) }).optional(),
   sourceFetchedAt: z.iso.datetime().optional(),
   provinces: z.array(named.extend({ model: z.enum(['new', 'legacy']) })).min(1),
   districts: z.array(named.extend({ provinceCode: z.string(), unavailable: z.boolean().optional() })),
@@ -36,7 +37,8 @@ export function loadAddressCatalog(refresh = false): Promise<AddressCatalog> {
   if (!refresh && cached) return Promise.resolve(cached)
   if (pending) return pending
   const configured = import.meta.env.VITE_QUOTE_ADDRESS_CATALOG_URL as string | undefined
-  const url = configured ? new URL(configured, window.location.origin) : new URL('./catalog.snapshot.json', import.meta.url)
+  const builtin = import.meta.env.VITE_QUOTES_PROFILE === 'hybrid' ? new URL('./hybrid.snapshot.json', import.meta.url) : new URL('./catalog.snapshot.json', import.meta.url)
+  const url = configured ? new URL(configured, window.location.origin) : builtin
   if (configured && (url.origin !== window.location.origin || url.username || url.password || url.search || url.hash)) return Promise.reject(new Error('Danh mục phải thuộc cùng website, không chứa credential'))
   pending = fetch(url, { cache: refresh ? 'reload' : 'default', credentials: 'omit', redirect: 'error' })
     .then(async response => { if (!response.ok) throw new Error('Không tải được danh mục địa chỉ'); const value = addressCatalogSchema.parse(await response.json()); cached = value; return value })

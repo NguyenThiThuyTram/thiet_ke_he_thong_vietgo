@@ -6,6 +6,16 @@ import { addressCatalogSchema, searchText } from './address-catalog'
 import { testCatalog } from './address-catalog.test-data'
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
+it('retains mixed carrier environments and disables legacy mode without verified legacy data', () => {
+  const catalog = { ...testCatalog, environment: 'SANDBOX', carrierEnvironments: { GHN: 'SANDBOX', GHTK: 'PRODUCTION' },
+    provinces: testCatalog.provinces.filter(p => p.model !== 'legacy'), districts: [],
+    wards: testCatalog.wards.filter(w => !w.code.startsWith('old-')) }
+  const parsed = addressCatalogSchema.parse(catalog)
+  expect(parsed.carrierEnvironments).toEqual({ GHN: 'SANDBOX', GHTK: 'PRODUCTION' })
+  render(<AddressSelector side="sender" catalog={parsed} value={{ provinceCode: '', wardCode: '' }} onChange={vi.fn()}/>)
+  expect(document.querySelector('option[value="legacy"]')).toBeDisabled()
+})
+
 function Selector() {
   const [value, set] = useState({ provinceCode: '79', wardCode: '26734' })
   return <><AddressSelector side="sender" catalog={testCatalog} value={value} onChange={set}/><output data-testid="value">{JSON.stringify(value)}</output></>
