@@ -1,0 +1,80 @@
+[
+  {
+    "at": "2026-12-14T15:00:31.540Z",
+    "tag": "2c1aa04f-09cc-4d96-be2f-a036b5341c3a",
+    "carrier": "GHN",
+    "path": "/shiip/public-api/v2/shipping-order/fee",
+    "environment": "PRODUCTION",
+    "total": 21001,
+    "baseFee": 21001,
+    "insurance": 0,
+    "delivery": null,
+    "extraFees": null
+  },
+  {
+    "at": "2026-12-14T15:00:33.308Z",
+    "tag": "2c1aa04f-09cc-4d96-be2f-a036b5341c3a",
+    "carrier": "GHTK",
+    "path": "/services/shipment/fee",
+    "environment": "PRODUCTION",
+    "total": 23210,
+    "baseFee": 22000,
+    "insurance": 0,
+    "delivery": true,
+    "extraFees": [
+      1210
+    ]
+  },
+  {
+    "at": "2026-12-14T15:00:34.717Z",
+    "tag": "3acb9089-e307-49ec-8cac-239a937ff109",
+    "carrier": "GHN",
+    "path": "/shiip/public-api/v2/shipping-order/fee",
+    "environment": "PRODUCTION",
+    "total": 46503,
+    "baseFee": 46503,
+    "insurance": 0,
+    "delivery": null,
+    "extraFees": null
+  },
+  {
+    "at": "2026-12-14T15:00:36.283Z",
+    "tag": "3acb9089-e307-49ec-8cac-239a937ff109",
+    "carrier": "GHTK",
+    "path": "/services/shipment/fee",
+    "environment": "PRODUCTION",
+    "total": 31650,
+    "baseFee": 30000,
+    "insurance": 0,
+    "delivery": true,
+    "extraFees": [
+      1650
+    ]
+  },
+  {
+    "at": "2026-12-14T15:00:37.052Z",
+    "tag": "c2d2fa5c-6bf5-41e2-97e1-5b5d63d8bb76",
+    "carrier": "GHN",
+    "path": "/shiip/public-api/v2/shipping-order/fee",
+    "environment": "PRODUCTION",
+    "total": 15501,
+    "baseFee": 15501,
+    "insurance": 0,
+    "delivery": null,
+    "extraFees": null
+  },
+  {
+    "at": "2026-12-14T15:00:37.417Z",
+    "tag": "c2d2fa5c-6bf5-41e2-97e1-5b5d63d8bb76",
+    "carrier": "GHTK",
+    "path": "/services/shipment/fee",
+    "environment": "PRODUCTION",
+    "total": 31650,
+    "baseFee": 30000,
+    "insurance": 0,
+    "delivery": false,
+    "extraFees": [
+      1650
+    ]
+  }
+]

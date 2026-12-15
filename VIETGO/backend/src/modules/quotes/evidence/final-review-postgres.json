@@ -1,0 +1,342 @@
+{
+  "checkedAt": "2026-12-14T12:43:58.090Z",
+  "environment": "PRODUCTION_CARRIER_RESPONSES_HTTP_POST_GET_UI_LOCAL_POSTGRESQL",
+  "readOnly": true,
+  "cases": [
+    {
+      "name": "south-intracity-500g",
+      "quoteId": "12",
+      "rates": [
+        {
+          "id": "21",
+          "carrier": "GHN",
+          "totalFee": "21001",
+          "serviceFee": null,
+          "expiryWithin15Minutes": true
+        },
+        {
+          "id": "22",
+          "carrier": "GHTK",
+          "totalFee": "23210",
+          "serviceFee": "0",
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "north-intracity-500g",
+      "quoteId": "13",
+      "rates": [
+        {
+          "id": "23",
+          "carrier": "GHN",
+          "totalFee": "21001",
+          "serviceFee": null,
+          "expiryWithin15Minutes": true
+        },
+        {
+          "id": "24",
+          "carrier": "GHTK",
+          "totalFee": "23210",
+          "serviceFee": "0",
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "central-intracity-ghtk-unverified",
+      "quoteId": "14",
+      "rates": [
+        {
+          "id": "25",
+          "carrier": "GHN",
+          "totalFee": "15501",
+          "serviceFee": null,
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "FAILED",
+          "errorCode": "CARRIER_MAPPING_MISSING",
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "south-to-north",
+      "quoteId": "15",
+      "rates": [
+        {
+          "id": "26",
+          "carrier": "GHN",
+          "totalFee": "34000",
+          "serviceFee": null,
+          "expiryWithin15Minutes": true
+        },
+        {
+          "id": "27",
+          "carrier": "GHTK",
+          "totalFee": "28485",
+          "serviceFee": "0",
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "south-to-tran-bien",
+      "quoteId": "16",
+      "rates": [
+        {
+          "id": "28",
+          "carrier": "GHN",
+          "totalFee": "31501",
+          "serviceFee": null,
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "NO_SERVICE",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "heavy-20kg",
+      "quoteId": "17",
+      "rates": [
+        {
+          "id": "29",
+          "carrier": "GHTK",
+          "totalFee": "112885",
+          "serviceFee": "0",
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "FAILED",
+          "errorCode": "CARRIER_UNSUPPORTED_PARCEL",
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 20000,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "cod-receiver-1kg",
+      "quoteId": "18",
+      "rates": [
+        {
+          "id": "30",
+          "carrier": "GHN",
+          "totalFee": "21001",
+          "serviceFee": null,
+          "expiryWithin15Minutes": true
+        },
+        {
+          "id": "31",
+          "carrier": "GHTK",
+          "totalFee": "23210",
+          "serviceFee": "0",
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 1000,
+        "payer": "RECEIVER",
+        "cod_amount": "100000"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "south-intracity-500g",
+      "quoteId": "27",
+      "rates": [
+        {
+          "id": "46",
+          "carrier": "GHN",
+          "totalFee": "21001",
+          "serviceFee": null,
+          "expiryWithin15Minutes": true
+        },
+        {
+          "id": "47",
+          "carrier": "GHTK",
+          "totalFee": "23210",
+          "serviceFee": "0",
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "central-live-screenshot",
+      "quoteId": "28",
+      "rates": [
+        {
+          "id": "48",
+          "carrier": "GHN",
+          "totalFee": "15501",
+          "serviceFee": null,
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "FAILED",
+          "errorCode": "CARRIER_MAPPING_MISSING",
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    }
+  ],
+  "matched": 9,
+  "productionOrdersCreated": 0,
+  "sensitiveFieldsSelected": false
+}

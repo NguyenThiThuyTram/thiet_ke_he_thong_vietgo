@@ -1,0 +1,61 @@
+{
+  "checkedAt": "2026-12-14T12:44:49.790Z",
+  "node": "v24.24.0",
+  "backend": {
+    "tests": 87,
+    "pass": 87,
+    "fail": 0,
+    "skip": 0,
+    "typecheckExit": 0,
+    "toolsTypecheckExit": 0,
+    "buildExit": 0,
+    "lint": "not configured in backend package"
+  },
+  "frontend": {
+    "tests": 64,
+    "pass": 64,
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "quotesLintExit": 0,
+    "viteLargeBundleWarning": true
+  },
+  "chrome": {
+    "liveCases": 2,
+    "checks": 9,
+    "pageErrors": 0,
+    "viewports": [
+      375,
+      768,
+      1440
+    ],
+    "errorAndExpiry": "explicit API doubles, not carrier live"
+  },
+  "postgres": {
+    "matchedCases": 9,
+    "composition": "7 historical profiles plus2 latest browser live cases",
+    "shipmentsForRates": 0
+  },
+  "booking": {
+    "main": {
+      "pass": 2,
+      "fail": 8,
+      "cancelled": 2
+    },
+    "branch": {
+      "pass": 2,
+      "fail": 8,
+      "cancelled": 2
+    },
+    "sharedSourceHashesEqual": 32,
+    "guardOrAssertionsChanged": false
+  },
+  "ghtk": {
+    "maximumReadOnlyRequests": 8,
+    "newMappings": 0,
+    "existingMappings": 3,
+    "catalogWards": 15301,
+    "nationwideComplete": false
+  },
+  "sharedConfigurationChanged": false,
+  "productionOrdersCreated": 0
+}

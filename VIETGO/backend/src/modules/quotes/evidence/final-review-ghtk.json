@@ -1,0 +1,98 @@
+{
+  "checkedAt": "2026-12-14T12:36:32.923Z",
+  "maximumRequests": 8,
+  "retries": 0,
+  "source": [
+    "https://api.ghtk.vn/docs/submit-order/api-get-specific-addresses/",
+    "https://api.ghtk.vn/docs/submit-order/calculate-shipping-fee/"
+  ],
+  "results": [
+    {
+      "wardCode": "vg-o-w-3695-90742",
+      "province": "Hồ Chí Minh",
+      "district": "Thành Phố Thủ Đức",
+      "ward": "Phường Linh Chiểu",
+      "level4": {
+        "status": 200,
+        "success": true,
+        "delivery": null,
+        "fee": null,
+        "level4Count": 220
+      },
+      "fee": {
+        "status": 200,
+        "success": true,
+        "delivery": false,
+        "fee": 23210,
+        "level4Count": null
+      },
+      "verified": false
+    },
+    {
+      "wardCode": "vg-o-w-1536-480116",
+      "province": "Đồng Nai",
+      "district": "Thành phố Biên Hòa",
+      "ward": "Phường Tân Mai",
+      "level4": {
+        "status": 200,
+        "success": true,
+        "delivery": null,
+        "fee": null,
+        "level4Count": 147
+      },
+      "fee": {
+        "status": 200,
+        "success": true,
+        "delivery": false,
+        "fee": 31650,
+        "level4Count": null
+      },
+      "verified": false
+    },
+    {
+      "wardCode": "vg-o-w-1484-1A0103",
+      "province": "Hà Nội",
+      "district": "Quận Ba Đình",
+      "ward": "Phường Đội Cấn",
+      "level4": {
+        "status": 200,
+        "success": true,
+        "delivery": null,
+        "fee": null,
+        "level4Count": 169
+      },
+      "fee": {
+        "status": 200,
+        "success": true,
+        "delivery": false,
+        "fee": 31650,
+        "level4Count": null
+      },
+      "verified": false
+    },
+    {
+      "wardCode": "vg-o-w-1526-40103",
+      "province": "Đà Nẵng",
+      "district": "Quận Hải Châu",
+      "ward": "Phường Hải Châu  I",
+      "level4": {
+        "status": 200,
+        "success": true,
+        "delivery": null,
+        "fee": null,
+        "level4Count": 353
+      },
+      "fee": {
+        "status": 200,
+        "success": true,
+        "delivery": false,
+        "fee": 31650,
+        "level4Count": null
+      },
+      "verified": false
+    }
+  ],
+  "newlyVerified": 0,
+  "rawLevel4AddressesSaved": false,
+  "orderRequests": 0
+}

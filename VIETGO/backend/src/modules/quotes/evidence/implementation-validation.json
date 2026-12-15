@@ -1,0 +1,80 @@
+{
+  "checkedAt": "2026-12-14T13:50:19.162Z",
+  "runtime": "v24.24.0",
+  "backend": {
+    "tests": 98,
+    "passed": 98,
+    "failed": 0,
+    "skipped": 0,
+    "typecheckExit": 0,
+    "toolsTypecheckExit": 0,
+    "buildExit": 0,
+    "lint": "not configured"
+  },
+  "frontend": {
+    "tests": 73,
+    "passed": 73,
+    "failed": 0,
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "quotesLintExit": 0
+  },
+  "catalog": {
+    "source": "https://developer.ghn.vn/en/docs/master-data/get-province-new",
+    "sourceFetchedAt": "2026-12-13T12:35:55.501Z",
+    "generatedAt": "2026-12-14T13:31:09.072Z",
+    "newProvinces": 34,
+    "newWards": 3321,
+    "legacyProvinces": 63,
+    "legacyDistricts": 722,
+    "legacyWards": 11980,
+    "staticGhtkBefore": 3,
+    "staticGhtkAfter": 6,
+    "resolveOnDemand": true,
+    "nationwideDeliveryVerified": false
+  },
+  "live": {
+    "profiles": 18,
+    "uiLiveProfiles": 3,
+    "matchedPostgresRecords": 21,
+    "carrierOutcomes": {
+      "GHN": {
+        "SUCCESS": 17,
+        "FAILED": 1
+      },
+      "GHTK": {
+        "SUCCESS": 12,
+        "NO_SERVICE": 3,
+        "FAILED": 3
+      }
+    },
+    "uiChecks": 10,
+    "liveChecks": 9,
+    "consoleErrors": [],
+    "runtimeResolverCallsInEvidence": 9,
+    "physicalLocationVerified": false
+  },
+  "booking": {
+    "baselineMain": "17236cd7d2ecf2e53c1ecd7d49ef8005ce012d2d",
+    "main": {
+      "pass": 2,
+      "fail": 8,
+      "cancelled": 2
+    },
+    "branch": {
+      "pass": 2,
+      "fail": 8,
+      "cancelled": 2
+    },
+    "guardOrTestOrTimeoutChanged": false
+  },
+  "sharedIntegrationApprovedByTram": true,
+  "sharedFiles": [
+    "ghtk/ghtk.adapter.ts",
+    "ghtk/ghtk-address-resolver.ts",
+    "quote-catalog.ts",
+    "quotes-live.test.ts"
+  ],
+  "databaseSchemaOrApiContractChanged": false,
+  "productionOrdersCreated": 0
+}

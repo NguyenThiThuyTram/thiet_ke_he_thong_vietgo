@@ -1,0 +1,80 @@
+{
+  "checkedAt": "2026-12-14T13:14:49.542Z",
+  "requests": 8,
+  "cases": [
+    {
+      "ward": "Phường Long Hưng",
+      "direction": "target to Thu Duc",
+      "status": 200,
+      "success": true,
+      "delivery": true,
+      "fee": 31650,
+      "shipFee": 30000
+    },
+    {
+      "ward": "Phường Long Hưng",
+      "direction": "Thu Duc to target",
+      "status": 200,
+      "success": true,
+      "delivery": false,
+      "fee": 31650,
+      "shipFee": 30000
+    },
+    {
+      "ward": "Phường Trấn Biên",
+      "direction": "target to Thu Duc",
+      "status": 200,
+      "success": true,
+      "delivery": true,
+      "fee": 31650,
+      "shipFee": 30000
+    },
+    {
+      "ward": "Phường Trấn Biên",
+      "direction": "Thu Duc to target",
+      "status": 200,
+      "success": true,
+      "delivery": false,
+      "fee": 31650,
+      "shipFee": 30000
+    },
+    {
+      "ward": "Phường Biên Hòa",
+      "direction": "target to Thu Duc",
+      "status": 200,
+      "success": true,
+      "delivery": true,
+      "fee": 31650,
+      "shipFee": 30000
+    },
+    {
+      "ward": "Phường Biên Hòa",
+      "direction": "Thu Duc to target",
+      "status": 200,
+      "success": true,
+      "delivery": true,
+      "fee": 31650,
+      "shipFee": 30000
+    },
+    {
+      "ward": "Phường Hải Châu",
+      "direction": "target to Thu Duc",
+      "status": 200,
+      "success": true,
+      "delivery": true,
+      "fee": 28485,
+      "shipFee": 27000
+    },
+    {
+      "ward": "Phường Hải Châu",
+      "direction": "Thu Duc to target",
+      "status": 200,
+      "success": true,
+      "delivery": false,
+      "fee": 31650,
+      "shipFee": 30000
+    }
+  ],
+  "retries": 0,
+  "productionOrdersCreated": 0
+}

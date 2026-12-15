@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { EnvService } from '../../config/env.service.js';
 import type { ContactAddress } from './interfaces/carrier-adapter.js';
 
 export type AddressMapping = {
   provinceCode: string; wardCode: string; provinceName: string; wardName: string; evidence: string;
+  districtName?: string;
   ghn?: { wardId: number } | { districtId: number; wardCode: string };
   ghtk?: { province: string; ward: string; district?: string; streets?: string[] };
 };
@@ -23,6 +24,7 @@ export function validateCatalog(value: unknown): QuoteCatalog {
   const addresses = new Set<string>(); const services = new Set<string>(); const serviceCodes = new Set<string>();
   for (const a of v.addresses) {
     if (!a || ![a.provinceCode, a.wardCode, a.provinceName, a.wardName, a.evidence].every(text)) throw new QuoteMappingError();
+    if (a.districtName !== undefined && !text(a.districtName)) throw new QuoteMappingError();
     const key = JSON.stringify([a.provinceCode, a.wardCode]);
     if (addresses.has(key)) throw new QuoteMappingError(); addresses.add(key);
     if (a.ghn && !('wardId' in a.ghn ? positive(a.ghn.wardId) : positive(a.ghn.districtId) && text(a.ghn.wardCode))) throw new QuoteMappingError();
@@ -44,9 +46,15 @@ export function validateCatalog(value: unknown): QuoteCatalog {
 }
 @Injectable()
 export class CarrierQuoteCatalog {
+  private cached?: { path: string; modified: number; size: number; value: QuoteCatalog };
   constructor(@Inject(EnvService) private readonly env: EnvService) {}
   load(): QuoteCatalog {
-    try { return validateCatalog(JSON.parse(readFileSync(this.env.carrierQuoteCatalogPath, 'utf8'))); }
+    try {
+      const path = this.env.carrierQuoteCatalogPath, stat = statSync(path);
+      if (this.cached?.path === path && this.cached.modified === stat.mtimeMs && this.cached.size === stat.size) return this.cached.value;
+      const value = validateCatalog(JSON.parse(readFileSync(path, 'utf8')));
+      this.cached = { path, modified: stat.mtimeMs, size: stat.size, value }; return value;
+    }
     catch { throw new QuoteMappingError(); }
   }
   address(catalog: QuoteCatalog, contact: ContactAddress): AddressMapping {

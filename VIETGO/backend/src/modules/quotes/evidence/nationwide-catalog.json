@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-12-14T12:07:30.717Z",
+  "sourceFetchedAt": "2026-12-13T12:35:55.501Z",
+  "environment": "PRODUCTION",
+  "source": "https://developer.ghn.vn/en/docs/master-data/get-province-new",
+  "requests": 0,
+  "cacheHits": 821,
+  "newProvinces": 34,
+  "legacyProvinces": 63,
+  "districts": 722,
+  "newWards": 3321,
+  "legacyWards": 11980,
+  "legacyUnavailableWards": 55,
+  "unresolvedLegacyDistricts": [
+    "vg-o-d-3451",
+    "vg-o-d-2110",
+    "vg-o-d-1688"
+  ],
+  "ghnMapped": 15301,
+  "ghtkMapped": 3,
+  "sandboxMapped": 0,
+  "nationwideDeliveryTested": false,
+  "privateWarehouseExposed": false
+}

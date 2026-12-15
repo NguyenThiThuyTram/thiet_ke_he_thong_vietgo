@@ -1,26 +1,29 @@
-import { canSelect, type QuoteResult, type Rate } from './schema'
+import type { QuoteInput, QuoteResult, Rate } from './schema'
 
 export const carrierStatusLabels: Record<QuoteResult['attempts'][number]['status'], string> = {
-  PENDING: 'Đang lấy báo giá', SUCCESS: 'Đã nhận báo giá', NO_SERVICE: 'Không có dịch vụ',
-  FAILED: 'Lấy báo giá thất bại', TIMEOUT: 'Hết thời gian chờ', INVALID_RESPONSE: 'Phản hồi không hợp lệ',
+  PENDING: 'Đang lấy báo giá', SUCCESS: 'Đã có báo giá', NO_SERVICE: 'Hãng chưa phục vụ tuyến này.',
+  FAILED: 'Chưa lấy được giá. Vui lòng thử lại.', TIMEOUT: 'Hãng phản hồi chậm. Vui lòng thử lại.', INVALID_RESPONSE: 'Chưa lấy được giá. Vui lòng thử lại.',
 }
 export const feeStatusLabels: Record<Rate['feeDataStatus'], string> = {
   COMPLETE: 'Đầy đủ', PARTIAL: 'Chưa đầy đủ', UNAVAILABLE: 'Chưa có dữ liệu',
 }
-export function quoteNotices(quote: QuoteResult, now: number, canChoose: boolean) {
-  const notices: { title: string; message: string; tone: 'info' | 'warning' }[] = []
-  const failed = quote.attempts.some(a => ['FAILED', 'TIMEOUT', 'INVALID_RESPONSE'].includes(a.status))
-  const noService = quote.attempts.filter(a => a.status === 'NO_SERVICE').length
-  const available = quote.rates.some(rate => canSelect(rate, now))
-  if (failed) notices.push({ title: 'Kết quả chưa đầy đủ', tone: 'warning', message: canChoose && available
-    ? 'Một hãng đang gặp lỗi. Bạn có thể chọn dịch vụ từ báo giá hợp lệ còn lại.'
-    : 'Một hãng đang gặp lỗi. Hãy kiểm tra kết quả và lấy báo giá mới nếu chưa có dịch vụ hợp lệ để chọn.' })
-  if (noService > 0 && quote.attempts.some(a => a.status === 'SUCCESS')) notices.push({ title: 'Chỉ một hãng có dịch vụ', tone: 'info', message: canChoose && available
-    ? 'Hãng còn lại không có dịch vụ phù hợp. Bạn có thể chọn dịch vụ từ báo giá hợp lệ.'
-    : 'Hãng còn lại không có dịch vụ phù hợp. Hãy kiểm tra tính khả dụng của báo giá đã nhận.' })
-  if (!quote.rates.length) notices.push(noService === 2
-    ? { title: 'Không có dịch vụ phù hợp', tone: 'info', message: 'Cả hai hãng không có dịch vụ phù hợp. Bạn có thể sửa thông tin và lấy báo giá mới.' }
-    : { title: 'Chưa có báo giá để chọn', tone: 'warning', message: 'Kết quả hiện chưa có báo giá hợp lệ. Hãy lấy báo giá mới.' })
-  else if (!available) notices.push({ title: 'Không có báo giá khả dụng', tone: 'warning', message: 'Các báo giá hiện không khả dụng, thiếu phí cần thiết hoặc đã hết hạn. Hãy lấy báo giá mới.' })
-  return notices
+export function attemptMessage(attempt: QuoteResult['attempts'][number] | undefined) {
+  if (!attempt) return 'Chưa lấy báo giá'
+  switch (attempt.errorCode) {
+    case 'CARRIER_MAPPING_MISSING': return 'Chưa lấy được giá cho địa chỉ này.'
+    case 'CARRIER_CONFIG_ERROR': return 'Dịch vụ tạm thời chưa khả dụng.'
+    case 'CARRIER_TIMEOUT': return 'Hãng phản hồi chậm. Vui lòng thử lại.'
+    case 'CARRIER_UNSUPPORTED_PARCEL': return 'Dịch vụ chưa hỗ trợ kiện hàng này.'
+    case 'INVALID_ADDRESS': return 'Vui lòng kiểm tra lại địa chỉ.'
+    default: return carrierStatusLabels[attempt.status]
+  }
+}
+// GHN published divisor5000cm³/kg. Match integer-cm rounding in its request.
+// An estimate for explanation only: never changes the carrier's quoted fee.
+export function ghnEstimatedChargeableGrams(parcel: QuoteInput['parcel']) {
+  const sizes = [parcel.lengthCm, parcel.widthCm, parcel.heightCm]
+  if (!Number.isFinite(parcel.weightGrams) || parcel.weightGrams <= 0 || parcel.weightGrams >= 20000
+    || sizes.some(value => value == null || !Number.isFinite(value) || value <= 0)) return null
+  const volume = sizes.reduce<number>((total, value) => total * Math.ceil(value!), 1) / 5
+  return Number.isFinite(volume) ? Math.max(parcel.weightGrams, volume) : null
 }

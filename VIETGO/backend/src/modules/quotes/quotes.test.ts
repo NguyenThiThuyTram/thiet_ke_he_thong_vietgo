@@ -12,6 +12,17 @@ import type { CarrierAdapter, CarrierRate, CarrierRateResult } from '../../integ
 const input = (): QuoteInputDto => ({ sender: { name: 'Sender', phone: '0900000001', address: 'Test A', provinceCode: '79', wardCode: '26734' },
   receiver: { name: 'Receiver', phone: '0900000002', address: 'Test B', provinceCode: '01', wardCode: '00001' },
   parcel: { weightGrams: 500, items: [{ name: 'Book', quantity: 1, price: '9007199254740993' }] }, payer: 'SHOP', codAmount: '9007199254740993' });
+test('phone validation accepts supported Vietnamese mobile formats and rejects whitespace/invalid prefixes without rewriting snapshot text', async () => {
+  for (const phone of ['0900000001', '+84900000001']) {
+    const body = input(); body.sender.phone = phone;
+    assert.equal((await validate(plainToInstance(QuoteInputDto, body))).length, 0);
+    assert.equal(body.sender.phone, phone);
+  }
+  for (const phone of ['0000000001', '02412345678', '090 000 0001', 'NaN', '+840900000001']) {
+    const body = input(); body.sender.phone = phone;
+    assert.ok((await validate(plainToInstance(QuoteInputDto, body))).length > 0);
+  }
+});
 const rate = (): CarrierRate => ({ serviceCode: 'TEST', serviceName: 'Test service', shippingFeeVnd: '30000', surchargeFeeVnd: null,
   serviceFeeVnd: null, totalFeeVnd: '30000', etaMinDays: null, etaMaxDays: null, etaExpectedAt: null,
   available: true, carrierRateId: null, carrierExpiresAt: null });
