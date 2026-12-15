@@ -1,0 +1,54 @@
+[
+  {
+    "at": "2026-12-15T10:40:54.511Z",
+    "tag": "ad4964ba-2271-4d6b-b09a-3cc72ba0a012",
+    "carrier": "GHN",
+    "path": "/shiip/public-api/v2/shipping-order/fee",
+    "environment": "SANDBOX",
+    "total": 20900,
+    "baseFee": 20900,
+    "insurance": 0,
+    "delivery": null,
+    "extraFees": null
+  },
+  {
+    "at": "2026-12-15T10:40:56.195Z",
+    "tag": "ad4964ba-2271-4d6b-b09a-3cc72ba0a012",
+    "carrier": "GHTK",
+    "path": "/services/shipment/fee",
+    "environment": "PRODUCTION",
+    "total": 23210,
+    "baseFee": 22000,
+    "insurance": 0,
+    "delivery": true,
+    "extraFees": [
+      1210
+    ]
+  },
+  {
+    "at": "2026-12-15T10:40:58.745Z",
+    "tag": "12f6ac5f-ab52-4293-8102-174ec67501f1",
+    "carrier": "GHN",
+    "path": "/shiip/public-api/v2/shipping-order/fee",
+    "environment": "SANDBOX",
+    "total": 20900,
+    "baseFee": 20900,
+    "insurance": 0,
+    "delivery": null,
+    "extraFees": null
+  },
+  {
+    "at": "2026-12-15T10:40:59.252Z",
+    "tag": "12f6ac5f-ab52-4293-8102-174ec67501f1",
+    "carrier": "GHTK",
+    "path": "/services/shipment/fee",
+    "environment": "PRODUCTION",
+    "total": 31650,
+    "baseFee": 30000,
+    "insurance": 0,
+    "delivery": false,
+    "extraFees": [
+      1650
+    ]
+  }
+]

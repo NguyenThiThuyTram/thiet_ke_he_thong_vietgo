@@ -7,7 +7,7 @@ const staged = process.argv.includes('--staged');
 const paths = [...new Set((staged ? git('diff', '--cached', '--name-only') :
   git('diff', '--name-only') + '\n' + git('ls-files', '--others', '--exclude-standard')).split(/\r?\n/).filter(Boolean))];
 const secrets: string[] = [];
-for (const path of ['.env', '.env.sandbox.local', root + '/.env.local', root + '/VIETGO/.env.local']) {
+for (const path of ['.env', '.env.sandbox.local', '.env.quotes-hybrid.local', root + '/.env.local', root + '/VIETGO/.env.local']) {
   if (!existsSync(path)) continue;
   const env = parse(readFileSync(path));
   for (const key of ['GHN_TOKEN', 'GHTK_TOKEN', 'JWT_SECRET', 'DATABASE_URL', 'POSTGRES_PASSWORD']) if (env[key]?.length >= 8) secrets.push(env[key]);
@@ -29,5 +29,5 @@ for (const path of paths) {
 }
 const proof = { checkedAt: new Date().toISOString(), scope: staged ? 'STAGED_BLOBS' : 'TRACKED_AND_UNTRACKED_DIFF', filesScanned: paths.length,
   violations, knownCredentialValuesPrinted: false, sharedSourceChanged: paths.some(p => !p.includes('/quotes/')), approvedSharedFiles: paths.filter(p => approvedShared.includes(p)), dotenvIgnored: git('check-ignore', 'VIETGO/backend/.env.sandbox.local').endsWith('.env.sandbox.local') };
-writeFileSync(`src/modules/quotes/evidence/${process.argv.includes('--implementation') ? 'implementation' : process.argv.includes('--final-review') ? 'final-review' : process.argv.includes('--nationwide') ? 'nationwide' : process.argv.includes('--acceptance') ? 'acceptance-scope' : 'ni-current'}-security.json`, JSON.stringify(proof, null, 2));
+writeFileSync(`src/modules/quotes/evidence/${process.argv.includes('--hybrid') ? 'hybrid' : process.argv.includes('--implementation') ? 'implementation' : process.argv.includes('--final-review') ? 'final-review' : process.argv.includes('--nationwide') ? 'nationwide' : process.argv.includes('--acceptance') ? 'acceptance-scope' : 'ni-current'}-security.json`, JSON.stringify(proof, null, 2));
 console.log(JSON.stringify(proof)); if (violations.length) process.exitCode = 1;

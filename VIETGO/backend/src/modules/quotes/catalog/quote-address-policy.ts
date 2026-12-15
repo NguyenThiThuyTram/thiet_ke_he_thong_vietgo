@@ -35,8 +35,9 @@ export class QuoteAddressPolicy {
     let code: string | undefined;
     const configured = carrier === 'GHN' ? !!(this.env.ghnToken && this.env.ghnShopId) : !!this.env.ghtkToken;
     const actual = carrier === 'GHN' ? this.env.ghnBaseUrl : this.env.ghtkBaseUrl;
-    const expected = carrier === 'GHN' ? (catalog.nationwide.environment === 'PRODUCTION' ? 'https://online-gateway.ghn.vn' : 'https://dev-online-gateway.ghn.vn')
-      : catalog.nationwide.environment === 'PRODUCTION' ? 'https://services.giaohangtietkiem.vn' : 'https://services-staging.ghtklab.com';
+    const environment = catalog.nationwide.carrierEnvironments?.[carrier] ?? catalog.nationwide.environment;
+    const expected = carrier === 'GHN' ? (environment === 'PRODUCTION' ? 'https://online-gateway.ghn.vn' : 'https://dev-online-gateway.ghn.vn')
+      : environment === 'PRODUCTION' ? 'https://services.giaohangtietkiem.vn' : 'https://services-staging.ghtklab.com';
     if (!configured || actual !== expected) code = 'CARRIER_CONFIG_ERROR';
     else if (carrier === 'GHN' && input.parcel.weightGrams >= 20000) code = 'CARRIER_UNSUPPORTED_PARCEL';
     else if ([input.sender, input.receiver].some(contact => {

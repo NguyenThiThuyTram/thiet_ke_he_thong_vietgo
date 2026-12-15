@@ -1,0 +1,89 @@
+{
+  "checkedAt": "2026-12-15T10:41:40.063Z",
+  "environment": "GHN_SANDBOX_GHTK_PRODUCTION_HTTP_GET_UI_LOCAL_HYBRID_POSTGRESQL",
+  "readOnly": true,
+  "cases": [
+    {
+      "name": "south-intracity-500g",
+      "quoteId": "3",
+      "rates": [
+        {
+          "id": "4",
+          "carrier": "GHN",
+          "totalFee": "20900",
+          "serviceFee": null,
+          "shippingFee": "20900",
+          "surchargeFee": null,
+          "expiryWithin15Minutes": true
+        },
+        {
+          "id": "5",
+          "carrier": "GHTK",
+          "totalFee": "23210",
+          "serviceFee": "0",
+          "shippingFee": "22000",
+          "surchargeFee": "1210",
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    },
+    {
+      "name": "central-live-screenshot",
+      "quoteId": "4",
+      "rates": [
+        {
+          "id": "6",
+          "carrier": "GHN",
+          "totalFee": "20900",
+          "serviceFee": null,
+          "shippingFee": "20900",
+          "surchargeFee": null,
+          "expiryWithin15Minutes": true
+        }
+      ],
+      "attempts": [
+        {
+          "carrier": "GHN",
+          "status": "SUCCESS",
+          "errorCode": null,
+          "isMock": false
+        },
+        {
+          "carrier": "GHTK",
+          "status": "NO_SERVICE",
+          "errorCode": null,
+          "isMock": false
+        }
+      ],
+      "parcel": {
+        "weight_grams": 500,
+        "payer": "SHOP",
+        "cod_amount": "0"
+      },
+      "shipments": 0
+    }
+  ],
+  "matched": 2,
+  "productionOrdersCreated": 0,
+  "sensitiveFieldsSelected": false
+}

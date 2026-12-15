@@ -79,6 +79,22 @@ test('profile mismatch fails each carrier closed, including sandbox versus produ
   } finally { clean(directory); }
 });
 
+test('explicit mixed profile accepts Sandbox GHN and Production GHTK but rejects a Production GHN host', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vietgo-catalog-test-')), path = join(directory, 'catalog.json');
+  try {
+    const source = snapshot(); source.environment = 'SANDBOX'; source.carrierEnvironments = { GHN: 'SANDBOX', GHTK: 'PRODUCTION' };
+    writeFileSync(path, JSON.stringify(compileCatalog(source, { version: 1, addresses: [], services: [] })));
+    const env = { carrierQuoteCatalogPath: path, ghnToken: 'synthetic', ghnShopId: '246323', ghnBaseUrl: 'https://dev-online-gateway.ghn.vn', ghtkToken: 'synthetic-prod', ghtkBaseUrl: 'https://services.giaohangtietkiem.vn' } as EnvService;
+    const contact = { name: 'Test', phone: '0900000001', address: 'Public test street', provinceCode: 'p', wardCode: 'w' };
+    const input: NormalizedRateRequest = { sender: contact, receiver: contact, payer: 'SHOP', codAmountVnd: '0', parcel: { description: '', weightGrams: 500, lengthCm: null, widthCm: null, heightCm: null, declaredValueVnd: null, items: [] } };
+    const policy = new QuoteAddressPolicy(env);
+    assert.equal(policy.preflight('GHN', input), undefined); assert.equal(policy.preflight('GHTK', input), undefined);
+    assert.equal(new QuoteAddressPolicy({ ...env, ghnBaseUrl: 'https://online-gateway.ghn.vn' } as EnvService).preflight('GHN', input)?.errorCode, 'CARRIER_CONFIG_ERROR');
+    assert.equal(publicCatalog(source).carrierEnvironments?.GHTK, 'PRODUCTION');
+    source.carrierEnvironments.GHN = 'PRODUCTION'; assert.throws(() => validateSnapshot(source));
+  } finally { clean(directory); }
+});
+
 test('failed catalogue publication restores last-known-good pair and rejects empty snapshots', () => {
   const directory = mkdtempSync(join(tmpdir(), 'vietgo-catalog-test-')), backend = join(directory, 'backend.json'), frontend = join(directory, 'public.json');
   try {

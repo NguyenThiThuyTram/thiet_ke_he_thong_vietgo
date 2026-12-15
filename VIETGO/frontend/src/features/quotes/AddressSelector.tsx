@@ -24,7 +24,7 @@ export function AddressSelector({ side, catalog, value: suppliedValue, onChange,
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-3"><Label htmlFor={`${side}.model`}>Địa giới hành chính</Label><Select id={`${side}.model`} className="w-full max-w-full md:w-auto" value={model} onChange={e => {
       setModel(e.target.value as 'new' | 'legacy'); changeProvince('')
-    }}><option value="new">Mới · Tỉnh/thành → Phường/xã</option><option value="legacy">Cũ · Tỉnh/thành → Quận/huyện → Phường/xã</option></Select></div>
+    }}><option value="new">Mới · Tỉnh/thành → Phường/xã</option><option value="legacy" disabled={!catalog?.provinces.some(p => p.model === 'legacy')}>Cũ · Tỉnh/thành → Quận/huyện → Phường/xã</option></Select></div>
     {!catalog && <p role="status" className="text-sm text-muted-foreground">Đang tải danh mục địa chỉ…</p>}
     <div className={`grid gap-3 ${model === 'legacy' ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
       <div><Label htmlFor={`${side}.province`}>Tỉnh/thành *</Label><Input aria-label={`Tìm tỉnh/thành ${side === 'sender' ? 'gửi' : 'nhận'}`} placeholder="Tìm có dấu hoặc không dấu" value={search.province} onChange={e => setSearch({ ...search, province: e.target.value })}/>

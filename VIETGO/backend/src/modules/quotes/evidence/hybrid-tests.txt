@@ -1,0 +1,46 @@
+✔ GHN request mapping, fee total and official ETA units (61.0548ms)
+✔ GHN new address mapping avoids forwarding VietGo codes and leaves ETA null (1.6183ms)
+✔ GHTK uses names and grams; preserves missing total and ETA, never sums fee components (3.1327ms)
+✔ explicit verified GHTK inclusive-fee evidence permits direct total, not a sum (1.0726ms)
+✔ GHTK delivery false is NO_SERVICE (0.8557ms)
+✔ documented pro response maps authoritative total directly without adding extFees twice (0.9648ms)
+✔ pro response preserves missing freight and insurance; never derives totals or ETA (1.1347ms)
+✔ registered pickup ID only applies to exact normalized sender address and matching area (3.2125ms)
+✔ verified street is sent separately while full address remains intact (1.4901ms)
+✔ GHTK token-only account does not require or fabricate a partner header (1.4873ms)
+✔ GHN genuine empty service array is NO_SERVICE (0.7779ms)
+✔ authentication and business failures never leak message or fall back to mock (3.2319ms)
+✔ invalid JSON, malformed response and unsafe numeric fees fail closed (1.8504ms)
+✔ string BigInt fees preserved exactly (0.6825ms)
+✔ unknown address, service mapping or credential never sends a carrier request (0.4788ms)
+✔ unmapped service does not invent or upsert a service code (0.5465ms)
+✔ absolute carrier deadline includes service discovery and fee, no retry (74.7637ms)
+✔ catalog rejects ambiguous duplicate mappings and missing provenance (0.6602ms)
+✔ other carrier operations remain unavailable (0.2883ms)
+✔ catalogue rejects duplicates/orphans/cross-model IDs but permits equal names in different parents (3.4806ms)
+✔ carrier catalogue reuses a validated revision and invalidates it on file change or removal (46.6221ms)
+✔ public catalogue exposes carrier-locked wards as unavailable without leaking carrier/admin fields (0.8876ms)
+✔ compilation preserves reviewed GHTK names and RepeatBox aliases only by exact IDs, never by equal names (0.9099ms)
+✔ profile mismatch fails each carrier closed, including sandbox versus production GHTK (51.2336ms)
+✔ explicit mixed profile accepts Sandbox GHN and Production GHTK but rejects a Production GHN host (17.9562ms)
+✔ failed catalogue publication restores last-known-good pair and rejects empty snapshots (22.5322ms)
+✔ quote policy rejects invalid hierarchy, keeps carrier failures independent, and does not send heavy GHN payloads (14.1974ms)
+✔ preflight defers unknown street detail to the approved GHTK resolver without dropping GHN (16.2315ms)
+✔ existing adapter resolves a missing mapping, caches it, and never forwards GHN IDs to GHTK (61.8759ms)
+✔ sender and receiver resolvers start in parallel before either completes (11.6432ms)
+✔ parse success without recognized detail is unverified and never calls fee (2.0226ms)
+✔ parsed ward mismatch is INVALID_ADDRESS, not NO_SERVICE or a leaked raw message (2.4779ms)
+✔ recognized address with delivery=false returns NO_SERVICE, without a usable fee (5.1825ms)
+✔ resolver and fee share the same caller deadline; expired fee is TIMEOUT (46.38ms)
+✔ resolver authorization rejection is a safe configuration error with no fee dispatch (0.7775ms)
+✔ resolver requires recognized detailed address, not merely parse success or a fee (5.068ms)
+✔ resolver rejects wrong or similar province/ward, and preserves legacy hierarchy without guessing a crosswalk (1.659ms)
+✔ cache deduplicates concurrent resolution, scopes profile/version, expires and does not cache transport failures (3.0385ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7257.3944
