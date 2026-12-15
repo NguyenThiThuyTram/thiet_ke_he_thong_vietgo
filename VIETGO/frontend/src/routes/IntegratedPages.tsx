@@ -28,8 +28,7 @@ export function ShopHome() {
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {([
-          ['Quản lý vận đơn', 'Xem danh sách, trạng thái và chi tiết vận đơn', '/app/van-don'],
-          ['Theo dõi vận đơn', 'Kiểm tra tiến độ giao hàng theo mã vận đơn', '/app/theo-doi'],
+          ['Quản lý vận đơn', 'Xem danh sách, trạng thái, theo dõi và chi tiết vận đơn', '/app/van-don'],
           ['Thông tin COD', 'Tra cứu tiền thu hộ và trạng thái đối soát', '/app/cod'],
           ['RepeatBox', 'Quản lý mẫu gửi hàng, lịch định kỳ và bản nháp', '/app/repeatbox'],
           ['Khiếu nại', 'Tạo ticket hỗ trợ và theo dõi xử lý', '/app/khieu-nai'],

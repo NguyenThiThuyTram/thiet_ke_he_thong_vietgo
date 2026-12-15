@@ -39,14 +39,50 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
       {...form.register(name, { setValueAs: (v: unknown) => optional && (v === '' || v == null) ? null : type === 'number' ? Number(v) : v })} />
       {error && <p id={`${name}-error`} className="text-sm text-error-foreground">{error.message}</p>}</div>
   }
+  const focusField = (fieldId: string) => {
+    const target = document.getElementById(fieldId)
+    if (!target) return
+    target.closest('details')?.setAttribute('open', '')
+    target.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    target.focus({ preventScroll: true })
+  }
+  const firstInvalidId = (fieldErrors: typeof errors): string | undefined => {
+    const order: Array<[unknown, string]> = [
+      [fieldErrors.sender?.name, 'sender.name'],
+      [fieldErrors.sender?.phone, 'sender.phone'],
+      [fieldErrors.sender?.address, 'sender.address'],
+      [fieldErrors.sender?.provinceCode, 'sender.province'],
+      [fieldErrors.sender?.wardCode, 'sender.ward'],
+      [fieldErrors.receiver?.name, 'receiver.name'],
+      [fieldErrors.receiver?.phone, 'receiver.phone'],
+      [fieldErrors.receiver?.address, 'receiver.address'],
+      [fieldErrors.receiver?.provinceCode, 'receiver.province'],
+      [fieldErrors.receiver?.wardCode, 'receiver.ward'],
+      [fieldErrors.parcel?.weightGrams, 'parcel.weightGrams'],
+      [fieldErrors.codAmount, 'codAmount'],
+      [fieldErrors.payer, 'payer'],
+    ]
+    return order.find(([err]) => Boolean(err))?.[1]
+  }
+  const onInvalidSubmit = (fieldErrors: typeof errors) => {
+    const targetId = firstInvalidId(fieldErrors)
+    if (targetId) focusField(targetId)
+  }
   const submit = async (input: QuoteInput) => {
     if (requestRunning.current) return
     const requestId = ++generation.current
     setRequestedVersion(requestId)
-    if (!catalog || [input.sender, input.receiver].some(contact => {
+    if (!catalog) { form.setError('root', { message: 'Danh mục địa chỉ chưa sẵn sàng.' }); return }
+    const missingSide = (['sender', 'receiver'] as const).find(side => {
+      const contact = input[side]
       const location = catalogAddress(catalog, contact.provinceCode, contact.wardCode)
       return !catalog.wards.some(w => w.code === location.wardCode && w.provinceCode === location.provinceCode)
-    })) { form.setError('root', { message: 'Vui lòng chọn tỉnh và phường hợp lệ từ danh mục.' }); return }
+    })
+    if (missingSide) {
+      form.setError('root', { message: 'Vui lòng chọn tỉnh và phường hợp lệ từ danh mục.' })
+      focusField(`${missingSide}.province`)
+      return
+    }
     form.clearErrors('root')
     requestRunning.current = true
     try {
@@ -73,7 +109,7 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
     <div><h1 className="text-2xl font-bold">{save?.title ?? 'So sánh giá vận chuyển'}</h1>
       <p className="text-muted-foreground">{save ? 'Trường * là bắt buộc.' : 'Nhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.'}</p></div>
     {catalogQuery.isError && <Alert tone="warning" title="Chưa cập nhật được danh mục">{catalog ? 'Đang giữ bản đã xác minh gần nhất.' : 'Không có danh mục hợp lệ để chọn địa chỉ.'}<Button type="button" variant="outline" onClick={() => { void catalogQuery.refetch() }}>Tải lại danh mục</Button></Alert>}
-    <form onSubmit={event => { onInvalidateSelection?.(); void form.handleSubmit(submit)(event) }} className="space-y-5" noValidate>
+    <form onSubmit={event => { onInvalidateSelection?.(); void form.handleSubmit(submit, onInvalidSubmit)(event) }} className="space-y-5" noValidate>
       <fieldset className="space-y-5">
         {(['sender', 'receiver'] as const).map((side, index) => <Card key={side} className="p-4 sm:p-6"><details open><summary className="cursor-pointer border-b border-border pb-4 text-lg font-semibold">{index + 1}. {side === 'sender' ? 'Người gửi' : 'Người nhận'}<span className="ml-3 inline-block text-sm font-normal text-muted-foreground">{side === 'sender' ? 'Địa chỉ lấy hàng' : 'Địa chỉ giao hàng'}</span></summary>
           <div className="my-5 space-y-5 [&>div]:sm:grid [&>div]:sm:grid-cols-[11rem_minmax(0,1fr)] [&>div]:sm:items-center [&>div]:sm:gap-x-5 [&>div>p]:sm:col-start-2">{field(`${side}.name`, 'Họ tên')}{field(`${side}.phone`, 'Điện thoại', 'tel')}{field(`${side}.address`, 'Địa chỉ chi tiết')}</div>
@@ -92,6 +128,14 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
           {field(`parcel.items.${index}.price`, 'Giá (VND)', 'text', true)}{field(`parcel.items.${index}.code`, 'Mã hàng', 'text', true)}
           <Button type="button" variant="outline" onClick={() => items.remove(index)}>Xóa mặt hàng {index + 1}</Button>
         </div>)}</div><Button type="button" variant="outline" className="mt-3" onClick={() => items.append({ name: '', quantity: 1 })}>Thêm mặt hàng</Button></Card>
+        {firstInvalidId(errors) && (
+          <Alert tone="warning" title="Vui lòng nhập đầy đủ các trường bắt buộc (*)">
+            Một số thông tin người gửi, người nhận hoặc hàng gửi còn thiếu hoặc chưa hợp lệ.
+            <Button type="button" variant="outline" className="ml-3" onClick={() => { const id = firstInvalidId(errors); if (id) focusField(id) }}>
+              Quay lại trường còn thiếu
+            </Button>
+          </Alert>
+        )}
         <Button type="submit" disabled={pending || !catalog}>{pending ? 'Đang xử lý…' : save?.button ?? 'Lấy báo giá mới'}</Button>
       </fieldset>
       {errors.occurrenceId && <p role="alert">{errors.occurrenceId.message}</p>}

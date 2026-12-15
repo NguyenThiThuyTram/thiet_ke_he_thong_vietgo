@@ -13,6 +13,7 @@ import type { BookingAttemptSummary, CodInfo, DbId, ShipmentDetail } from './shi
 interface ShipmentDetailPageProps extends ShipmentContext {
   id: DbId
   onBack: () => void
+  defaultHistoryOpen?: boolean
   renderTrackingHistory?: (shipment: ShipmentDetail) => ReactNode
   renderCod?: (shipment: ShipmentDetail) => ReactNode
 }
@@ -31,13 +32,13 @@ export function ShipmentDetailPage(props: ShipmentDetailPageProps) {
     {query.isPending ? <Card><Spinner label="Đang tải chi tiết vận đơn" /></Card> : query.isError ? <Card className="space-y-3">
       <Alert title="Không thể tải chi tiết vận đơn" tone="error">{shipmentErrorText(query.error)}</Alert>
       <Button variant="outline" onClick={() => void query.refetch()}>Tải lại chi tiết</Button>
-    </Card> : <ShipmentContent key={query.data.id} shipment={query.data} renderTrackingHistory={props.renderTrackingHistory} renderCod={props.renderCod} />}
+    </Card> : <ShipmentContent key={query.data.id} shipment={query.data} defaultHistoryOpen={props.defaultHistoryOpen} renderTrackingHistory={props.renderTrackingHistory} renderCod={props.renderCod} />}
   </div>
 }
 
-function ShipmentContent({ shipment, renderTrackingHistory, renderCod }: Pick<ShipmentDetailPageProps, 'renderTrackingHistory' | 'renderCod'> & { shipment: ShipmentDetail }) {
+function ShipmentContent({ shipment, defaultHistoryOpen = false, renderTrackingHistory, renderCod }: Pick<ShipmentDetailPageProps, 'defaultHistoryOpen' | 'renderTrackingHistory' | 'renderCod'> & { shipment: ShipmentDetail }) {
   const { selectedRate, tracking, cod } = shipment
-  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(defaultHistoryOpen)
   const [attempt, setAttempt] = useState<BookingAttemptSummary>()
   const success = shipment.bookingStatus === 'SUCCESS'
 

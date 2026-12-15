@@ -1,4 +1,4 @@
-import { CircleHelp, ClipboardList, CreditCard, LayoutDashboard, PackageCheck, PackagePlus, Repeat2, Settings, ShieldCheck, Truck, Users, Webhook, type LucideIcon } from 'lucide-react'
+import { CircleHelp, ClipboardList, CreditCard, LayoutDashboard, PackageCheck, PackagePlus, Repeat2, Settings, ShieldCheck, Users, Webhook, type LucideIcon } from 'lucide-react'
 
 export type NavItem = { to: string; label: string; icon: LucideIcon }
 export type NavGroup = { heading?: string; items: NavItem[] }
@@ -25,7 +25,6 @@ export const shopNavGroups: NavGroup[] = [
     heading: 'Vận chuyển',
     items: [
       { to: '/app/van-don', label: 'Quản lý vận đơn', icon: ClipboardList },
-      { to: '/app/theo-doi', label: 'Theo dõi vận đơn', icon: Truck },
       { to: '/app/cod', label: 'Thông tin COD', icon: CreditCard },
     ],
   },

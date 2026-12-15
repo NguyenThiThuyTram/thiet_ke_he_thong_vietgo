@@ -83,7 +83,7 @@ export function ShipmentBrowser() {
   const route = useParams()
   const id = route.shipmentId ?? params.get('shipmentId')
   const context = { scope: 'api:' + (session?.user.id ?? 'preview'), service: shipmentApiService }
-  if (id) return <ShipmentDetailPage {...context} id={id} onBack={() => void navigate(shipmentList)}
+  if (id) return <ShipmentDetailPage {...context} id={id} defaultHistoryOpen onBack={() => void navigate(shipmentList)}
     renderTrackingHistory={shipment => <TrackingPanel id={shipment.id} scope={context.scope} demo={Boolean(shipment.carrierTrackingCode?.startsWith('DEMO-'))} />} />
   return <ShipmentsPage {...context} onOpenShipment={value => void navigate(shipmentPath(value))}
     onCreate={() => void navigate('/app/tao-van-don')} />
