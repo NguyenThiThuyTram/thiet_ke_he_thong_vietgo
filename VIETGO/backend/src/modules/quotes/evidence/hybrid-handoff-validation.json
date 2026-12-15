@@ -1,0 +1,31 @@
+{
+  "checkedAt": "2026-12-15T10:58:42.170Z",
+  "baseReviewedCommit": "d4986d7263ee5ba7e6c3c90595d21c24803e6949",
+  "newSetupWrapper": {
+    "powershellSyntax": "PASS",
+    "freshMachineEndToEnd": "NOT_RUN"
+  },
+  "regressionTestsRerun": false,
+  "carrierApiCalls": 0,
+  "ordersCreated": 0,
+  "bookingCodeChanged": false,
+  "schemaOrContractChanged": false,
+  "repositoryVisibility": "PUBLIC",
+  "connectedAccountPermissions": {
+    "push": true,
+    "admin": false,
+    "maintain": false
+  },
+  "githubSecretsConfigured": false,
+  "privateConfig": {
+    "createdOutsideGit": true,
+    "containsGhnProductionToken": false,
+    "containsSenderDatabasePassword": false,
+    "containsSenderJwt": false,
+    "recipientDatabasePassword": "NEW_RANDOM",
+    "windowsAcl": "CURRENT_USER_ONLY_INHERITANCE_DISABLED",
+    "deliveryToTram": "PENDING_PRIVATE_CHANNEL"
+  },
+  "historicalHybridResults": "hybrid-checks.json",
+  "historicalProductionSixRoutes": "production-six-routes-cold-cache.sanitized.json"
+}

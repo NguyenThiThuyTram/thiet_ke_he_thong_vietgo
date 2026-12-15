@@ -1,5 +1,7 @@
 # Bàn giao GHN Sandbox + GHTK Production
 
+> Điểm vào cho Trâm: [catalog/README.md](README.md), [Setup-QuotesHybrid.ps1](Setup-QuotesHybrid.ps1), [API Quotes](API_QUOTES.md), [bàn giao credential riêng](SECRETS_HANDOFF.md). Bổ sung cuối: source/cặp catalog/mẫu/script đã nằm trên feature/quotes-hybrid-sandbox; repository thực tế public, không có quyền admin để đặt Secrets. Hai file credential thật được chuẩn bị ngoài Git để chuyển riêng, chưa xác nhận Trâm đã nhận. Wrapper setup mới chỉ được kiểm tra cú pháp PowerShell; không chạy lại carrier API hoặc toàn bộ test trong lượt bàn giao. Các kết quả live/test bên dưới giữ nguyên lịch sử.
+
 Ngày 15/12/2026. Branch `feature/quotes-hybrid-sandbox`, tách từ main đã merge PR #11 (`d1c19fa`). Không thay Booking, schema, migration, OpenAPI, guard hay cấu hình chung của nhóm.
 
 ## Profile và dữ liệu

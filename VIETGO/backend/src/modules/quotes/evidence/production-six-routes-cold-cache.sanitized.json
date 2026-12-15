@@ -1,0 +1,310 @@
+{
+  "evidenceProfile": "PRODUCTION_GHN_AND_GHTK_HISTORICAL_NOT_HYBRID",
+  "originalSource": "External local six-route results; not tracked at d4986d7",
+  "checkedAt": "2026-12-15T02:06:24.215Z",
+  "deadlineMs": 9500,
+  "parcel": {
+    "grams": 500,
+    "cm": [
+      20,
+      15,
+      10
+    ],
+    "declaredValue": 200000,
+    "cod": 0,
+    "payer": "SHOP"
+  },
+  "results": [
+    {
+      "case": 1,
+      "from": "Hà Nội, Phường Hoàn Kiếm",
+      "to": "Hồ Chí Minh, Phường Sài Gòn",
+      "coldCache": true,
+      "outsideStatic": [
+        true,
+        true
+      ],
+      "quoteId": "131",
+      "httpStatus": 201,
+      "httpMs": 1569,
+      "ghtk": "NO_SERVICE",
+      "errorCode": null,
+      "ghn": "SUCCESS",
+      "resolverMs": [
+        447,
+        530
+      ],
+      "feeMs": [
+        690
+      ],
+      "ghtkTotalMs": 1355,
+      "rates": [
+        {
+          "carrier": "GHN",
+          "id": "210",
+          "total": "34000",
+          "surcharge": null,
+          "expiry_ok": true
+        }
+      ],
+      "shipments": 0,
+      "carrierResponse": {
+        "delivery": false,
+        "total": 31650,
+        "baseFee": 30000,
+        "insurance": 0,
+        "extraFees": [
+          1650
+        ]
+      }
+    },
+    {
+      "case": 2,
+      "from": "Hồ Chí Minh, Phường Sài Gòn",
+      "to": "Hà Nội, Phường Hoàn Kiếm",
+      "coldCache": true,
+      "outsideStatic": [
+        true,
+        true
+      ],
+      "quoteId": "132",
+      "httpStatus": 201,
+      "httpMs": 2205,
+      "ghtk": "SUCCESS",
+      "errorCode": null,
+      "ghn": "SUCCESS",
+      "resolverMs": [
+        574,
+        654
+      ],
+      "feeMs": [
+        1256
+      ],
+      "ghtkTotalMs": 2025,
+      "rates": [
+        {
+          "carrier": "GHN",
+          "id": "211",
+          "total": "34000",
+          "surcharge": null,
+          "expiry_ok": true
+        },
+        {
+          "carrier": "GHTK",
+          "id": "212",
+          "total": "28485",
+          "surcharge": "1485",
+          "expiry_ok": true
+        }
+      ],
+      "shipments": 0,
+      "carrierResponse": {
+        "delivery": true,
+        "total": 28485,
+        "baseFee": 27000,
+        "insurance": 0,
+        "extraFees": [
+          1485
+        ]
+      }
+    },
+    {
+      "case": 3,
+      "from": "Hà Nội, Phường Hoàn Kiếm",
+      "to": "Huế, Phường Thuận Hóa",
+      "coldCache": true,
+      "outsideStatic": [
+        true,
+        true
+      ],
+      "quoteId": "133",
+      "httpStatus": 201,
+      "httpMs": 2083,
+      "ghtk": "SUCCESS",
+      "errorCode": null,
+      "ghn": "SUCCESS",
+      "resolverMs": [
+        505,
+        537
+      ],
+      "feeMs": [
+        1264
+      ],
+      "ghtkTotalMs": 1913,
+      "rates": [
+        {
+          "carrier": "GHN",
+          "id": "213",
+          "total": "34000",
+          "surcharge": null,
+          "expiry_ok": true
+        },
+        {
+          "carrier": "GHTK",
+          "id": "214",
+          "total": "31650",
+          "surcharge": "1650",
+          "expiry_ok": true
+        }
+      ],
+      "shipments": 0,
+      "carrierResponse": {
+        "delivery": true,
+        "total": 31650,
+        "baseFee": 30000,
+        "insurance": 0,
+        "extraFees": [
+          1650
+        ]
+      }
+    },
+    {
+      "case": 4,
+      "from": "Huế, Phường Thuận Hóa",
+      "to": "Hồ Chí Minh, Phường Sài Gòn",
+      "coldCache": true,
+      "outsideStatic": [
+        true,
+        true
+      ],
+      "quoteId": "134",
+      "httpStatus": 201,
+      "httpMs": 1302,
+      "ghtk": "NO_SERVICE",
+      "errorCode": null,
+      "ghn": "SUCCESS",
+      "resolverMs": [
+        524,
+        546
+      ],
+      "feeMs": [
+        475
+      ],
+      "ghtkTotalMs": 1134,
+      "rates": [
+        {
+          "carrier": "GHN",
+          "id": "215",
+          "total": "34000",
+          "surcharge": null,
+          "expiry_ok": true
+        }
+      ],
+      "shipments": 0,
+      "carrierResponse": {
+        "delivery": false,
+        "total": 33760,
+        "baseFee": 32000,
+        "insurance": 0,
+        "extraFees": [
+          1760
+        ]
+      }
+    },
+    {
+      "case": 5,
+      "from": "Hồ Chí Minh, Phường Sài Gòn",
+      "to": "Đà Nẵng, Phường Hải Châu",
+      "coldCache": true,
+      "outsideStatic": [
+        true,
+        false
+      ],
+      "quoteId": "135",
+      "httpStatus": 201,
+      "httpMs": 1352,
+      "ghtk": "NO_SERVICE",
+      "errorCode": null,
+      "ghn": "SUCCESS",
+      "resolverMs": [
+        474,
+        502
+      ],
+      "feeMs": [
+        547
+      ],
+      "ghtkTotalMs": 1168,
+      "rates": [
+        {
+          "carrier": "GHN",
+          "id": "216",
+          "total": "34000",
+          "surcharge": null,
+          "expiry_ok": true
+        }
+      ],
+      "shipments": 0,
+      "carrierResponse": {
+        "delivery": false,
+        "total": 31650,
+        "baseFee": 30000,
+        "insurance": 0,
+        "extraFees": [
+          1650
+        ]
+      }
+    },
+    {
+      "case": 6,
+      "from": "Hồ Chí Minh, Phường Dĩ An",
+      "to": "Hà Nội, Phường Hoàn Kiếm",
+      "coldCache": true,
+      "outsideStatic": [
+        true,
+        true
+      ],
+      "quoteId": "136",
+      "httpStatus": 201,
+      "httpMs": 2055,
+      "ghtk": "SUCCESS",
+      "errorCode": null,
+      "ghn": "SUCCESS",
+      "resolverMs": [
+        143,
+        601
+      ],
+      "feeMs": [
+        1144
+      ],
+      "ghtkTotalMs": 1860,
+      "rates": [
+        {
+          "carrier": "GHN",
+          "id": "217",
+          "total": "34000",
+          "surcharge": null,
+          "expiry_ok": true
+        },
+        {
+          "carrier": "GHTK",
+          "id": "218",
+          "total": "28485",
+          "surcharge": "1485",
+          "expiry_ok": true
+        }
+      ],
+      "shipments": 0,
+      "carrierResponse": {
+        "delivery": true,
+        "total": 28485,
+        "baseFee": 27000,
+        "insurance": 0,
+        "extraFees": [
+          1485
+        ]
+      }
+    }
+  ],
+  "noMock": true,
+  "noOrders": true,
+  "summary": {
+    "SUCCESS": 3,
+    "NO_SERVICE": 3,
+    "UNVERIFIED": 0,
+    "TIMEOUT": 0,
+    "GHN_SUCCESS": 6,
+    "rawApiDbUiMatched": true,
+    "sourceChanged": false
+  },
+  "privacy": "Street/house number/contact/account/token removed. Province/ward retained. Historical result, not rerun."
+}

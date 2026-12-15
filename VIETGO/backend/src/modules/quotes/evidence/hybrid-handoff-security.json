@@ -1,0 +1,8 @@
+{
+  "checkedAt": "2026-12-15T11:00:29.824Z",
+  "scope": "All hybrid PR changed files vs origin/main including staged/untracked",
+  "filesScanned": 41,
+  "requiredTrackedRuntimeFiles": 13,
+  "knownLocalAndPrivateHandoffCredentialsPrinted": false,
+  "violations": []
+}
