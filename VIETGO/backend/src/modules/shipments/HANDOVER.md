@@ -2,6 +2,28 @@
 
 **Phụ trách** Trà Giang · `feature/shipments-uc02` · P0
 
+## Booking GHN Sandbox từ G06.4
+
+`GHN_SANDBOX_BOOKING_ENABLED` mặc định tắt. Khi bật, backend kiểm tra host GHN Sandbox, Token, ShopId và catalog ở bước tạo mới. Rate phải thuộc người gọi, còn hiệu lực, đã báo giá thành công, có carrier và dịch vụ đang hoạt động, và là rate thật. GHTK chỉ có capability báo giá. Admin vẫn có thể tra cứu GHN Sandbox khi cờ tạo mới đã tắt.
+
+Repository kiểm tra quyền sở hữu và replay theo `bookingKey` trước. Với yêu cầu mới, bộ dựng payload GHN chuẩn bị toàn bộ request mà chưa gọi HTTP. Cấu hình hoặc catalog chưa sẵn sàng trả `503 BOOKING_UNAVAILABLE`. Snapshot hoặc dịch vụ không đáp ứng điều kiện trả `422 RATE_NOT_BOOKABLE`. Cả hai dừng trước `PENDING`. Sau commit, service gửi đúng payload đã chuẩn bị một lần. Quy tắc replay, khóa, phục hồi `PENDING` sau 30 giây và xác minh Admin tiếp tục theo quy ước ở dưới.
+
+### Bật local ở G06.6
+
+Sau khi leader xác nhận quyền tạo và tra cứu của Shop Sandbox, kho trả hàng mặc định và chính sách `KHONGCHOXEMHANG`, dùng các cấu hình sau khi khởi động lại backend local.
+
+- `GHN_SANDBOX_BOOKING_ENABLED=true` và `GHN_BASE_URL=https://dev-online-gateway.ghn.vn`.
+- `GHN_TOKEN` và `GHN_SHOP_ID` của Shop Sandbox từ cấu hình riêng, cùng `CARRIER_QUOTE_CATALOG_PATH` trỏ đến catalog địa chỉ và dịch vụ đã xác minh.
+- Một báo giá GHN Sandbox mới, còn hiệu lực, đủ kích thước và dùng đúng mã dịch vụ trong catalog. Dữ liệu rate hiện lưu `is_mock` và carrier; môi trường GHN dùng để báo giá cần được xác nhận khi chuẩn bị ca kiểm thử local.
+
+Đặt lại cờ về `false` và khởi động lại backend để dừng tạo mới. Các booking hiện có vẫn đọc, phát lại và xác minh theo quyền hiện hành.
+
+### Nghiệm thu UC02 trên Sandbox ở G06.8
+
+Tuyến hệ cũ Linh Trung → Linh Chiểu đã qua form VietGo, báo giá thật và màn hình xác nhận. Request **#11**, rate **#8** trả GHN Hàng nhẹ **20.900 ₫**, `SUCCESS`, `is_mock=false`. Hai lượt Preview với thông tin QA nhập trực tiếp cùng snapshot và bookingKey hết hạn khoảng 9,5 giây trước HTTP headers. Tra cứu theo key trả kết quả chưa xác nhận. PostgreSQL có 0 shipment và 0 booking attempt cho ca này. Bước gửi Create Order và nghiệm thu chống trùng live vẫn chờ Preview thành công. Bộ hồi quy Shipment HTTP ở PostgreSQL cô lập đạt **25/25** với HTTP doubles. [Báo cáo G06.8](../../../../reports/G06.8-ghn-sandbox-booking.md)
+
+Ca người dùng tự tạo **VG-04395A0F6EFC44F292DB7AA57B624348**, shipment **#2**, rate **#9**, có một attempt **#2** kết thúc `UNKNOWN / CARRIER_TIMEOUT`. GHN Sandbox trả HTTP 400 khi tra cứu mã đã lưu, với thông báo không tìm thấy đơn có tiền tố `corev2_tenant_order_detail_by_client_order_code`. Adapter đã nhận dạng dạng phản hồi này thành `BOOKING_LOOKUP_NOT_FOUND` và giữ `UNKNOWN` để tránh suy diễn kết quả Create Order. [Chi tiết ca #2](../../../../reports/G06.8-ghn-sandbox-booking.md#điều-tra-ca-tạo-trực-tiếp-vg-04395a0f6efc44f292db7aa57b624348)
+
 ## Phạm vi API
 
 `ShipmentsModule` cung cấp năm operation theo OpenAPI v1.0.0. Nest test app đã đăng ký module để kiểm tra các route thật qua HTTP, với guard, JWT, validator và PostgreSQL.

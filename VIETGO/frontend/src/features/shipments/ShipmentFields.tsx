@@ -34,11 +34,14 @@ export function FeeFields({ rate, totalLabel = 'Tổng phí báo giá' }: { rate
   ]} />
 }
 
-export function ShipmentAddresses({ sender, receiver }: { sender: ContactAddress; receiver: ContactAddress }) {
+export function ShipmentAddresses({ sender, receiver, localities }: {
+  sender: ContactAddress; receiver: ContactAddress; localities?: { sender?: string; receiver?: string }
+}) {
   return <div className="grid gap-3 @2xl:grid-cols-2">
-    {([['Người gửi', sender], ['Người nhận', receiver]] as const).map(([label, address]) => <div key={label} className="grid min-w-0 grid-rows-[1fr_auto] [overflow-wrap:anywhere]">
+    {([['Người gửi', sender, localities?.sender], ['Người nhận', receiver, localities?.receiver]] as const).map(([label, address, locality]) => <div key={label} className="grid min-w-0 grid-rows-[1fr_auto] [overflow-wrap:anywhere]">
       <AddressDisplay title={label} name={address.name} phone={address.phone} address={address.address} />
-      <p className="px-3 pt-2 text-xs leading-5 text-muted-foreground">Mã tỉnh/thành {address.provinceCode} · Mã phường/xã {address.wardCode}</p>
+      {locality && <p className="px-3 pt-2 text-xs leading-5 text-muted-foreground">{locality}</p>}
+      {!localities && <p className="px-3 pt-2 text-xs leading-5 text-muted-foreground">Mã tỉnh/thành {address.provinceCode} · Mã phường/xã {address.wardCode}</p>}
     </div>)}
   </div>
 }

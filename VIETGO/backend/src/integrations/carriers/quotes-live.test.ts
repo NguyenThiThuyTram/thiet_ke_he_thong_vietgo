@@ -1,8 +1,9 @@
 import 'reflect-metadata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Logger } from '@nestjs/common';
 import { EnvService } from '../../config/env.service.js';
-import { CarrierHttpClient } from './carrier-http.client.js';
+import { CarrierHttpClient, CarrierTransportError } from './carrier-http.client.js';
 import { CarrierQuoteCatalog, validateCatalog, type QuoteCatalog } from './quote-catalog.js';
 import { GhnAdapter } from './ghn/ghn.adapter.js';
 import { GhtkAdapter, pickupAddressHash } from './ghtk/ghtk.adapter.js';
@@ -66,6 +67,36 @@ test('GHN new address mapping avoids forwarding VietGo codes and leaves ETA null
     assert.equal(body.to_ward_id_v2, 102); assert.equal(body.to_ward_code, undefined);
     return calls === 1 ? json({ code: 200, data: [{ service_type_id: 2, short_name: 'Synthetic' }] }) : json({ code: 200, data: { total: 35000 } });
   }); assert.equal(calls, 2);
+});
+test('GHN keeps the real fee when optional leadtime exhausts its own budget', async t => {
+  const warn = t.mock.method(Logger.prototype, 'warn', () => {});
+  const paths: string[] = [];
+  const config = { ...env, carrierRequestTimeoutMs: 5000 } as EnvService;
+  await withFetch(async () => {
+    const response = await setup(fixture(), config).ghn.getRates(input);
+    assert.equal(response.status, 'SUCCESS');
+    assert.equal(response.rates[0].totalFeeVnd, '35000');
+    assert.equal(response.rates[0].etaExpectedAt, null);
+  }, async (url, init) => {
+    const endpoint = new URL(String(url)).pathname.split('/').at(-1)!;
+    paths.push(endpoint);
+    if (endpoint === 'available-services') return json({ code: 200, data: [{ service_type_id: 2, short_name: 'Synthetic' }] });
+    if (endpoint === 'fee') return json({ code: 200, data: { total: 35000 } });
+    return new Promise((_resolve, reject) => {
+      const guard = setTimeout(() => reject(new Error('test guard elapsed')), 3000);
+      init?.signal?.addEventListener('abort', () => {
+        clearTimeout(guard);
+        reject(init.signal?.reason);
+      }, { once: true });
+    });
+  });
+  assert.deepEqual(paths, ['available-services', 'fee', 'leadtime']);
+  assert.equal(warn.mock.callCount(), 1);
+  const message = JSON.parse(String(warn.mock.calls[0].arguments[0]));
+  assert.deepEqual({ ...message, elapsedMs: 0 }, {
+    elapsedMs: 0, event: 'ghn_quote_endpoint_failed', endpoint: 'leadtime', reason: 'TIMEOUT',
+    fromAddressModel: 'legacy', toAddressModel: 'legacy',
+  });
 });
 test('GHTK uses names and grams; preserves missing total and ETA, never sums fee components', async () => {
   await withFetch(async () => {
@@ -181,5 +212,37 @@ test('catalog rejects ambiguous duplicate mappings and missing provenance', () =
   const d = fixture(); d.services[0].evidence = ''; assert.throws(() => validateCatalog(d));
 });
 test('other carrier operations remain unavailable', () => {
-  assert.throws(() => setup().ghn.findBooking('test')); assert.throws(() => setup().ghtk.getTracking('test'));
+  assert.throws(() => setup().ghn.getTracking('test'));
+  assert.throws(() => setup().ghtk.findBooking('test'));
+  assert.throws(() => setup().ghtk.getTracking('test'));
+});
+
+test('HTTP status opt-in keeps default quote behavior for success, non-JSON error and structured rejection', async t => {
+  const http = new CarrierHttpClient(env);
+  const fetchDouble = t.mock.method(globalThis, 'fetch', async () => json({ code: 200, data: {} }));
+  assert.deepEqual(await http.requestJson('https://example.invalid'), { code: 200, data: {} });
+
+  fetchDouble.mock.mockImplementation(async () => new Response('gateway failure', { status: 503 }));
+  await assert.rejects(http.requestJson('https://example.invalid'),
+    error => error instanceof CarrierTransportError && error.kind === 'HTTP' && error.status === 503);
+
+  const rejection = { code: 400, data: null };
+  fetchDouble.mock.mockImplementation(async () => json(rejection, 400));
+  assert.deepEqual(await http.requestJson('https://example.invalid', {}, { includeHttpStatus: true }), { status: 400, body: rejection });
+  assert.equal(fetchDouble.mock.callCount(), 3);
+});
+
+test('GHN and GHTK quote requests keep their existing HTTP rejection behavior', async () => {
+  let calls = 0;
+  await withFetch(async () => {
+    const { ghn, ghtk } = setup();
+    const ghnQuote = await ghn.getRates(input);
+    const ghtkQuote = await ghtk.getRates(input);
+    assert.deepEqual([ghnQuote.status, ghnQuote.errorCode, ghnQuote.rates], ['FAILED', 'CARRIER_ERROR', []]);
+    assert.deepEqual([ghtkQuote.status, ghtkQuote.errorCode, ghtkQuote.rates], ['FAILED', 'CARRIER_CONFIG_ERROR', []]);
+  }, async () => {
+    calls++;
+    return new Response('non-JSON authorization failure', { status: 403 });
+  });
+  assert.equal(calls, 2);
 });

@@ -40,6 +40,7 @@ export function useBooking({ service, scope }: ShipmentContext) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (input: BookingInput) => service.book(input),
+    networkMode: 'always', // Report a lost connection instead of queuing a booking until the browser comes online.
     onSuccess: (shipment) => {
       client.setQueryData(detailKey(scope, shipment.id), shipment)
       void client.invalidateQueries({ queryKey: listKey(scope) })

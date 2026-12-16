@@ -5,8 +5,7 @@ import type { AuthenticatedUser } from '../../../common/guards/jwt-auth.guard.js
 import { assertOwnedByUser } from '../../../common/utils/ownership.js';
 import { GhnAdapter } from '../../../integrations/carriers/ghn/ghn.adapter.js';
 import { GhtkAdapter } from '../../../integrations/carriers/ghtk/ghtk.adapter.js';
-import type { CarrierAdapter, CarrierCode } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
-import { UnavailableCarrierAdapter } from '../../../integrations/carriers/unavailable-carrier.adapter.js';
+import type { BookingDispatch, CarrierAdapter, CarrierCode, NormalizedBookingRequest } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
 import type { VerificationEntry, VerificationStatus } from '../domain/booking-audit.js';
 import { carrierCallError, carrierIdentifier, normalizeCarrierBooking, unresolved, type BookingOutcome } from '../domain/booking-result.js';
 import { carrierOf, shipmentDetail } from '../infrastructure/shipment-data.js';
@@ -61,16 +60,26 @@ export class ShipmentsService {
     return shipmentDetail(current);
   }
 
-  async book(user: AuthenticatedUser, input: BookingInputDto) {
-    if (this.ghn instanceof UnavailableCarrierAdapter && this.ghtk instanceof UnavailableCarrierAdapter) {
-      throw new ApiException(503, 'BOOKING_UNAVAILABLE', 'Chưa có kết nối tạo vận đơn với hãng');
+  private prepareCarrierBooking(carrier: CarrierCode, request: NormalizedBookingRequest, rateIsMock: boolean): BookingDispatch {
+    const adapter = this.adapter(carrier);
+    if (rateIsMock !== (adapter.isMock === true)) {
+      throw new ApiException(422, 'RATE_NOT_BOOKABLE', 'Báo giá không đủ điều kiện tạo vận đơn');
     }
+    const prepared = adapter.carrier === carrier ? adapter.prepareBooking?.(request) : undefined;
+    if (prepared?.kind === 'ready') return prepared.dispatch;
+    if (prepared?.kind === 'invalid') throw new ApiException(422, 'RATE_NOT_BOOKABLE', 'Dữ liệu báo giá không đáp ứng yêu cầu tạo vận đơn');
+    throw new ApiException(503, 'BOOKING_UNAVAILABLE', 'Chưa có kết nối tạo vận đơn với hãng');
+  }
+
+  async book(user: AuthenticatedUser, input: BookingInputDto) {
     const key = input.bookingKey.toLowerCase();
     const command = { bookingKey: key, rateId: dbId(input.rateId, 'rateId'),
       occurrenceId: input.occurrenceId === undefined ? undefined : dbId(input.occurrenceId, 'occurrenceId') };
     const owner = Symbol(key);
     try {
-      const prepared = await this.repository.prepare(user, command, () => this.activeBookings.set(key, owner), this.ghn.isMock === true);
+      const prepared = await this.repository.prepare(user, command,
+        (carrier, request, rateIsMock) => this.prepareCarrierBooking(carrier, request, rateIsMock),
+        () => this.activeBookings.set(key, owner));
       if (prepared.kind === 'replay') {
         const row = prepared.row.booking_status === 'PENDING'
           ? await this.repository.recover(prepared.row.shipment_id, (value) => this.activeBookings.has(value)) : prepared.row;
@@ -79,7 +88,7 @@ export class ShipmentsService {
 
       let outcome: BookingOutcome;
       try {
-        outcome = normalizeCarrierBooking(await this.adapter(prepared.carrier).createBooking(prepared.request));
+        outcome = normalizeCarrierBooking(await prepared.dispatch());
       } catch (error) {
         outcome = carrierCallError(error);
       }

@@ -14,6 +14,11 @@ import { createPreviewQuote, makePreviewShipment } from './shipment.fixtures'
 import { shipmentApiService, type ShipmentService } from './shipment.service'
 import type { BookingInput, BookingStatus, ShipmentFilters } from './shipment.types'
 
+vi.mock('@/config/env', async importOriginal => {
+  const config = await importOriginal<typeof import('@/config/env')>()
+  return { ...config, env: { ...config.env, ghnSandboxBookingEnabled: true } }
+})
+
 const scope = 'mock:shop-session:11'
 const labels = {
   SUCCESS: 'Tạo vận đơn thành công', FAILED: 'Tạo vận đơn thất bại',
@@ -23,6 +28,7 @@ const labels = {
 function setup(status: BookingStatus = 'SUCCESS', scenario: 'success' | 'expired' = 'success') {
   const clock = Date.now()
   const quote = createPreviewQuote(scenario, clock)
+  quote.result.attempts[0]!.isMock = false
   quote.input.occurrenceId = '42'
   const shipment = makePreviewShipment({ quote, rate: quote.result.rates[0]!, id: '901', status,
     createdAt: new Date(clock).toISOString(), bookingKey: crypto.randomUUID() })
@@ -41,7 +47,7 @@ function inPortal(view: ReactNode, entry = '/app/van-don') {
 
 function bookingView(quote: ReturnType<typeof setup>['quote'], service: ShipmentService, initialRateId?: string) {
   return <BookingFlow quote={quote} service={service} scope={scope} initialRateId={initialRateId}
-    onEditQuote={vi.fn()} onOpenShipments={vi.fn()} onOpenShipment={vi.fn()} />
+    onEditQuote={vi.fn()} onOpenShipments={vi.fn()} onOpenShipment={vi.fn()} onStartNew={vi.fn()} />
 }
 
 beforeEach(() => sessionStorage.clear())
@@ -129,6 +135,9 @@ describe('Booking flow', () => {
   it.each([
     ['QUOTE_EXPIRED', 'Báo giá đã hết hạn. Vui lòng lấy báo giá mới.'],
     ['RATE_NOT_BOOKABLE', 'Dịch vụ này không thể dùng để tạo vận đơn. Vui lòng chọn lại dịch vụ hoặc lấy báo giá mới.'],
+    ['BOOKING_UNAVAILABLE', 'Tạo vận đơn đang tạm thời chưa khả dụng. Bạn có thể quay lại báo giá.'],
+    ['BOOKING_KEY_CONFLICT', 'Lần xác nhận này không khớp với yêu cầu đã lưu.'],
+    ['FORBIDDEN', 'Bạn không có quyền truy cập dữ liệu này.'],
   ])('giữ lỗi %s qua reload và hướng về báo giá', async (code, message) => {
     const { quote, service } = setup()
     const user = userEvent.setup()
@@ -140,7 +149,11 @@ describe('Booking flow', () => {
     view.unmount()
     inPortal(bookingView(quote, service, '31'))
     expect(screen.getByText(message)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Về báo giá' })).toBeEnabled()
+    if (code === 'FORBIDDEN') {
+      expect(screen.queryByRole('button', { name: 'Về báo giá' })).not.toBeInTheDocument()
+    } else {
+      expect(screen.getByRole('button', { name: 'Về báo giá' })).toBeEnabled()
+    }
     expect(screen.queryByRole('button', { name: 'Gửi lại cùng yêu cầu' })).not.toBeInTheDocument()
     expect(readConfirmation(scope, quote.result.id)?.input).toEqual(sent)
     expect(service.book).toHaveBeenCalledTimes(1)

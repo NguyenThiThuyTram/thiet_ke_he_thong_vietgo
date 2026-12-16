@@ -7,6 +7,12 @@ import * as service from './service'
 import { carrierStatusLabels, feeStatusLabels, ghnEstimatedChargeableGrams } from './presentation'
 import { testCatalog } from './address-catalog.test-data'
 
+const rollout = vi.hoisted(() => ({ enabled: false }))
+vi.mock('@/config/env', async importOriginal => {
+  const config = await importOriginal<typeof import('@/config/env')>()
+  return { ...config, env: { ...config.env, get ghnSandboxBookingEnabled() { return rollout.enabled } } }
+})
+
 const input: QuoteInput = { sender: { name: 'Sender', phone: '0900000001', address: 'Test A', provinceCode: '79', wardCode: '26734' },
   receiver: { name: 'Receiver', phone: '0900000002', address: 'Test B', provinceCode: '01', wardCode: '00001' },
   parcel: { description: 'Book', weightGrams: 500, items: [] }, codAmount: '0', payer: 'SHOP' }
@@ -21,7 +27,7 @@ function mount(onSelectRate = vi.fn(), initialInput: QuoteInput = input) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })}><QuotesPage catalog={testCatalog} initialInput={initialInput} onSelectRate={onSelectRate} /></QueryClientProvider>)
   return onSelectRate
 }
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs() })
+afterEach(() => { rollout.enabled = false; vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs() })
 describe('Quotes', () => {
   it('prevents duplicate submissions while a quote request is in flight and permits a new request afterwards', async () => {
     let release!: (value: QuoteResult) => void
@@ -106,6 +112,59 @@ describe('Quotes', () => {
     expect(screen.getByText('Hiện chỉ hỗ trợ so sánh cước.')).toBeInTheDocument()
     expect(screen.getByText('21.001 đ')).toBeInTheDocument(); expect(screen.getByText('23.210 đ')).toBeInTheDocument()
     expect(selected).not.toHaveBeenCalled(); expect(quote).toEqual(original)
+  })
+  it.each(['eligible', 'expired', 'mock', 'unavailable', 'missing total', 'missing dimensions', 'oversized dimensions'])('checks %s GHN booking without changing the quote result', async scenario => {
+    rollout.enabled = true
+    const quote = result()
+    const rate = quote.rates[0]!
+    quote.attempts[0]!.isMock = scenario === 'mock'
+    quote.attempts[1] = { carrier: 'GHTK', status: 'SUCCESS', errorCode: null, isMock: false }
+    quote.rates.push({ ...rate, id: '43', carrier: 'GHTK', totalFee: '23210' })
+    const parcel = { ...input.parcel, lengthCm: 20, widthCm: 15, heightCm: 10 as number | null }
+    if (scenario === 'expired') rate.expiresAt = new Date(Date.now() - 1_000).toISOString()
+    if (scenario === 'unavailable') rate.isAvailable = false
+    if (scenario === 'missing total') rate.totalFee = null
+    if (scenario === 'missing dimensions') parcel.heightCm = null
+    if (scenario === 'oversized dimensions') parcel.heightCm = 200.01
+    const before = structuredClone(quote)
+    vi.spyOn(service, 'createQuote').mockResolvedValue(quote)
+    const selected = mount(vi.fn(), { ...input, parcel })
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    const action = await screen.findByRole('button', { name: 'Chọn dịch vụ' })
+    const ghtk = within(screen.getByRole('heading', { name: 'GHTK · Test Service' }).closest('tr')!)
+    expect(ghtk.getByText('23.210 đ')).toBeInTheDocument()
+    expect(ghtk.queryByRole('button', { name: 'Chọn dịch vụ' })).not.toBeInTheDocument()
+    if (scenario === 'eligible') {
+      expect(action).toBeEnabled()
+      expect(rate.etaExpectedAt).toBeNull()
+      fireEvent.click(action)
+      expect(selected).toHaveBeenCalledWith(expect.objectContaining({ rateId: rate.id, isMock: false }))
+    } else {
+      expect(action).toBeDisabled()
+      expect(selected).not.toHaveBeenCalled()
+    }
+    expect(quote).toEqual(before)
+  })
+
+  it('requires a fresh quote when an edit is reverted to the original value', async () => {
+    rollout.enabled = true
+    const first = result()
+    first.attempts[0]!.isMock = false
+    const second = { ...first, id: '22', rates: [{ ...first.rates[0]!, id: '44' }] }
+    const request = vi.spyOn(service, 'createQuote').mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+    const selected = mount(vi.fn(), { ...input, parcel: { ...input.parcel, lengthCm: 20, widthCm: 15, heightCm: 10 } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    expect(await screen.findByRole('button', { name: 'Chọn dịch vụ' })).toBeEnabled()
+    const address = document.getElementById('sender.address')!
+    fireEvent.change(address, { target: { value: 'Changed' } })
+    fireEvent.change(address, { target: { value: input.sender.address } })
+    expect(screen.getByRole('button', { name: 'Chọn dịch vụ' })).toBeDisabled()
+    expect(screen.getByText('Hãy lấy báo giá mới.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Lấy báo giá mới' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Chọn dịch vụ' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn dịch vụ' }))
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(selected).toHaveBeenCalledWith(expect.objectContaining({ quoteId: '22', rateId: '44' }))
   })
   it('verified address choices update codes without changing the RepeatBox snapshot format or trimming text', async () => {
     const create = vi.spyOn(service, 'createQuote').mockResolvedValue(result())

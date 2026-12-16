@@ -1,7 +1,7 @@
 import { Alert, Badge, Button } from '@/components/ui'
 import type { ReactNode } from 'react'
 import { canSelect, formatMoney, rateDeadline, type BookingSelection, type QuoteInput, type QuoteResult } from './schema'
-import { bookingLimit } from './booking-limits'
+import { bookingLimit, bookingRateIssue } from './booking-limits'
 import { attemptMessage, feeStatusLabels, ghnEstimatedChargeableGrams } from './presentation'
 
 export function QuoteComparison({ quote, input, now, pending, changed, outdated, failed, onSelectRate }: {
@@ -21,7 +21,9 @@ export function QuoteComparison({ quote, input, now, pending, changed, outdated,
           const attempt = quote?.attempts.find(a => a.carrier === carrier)
           const rates = quote?.rates.filter(rate => rate.carrier === carrier) ?? []
           return (rates.length ? rates : [null]).map((rate, index) => {
-            const valid = rate ? canSelect(rate, now) : false, limit = bookingLimit(carrier)
+            const valid = rate ? canSelect(rate, now) : false
+            const limit = bookingLimit(carrier)
+            const issue = rate && quote && input ? bookingRateIssue(rate, quote, input, now) : undefined
             const expired = rate ? now >= rateDeadline(rate) : false
             const eta = rate?.etaExpectedAt ? new Date(rate.etaExpectedAt).toLocaleString('vi-VN') : rate && rate.etaMinDays !== null && rate.etaMaxDays !== null ? `${rate.etaMinDays}–${rate.etaMaxDays} ngày` : '—'
             const status = pending ? 'Đang lấy báo giá…' : changed || outdated ? 'Cần lấy báo giá mới' : expired ? 'Báo giá đã hết hạn.'
@@ -34,15 +36,18 @@ export function QuoteComparison({ quote, input, now, pending, changed, outdated,
               {cell('Phụ phí', rate ? money(rate.surchargeFee) : '—')}
               {cell('Tổng phí', <strong className="whitespace-nowrap text-base tabular-nums text-primary">{rate ? money(rate.totalFee) : '—'}</strong>)}
               <td className="px-3 py-3 align-top xl:max-w-48 xl:py-5"><p role="status">{status}</p>
-                {rate && quote && input && !limit && onSelectRate && <Button type="button" className="mt-3" disabled={!valid || changed || outdated || pending} onClick={() => {
-                  if (canSelect(rate) && !changed && !outdated && !pending) onSelectRate({ quoteId: quote.id, rateId: rate.id, rate, input, isMock: !!attempt?.isMock, result: quote })
-                }}>Chọn dịch vụ</Button>}</td>
+                {rate && quote && input && !limit && onSelectRate && <>
+                  {issue && valid && !changed && !outdated && !pending && <p className="mt-1 text-xs text-muted-foreground">{issue}</p>}
+                  <Button type="button" className="mt-3" disabled={Boolean(issue) || changed || outdated || pending} onClick={() => {
+                    if (!bookingRateIssue(rate, quote, input) && !changed && !outdated && !pending) onSelectRate({ quoteId: quote.id, rateId: rate.id, rate, input, isMock: false, result: quote })
+                  }}>Chọn dịch vụ</Button>
+                </>}</td>
             </tr>
           })
         })}</tbody>
       </table>
     </div>
-    <p className="text-xs text-muted-foreground">Hiện chỉ hỗ trợ so sánh cước.</p>
+    <p className="text-xs text-muted-foreground">{bookingLimit('GHN') ? 'Hiện chỉ hỗ trợ so sánh cước.' : 'GHTK chỉ hỗ trợ báo giá. Có thể tạo vận đơn với báo giá GHN Sandbox đủ điều kiện.'}</p>
     <details className="text-sm text-muted-foreground"><summary className="cursor-pointer">Chi tiết giá</summary><div className="mt-2 space-y-2">
       <p>Tổng phí theo phản hồi hãng. Dấu “—” là khoản phí hoặc thời gian hãng chưa cung cấp.</p>
       <p>GHN có thể tính theo kích thước kiện. Báo giá GHTK hiện chưa phản ánh cùng bộ thông tin kích thước, COD và người trả phí.</p>

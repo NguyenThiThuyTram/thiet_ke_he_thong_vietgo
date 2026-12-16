@@ -25,6 +25,7 @@ export class EnvService {
   readonly ghnBaseUrl = process.env.GHN_BASE_URL?.trim() ?? '';
   readonly ghnToken = process.env.GHN_TOKEN?.trim() ?? '';
   readonly ghnShopId = process.env.GHN_SHOP_ID?.trim() ?? '';
+  readonly ghnSandboxBookingEnabled = process.env.GHN_SANDBOX_BOOKING_ENABLED?.trim() === 'true';
   readonly ghtkBaseUrl = process.env.GHTK_BASE_URL?.trim() ?? '';
   readonly ghtkToken = process.env.GHTK_TOKEN?.trim() ?? '';
   readonly ghtkPartnerCode = process.env.GHTK_PARTNER_CODE?.trim() ?? '';
