@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AddressMapping } from '../quote-catalog.js';
+import { verifiedLegacyTarget } from './ghtk-legacy-crosswalk.js';
 
 type Node = { name: string; type: number };
 export type ParsedAddress = { success: boolean; data?: { province?: Node; district?: Node; ward?: Node; hamlet?: Node } };
@@ -17,20 +18,29 @@ export function resolveGhtkAddress(expected: { province: string; ward: string; m
     return { status: 'UNVERIFIED', errorCode: 'CARRIER_MAPPING_MISSING' };
   }
   if (!data.province || !data.ward || !data.district) return { status: 'UNVERIFIED', errorCode: 'CARRIER_MAPPING_MISSING' };
+  let converted = false;
+  let evidence = source;
   if (expected.model === 'legacy' && name(data.district.name) === name(data.ward.name)) {
-    // Carrier converted to a current two-tier locality. No approved crosswalk here.
-    return { status: 'UNVERIFIED', errorCode: 'CARRIER_MAPPING_MISSING' };
+    const target = verifiedLegacyTarget(expected.province, expected.district, expected.ward);
+    if (!target) return { status: 'UNVERIFIED', errorCode: 'CARRIER_MAPPING_MISSING' };
+    // A provider parse alone never authorizes a cross-model conversion. Require
+    // the independently sourced whole-ward merge AND recognized detail above.
+    if (provinceName(expected.province) !== provinceName(data.province.name) || name(target.newWard) !== name(data.ward.name)) {
+      return { status: 'MISMATCH', errorCode: 'INVALID_ADDRESS' };
+    }
+    converted = true;
+    evidence += `; ${target.source} Article1 clause${target.clause}`;
   }
-  if (provinceName(expected.province) !== provinceName(data.province.name) || name(expected.ward) !== name(data.ward.name)
-    || expected.model === 'legacy' && (!expected.district || name(expected.district) !== name(data.district.name))) {
+  if (!converted && (provinceName(expected.province) !== provinceName(data.province.name) || name(expected.ward) !== name(data.ward.name)
+    || expected.model === 'legacy' && (!expected.district || name(expected.district) !== name(data.district.name)))) {
     return { status: 'MISMATCH', errorCode: 'INVALID_ADDRESS' };
   }
   // Fee endpoint uses bare current ward names in district for the tested two-tier response.
   // Keep legacy district names untouched. This is syntax normalization, never a crosswalk.
-  const district = expected.model === 'new' && name(data.district.name) === name(data.ward.name)
+  const district = (expected.model === 'new' || converted) && name(data.district.name) === name(data.ward.name)
     ? data.district.name.replace(/^(Phường|Xã)\s+/u, '') : data.district.name;
   return { status: 'RESOLVED', mapping: { province: data.province.name, ward: data.ward.name, district },
-    source, checkedAt: new Date().toISOString(), physicalLocationVerified: false };
+    source: evidence, checkedAt: new Date().toISOString(), physicalLocationVerified: false };
 }
 
 // Account/environment/version-scoped, in-memory cache. No raw address or token is persisted.

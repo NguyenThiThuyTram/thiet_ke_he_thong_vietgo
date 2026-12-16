@@ -36,6 +36,22 @@ test('existing adapter resolves a missing mapping, caches it, and never forwards
     assert.equal(resolves, 1); assert.equal(fees, 2);
   });
 });
+
+test('verified whole-ward conversion reaches fee with new names but preserves the original input detail', async () => {
+  const source = structuredClone(catalog);
+  source.addresses[0] = { provinceCode:'p',wardCode:'w',provinceName:'Hồ Chí Minh',districtName:'Thành Phố Thủ Đức',wardName:'Phường Linh Chiểu',evidence:'TEST_DOUBLE',ghn:{districtId:3695,wardCode:'TEST_ONLY'} };
+  const before = structuredClone(input);
+  for (const delivery of [true,false]) {
+    let fees = 0;
+    await run(async url => {
+      const target = new URL(String(url));
+      if (target.pathname.endsWith('parse-address')) return json({success:true,data:{province:{name:'TP Hồ Chí Minh',type:0},district:{name:'Phường Thủ Đức',type:3},ward:{name:'Phường Thủ Đức',type:1},hamlet:{name:'Recognized synthetic street',type:21}}});
+      fees++; assert.equal(target.searchParams.get('district'),'Thủ Đức'); assert.equal(target.searchParams.get('ward'),'Phường Thủ Đức'); assert.equal(target.searchParams.get('address'),input.receiver.address);
+      return json({success:true,fee:{delivery,fee:10000,ship_fee_only:9000,insurance_fee:0}});
+    },async()=>{const r=await setup(500,source).getRates(input);assert.equal(r.status,delivery?'SUCCESS':'NO_SERVICE');assert.equal(fees,1);if(delivery)assert.equal(r.rates[0].totalFeeVnd,'10000');else assert.deepEqual(r.rates,[]);});
+  }
+  assert.deepEqual(input,before);
+});
 test('sender and receiver resolvers start in parallel before either completes', async () => {
   const source = structuredClone(catalog);
   source.addresses.push({ ...source.addresses[0], wardCode: 'w2', wardName: 'Phường Test Hai', ghn: { wardId: 124 } });

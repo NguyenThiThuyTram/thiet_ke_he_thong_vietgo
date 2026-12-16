@@ -1,0 +1,36 @@
+{
+  "checkedOn": "2026-12-16",
+  "environment": "GHN_SANDBOX",
+  "shopId": "246323",
+  "deadlineMs": 9500,
+  "rawAddressesOrCredentialsExported": false,
+  "observed": [
+    {
+      "endpoint": "available-services",
+      "variant": "new-address with address_v2 omitted, diagnostic only",
+      "result": "TIMEOUT",
+      "ms": null,
+      "requestElapsedMs": 9518
+    },
+    {
+      "endpoint": "fee",
+      "variant": "ward-only diagnostic, not used as a rate",
+      "result": "TIMEOUT",
+      "ms": 9516
+    },
+    {
+      "endpoint": "fee",
+      "variant": "full street and new ward/province",
+      "result": "TIMEOUT",
+      "ms": 9505
+    },
+    {
+      "endpoint": "fee",
+      "variant": "two public schools with house numbers and full new locality",
+      "result": "TIMEOUT",
+      "ms": 9512
+    }
+  ],
+  "note": "No rate accepted from diagnostic payloads. Source GHN payload unchanged; API compatibility/provider investigation remains necessary.",
+  "ordersCreated": 0
+}

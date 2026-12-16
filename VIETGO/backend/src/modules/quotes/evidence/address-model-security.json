@@ -1,0 +1,11 @@
+{
+  "checkedAt": "2026-12-16T15:55:57.246Z",
+  "scope": "STAGED_BLOBS",
+  "filesScanned": 12,
+  "sharedSource": [
+    "VIETGO/backend/src/integrations/carriers/ghtk/ghtk-address-resolver.ts",
+    "VIETGO/backend/src/integrations/carriers/ghtk/ghtk-legacy-crosswalk.ts"
+  ],
+  "credentialValuesPrinted": false,
+  "violations": []
+}

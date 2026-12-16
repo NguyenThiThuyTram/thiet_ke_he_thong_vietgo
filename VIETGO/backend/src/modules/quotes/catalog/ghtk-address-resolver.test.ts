@@ -34,3 +34,37 @@ test('cache deduplicates concurrent resolution, scopes profile/version, expires 
   await assert.rejects(cache.resolve('failure', 'public street', async () => { throw new Error('transport'); }));
   await cache.resolve('failure', 'public street', load); assert.equal(calls, 5);
 });
+
+test('whole-ward evidence permits a recognized legacy address converted by GHTK, without mutating expected input', () => {
+  for (const oldWard of ['Phường Bình Thọ', 'Phường Linh Chiểu', 'Phường Trường Thọ', 'Phường Linh Trung', 'Phường Linh Xuân']) {
+    const target = oldWard === 'Phường Linh Trung' || oldWard === 'Phường Linh Xuân' ? 'Phường Linh Xuân' : 'Phường Thủ Đức';
+    const response = parsed(); response.data!.ward!.name = response.data!.district!.name = target;
+    const input = { province: 'Hồ Chí Minh', district: 'Thành Phố Thủ Đức', ward: oldWard, model: 'legacy' as const };
+    const before = structuredClone(input), result = resolveGhtkAddress(input, response);
+    assert.equal(result.status, 'RESOLVED'); assert.deepEqual(input, before);
+    if (result.status === 'RESOLVED') { assert.equal(result.mapping.ward, target); assert.equal(result.mapping.district, target.replace('Phường ', '')); assert.ok(result.source.includes('tp-hcm.pdf')); assert.equal(result.physicalLocationVerified, false); }
+  }
+});
+
+test('crosswalk never accepts split wards, wrong province/district/new ward, or detail-free carrier echoes', () => {
+  const old = { province: 'Hồ Chí Minh', district: 'Thành Phố Thủ Đức', ward: 'Phường Linh Chiểu', model: 'legacy' as const };
+  for (const changed of [{...old, ward:'Phường Linh Tây'}, {...old, ward:'Phường Linh Đông'}, {...old, ward:'Phường Linh Chiểu 2'}, {...old, district:'Quận 1'}, {...old, province:'Đồng Nai'}]) assert.notEqual(resolveGhtkAddress(changed, parsed()).status,'RESOLVED');
+  const wrong = parsed(); wrong.data!.ward!.name = wrong.data!.district!.name = 'Phường Linh Xuân';
+  assert.deepEqual(resolveGhtkAddress(old, wrong), {status:'MISMATCH',errorCode:'INVALID_ADDRESS'});
+  const empty = parsed(); delete empty.data!.hamlet;
+  assert.deepEqual(resolveGhtkAddress(old, empty), {status:'UNVERIFIED',errorCode:'CARRIER_MAPPING_MISSING'});
+});
+
+test('pre-2021 Thu Duc district follows the verified district history only for the five whole-ward rules', () => {
+  const result = resolveGhtkAddress({province:'Hồ Chí Minh',district:'Quận Thủ Đức',ward:'Phường Linh Chiểu',model:'legacy'},parsed());
+  assert.equal(result.status,'RESOLVED');
+  if(result.status==='RESOLVED')assert.ok(result.source.includes('1111-nq-ubtvqh14.pdf'));
+});
+
+test('Da Nang whole-ward merges use their own authority, while Hanoi split wards stay unverified', () => {
+  const response=parsed();response.data!.province!.name='Đà Nẵng';response.data!.ward!.name=response.data!.district!.name='Phường Hải Châu';
+  const r=resolveGhtkAddress({province:'Đà Nẵng',district:'Quận Hải Châu',ward:'Phường Hải Châu',model:'legacy'},response);
+  assert.equal(r.status,'RESOLVED');if(r.status==='RESOLVED')assert.ok(r.source.includes('1659'));
+  response.data!.province!.name='Hà Nội';response.data!.ward!.name=response.data!.district!.name='Phường Hoàn Kiếm';
+  assert.equal(resolveGhtkAddress({province:'Hà Nội',district:'Quận Hoàn Kiếm',ward:'Phường Tràng Tiền',model:'legacy'},response).status,'UNVERIFIED');
+});
