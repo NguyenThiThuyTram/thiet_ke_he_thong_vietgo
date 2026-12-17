@@ -157,3 +157,4 @@ Tài liệu này tổng hợp tình trạng mã nguồn hiện tại, hướng d
 - **Tiêu chí nghiệm thu:**
   - Shop tạo được ticket khiếu nại từ chi tiết một vận đơn GHN Sandbox, upload file chứng từ thành công và xem lại được file qua API có xác thực.
   - Admin đăng nhập vào `/admin` xử lý được ticket qua các bước hợp lệ, xem được tình trạng API/lỗi tích hợp và xác minh được một ca booking `UNKNOWN` mà không tạo đơn trùng.
+

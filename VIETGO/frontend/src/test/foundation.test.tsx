@@ -21,7 +21,7 @@ describe('Foundation routing', () => {
     render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/not-found'] })} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Không tìm thấy trang')
     await user.click(screen.getByRole('link', { name: 'Về trang nền tảng' }))
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Gửi hàng gọn hơn')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Một nền tảng cho luồng vận chuyển mỗi ngày')
   })
 })
 
