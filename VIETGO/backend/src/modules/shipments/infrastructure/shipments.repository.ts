@@ -5,7 +5,7 @@ import { ApiException } from '../../../common/filters/api-exception.filter.js';
 import type { AuthenticatedUser } from '../../../common/guards/jwt-auth.guard.js';
 import { assertOwnedByUser } from '../../../common/utils/ownership.js';
 import { PrismaService } from '../../../database/prisma.service.js';
-import type { CarrierCode, NormalizedBookingRequest } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
+import type { BookingDispatch, CarrierCode, NormalizedBookingRequest } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
 import { appendVerification, initialBookingAudit, readBookingAudit, recordBookingError, type VerificationEntry } from '../domain/booking-audit.js';
 import { unresolved, type BookingOutcome } from '../domain/booking-result.js';
 import type { ShipmentListDto } from '../presentation/shipment.dto.js';
@@ -21,7 +21,7 @@ interface BookingCommand {
 }
 
 type PreparedBooking = { kind: 'replay'; row: ShipmentRow } | {
-  kind: 'new'; row: ShipmentRow; carrier: CarrierCode; request: NormalizedBookingRequest;
+  kind: 'new'; row: ShipmentRow; dispatch: BookingDispatch;
 };
 
 export class BookingOutcomeConflict extends Error {}
@@ -122,7 +122,9 @@ export class ShipmentsRepository {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
-  prepare(actor: AuthenticatedUser, command: BookingCommand, activate: () => void, demoBooking = false): Promise<PreparedBooking> {
+  prepare(actor: AuthenticatedUser, command: BookingCommand,
+    prepareCarrier: (carrier: CarrierCode, request: NormalizedBookingRequest, rateIsMock: boolean) => BookingDispatch,
+    activate: () => void): Promise<PreparedBooking> {
     return this.db.$transaction(async (tx) => {
       const lockName = `vietgo:booking:${command.bookingKey}`;
       await tx.$queryRaw`SELECT 1 AS acquired FROM pg_advisory_xact_lock(hashtextextended(${lockName}::text, 0::bigint))`;
@@ -154,7 +156,7 @@ export class ShipmentsRepository {
       const carrier = attempt.relation_carrier_id.carrier_code;
       const parcel = quoteParcel(quote);
       if (!rate.is_available || !attempt.relation_carrier_id.is_active || !rate.relation_service_id_carrier_id.is_active
-        || attempt.is_mock !== demoBooking || attempt.request_status !== 'SUCCESS' || (carrier !== 'GHN' && carrier !== 'GHTK')
+        || attempt.request_status !== 'SUCCESS' || (carrier !== 'GHN' && carrier !== 'GHTK')
         || !parcel || parcel.weightGrams < 1 || (quote.payer !== 'SHOP' && quote.payer !== 'RECEIVER')) throw rateNotBookable();
 
       const associatedOccurrences = await occurrencesByQuote(tx, quote.rate_request_id);
@@ -175,6 +177,9 @@ export class ShipmentsRepository {
       if (rateDeadline(rate) <= now) throw new ApiException(422, 'QUOTE_EXPIRED', 'Báo giá đã hết hiệu lực');
       if (await tx.shipments.findUnique({ where: { rate_id: rate.rate_id }, select: { shipment_id: true } })) throw rateNotBookable();
 
+      const dispatch = prepareCarrier(carrier, { bookingKey: command.bookingKey, rateId: rate.rate_id.toString(),
+        serviceCode: rate.relation_service_id_carrier_id.service_code, snapshot: carrierSnapshot(quote, parcel, quote.payer),
+        carrierReference: command.bookingKey }, attempt.is_mock);
       const row = await tx.shipments.create({ data: {
         ...addressFields(quote), booking_key: command.bookingKey, user_id: quote.user_id, rate_id: rate.rate_id, carrier_id: rate.carrier_id,
         vietgo_tracking_code: `VG-${randomUUID().replaceAll('-', '').toUpperCase()}`, booking_status: 'PENDING', created_at: now,
@@ -185,9 +190,7 @@ export class ShipmentsRepository {
         } },
       }, include: detailInclude });
       activate(); // Reserve ownership before any transaction observer can see the committed PENDING row.
-      return { kind: 'new', row, carrier, request: { bookingKey: command.bookingKey, rateId: rate.rate_id.toString(),
-        serviceCode: rate.relation_service_id_carrier_id.service_code, snapshot: carrierSnapshot(quote, parcel, quote.payer),
-        carrierReference: command.bookingKey } };
+      return { kind: 'new', row, dispatch };
     });
   }
 

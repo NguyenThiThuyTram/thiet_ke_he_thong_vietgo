@@ -3,8 +3,9 @@ import { ArrowLeft, ArrowRight, CalendarClock, Check, ClipboardCheck, MapPin, Pa
 import { PageHeader } from '@/components/common/PageHeader'
 import { BookingStatusBadge, CarrierBadge } from '@/components/domain'
 import { Alert, Badge, Button, Card, EmptyState, Spinner } from '@/components/ui'
+import { bookingRateIssue } from '@/features/quotes/booking-limits'
 import { ApiError } from '@/services/api-client'
-import { readConfirmation, saveConfirmation, type Confirmation } from './booking-confirmation'
+import { isBookingRejection, prepareConfirmation, readConfirmation, saveConfirmation, type Confirmation } from './booking-confirmation'
 import { FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses } from './ShipmentFields'
 import { formatEta, formatMoney, formatRateDeadline, missing, payerLabel, rateDeadline, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
 import { type ShipmentContext, useBooking, useShipment } from './shipment.queries'
@@ -16,7 +17,9 @@ interface BookingFlowProps extends ShipmentContext {
   onEditQuote: () => void
   onOpenShipments: () => void
   onOpenShipment: (id: DbId) => void
+  onStartNew: () => void
   initialRateId?: DbId
+  localities?: { sender?: string; receiver?: string }
 }
 
 const steps = ['Chọn dịch vụ', 'Kiểm tra và xác nhận', 'Kết quả']
@@ -66,6 +69,7 @@ function BookingFlowContent(props: BookingFlowProps) {
   const detail = useShipment(props, shipmentId)
   const shipment = detail.data ?? result
   const selected = quote.result.rates.find((rate) => rate.id === chosenId)
+  const selectedIssue = selected && bookingRateIssue(selected, quote.result, quote.input, now)
   const submitted = confirmation?.phase === 'sent'
   const step = submitted ? 2 : reviewing && selected ? 1 : 0
   const stepHeading = useRef<HTMLHeadingElement>(null)
@@ -83,19 +87,11 @@ function BookingFlowContent(props: BookingFlowProps) {
   }, [step])
 
   function prepare(rate: Rate) {
-    if (getRateState(rate, readClock()) !== 'available' || storageError) return
+    if (bookingRateIssue(rate, quote.result, quote.input) || storageError || submitted) return
     try {
-      const next = confirmation?.input.rateId === rate.id ? confirmation : {
-        phase: 'draft' as const,
-        input: {
-          rateId: rate.id,
-          bookingKey: crypto.randomUUID(),
-          ...(quote.input.occurrenceId === undefined ? {} : { occurrenceId: quote.input.occurrenceId }),
-        },
-      }
-      saveConfirmation(scope, quote.result.id, next)
+      const next = prepareConfirmation(scope, quote.result.id, rate.id, quote.input.occurrenceId)
       setConfirmation(next)
-      setChosenId(rate.id)
+      setChosenId(next.input.rateId)
       setReviewing(true)
       return next
     } catch {
@@ -104,9 +100,9 @@ function BookingFlowContent(props: BookingFlowProps) {
   }
 
   async function submit() {
-    if (requestInFlight.current || storageError || shipment || confirmation?.quoteRejection) return
+    if (requestInFlight.current || storageError || shipmentId || confirmation?.rejectionCode) return
     const currentTime = readClock()
-    if (confirmation?.phase !== 'sent' && (!selected || getRateState(selected, currentTime) !== 'available')) {
+    if (!submitted && (!selected || bookingRateIssue(selected, quote.result, quote.input, currentTime))) {
       setNow(currentTime)
       return
     }
@@ -127,8 +123,8 @@ function BookingFlowContent(props: BookingFlowProps) {
         response = await booking.mutateAsync(sent.input)
       } catch (error) {
         const code = shipmentErrorCode(error)
-        if (code === 'QUOTE_EXPIRED' || code === 'RATE_NOT_BOOKABLE') {
-          const rejected: Confirmation = { ...sent, quoteRejection: code }
+        if (isBookingRejection(code)) {
+          const rejected: Confirmation = { ...sent, rejectionCode: code }
           setConfirmation(rejected)
           try {
             saveConfirmation(scope, quote.result.id, rejected)
@@ -151,12 +147,15 @@ function BookingFlowContent(props: BookingFlowProps) {
     }
   }
 
-  const quoteRejection = confirmation?.quoteRejection
-  const mayReplay = !quoteRejection && (!booking.error || (booking.error instanceof ApiError
+  const rejectionCode = confirmation?.rejectionCode
+  const mayReplay = !rejectionCode && (!booking.error || (booking.error instanceof ApiError
     && (booking.error.kind !== 'http' || (booking.error.status ?? 0) >= 500)))
-  const quoteError = quoteRejection ?? shipmentErrorCode(booking.error)
-  const resultError = quoteRejection ? shipmentErrorMessage(quoteRejection)
-    : booking.error ? shipmentErrorText(booking.error) : detail.error ? shipmentErrorText(detail.error) : undefined
+  const canReturnToQuote = rejectionCode === 'BOOKING_UNAVAILABLE' || rejectionCode === 'QUOTE_EXPIRED'
+    || rejectionCode === 'RATE_NOT_BOOKABLE' || rejectionCode === 'BOOKING_KEY_CONFLICT'
+  const resultError = rejectionCode ? shipmentErrorMessage(rejectionCode)
+    : booking.error instanceof ApiError && (booking.error.kind === 'network' || booking.error.kind === 'timeout')
+      ? 'Mất kết nối trước khi nhận được kết quả. Hãy kiểm tra danh sách vận đơn hoặc khôi phục bằng cùng yêu cầu đã lưu.'
+      : booking.error ? shipmentErrorText(booking.error) : detail.error ? shipmentErrorText(detail.error) : undefined
 
   return <div className="@container space-y-6">
     <PageHeader title="Tạo vận đơn" description="Chọn dịch vụ và xác nhận thông tin gửi hàng." />
@@ -174,26 +173,28 @@ function BookingFlowContent(props: BookingFlowProps) {
         <h2 ref={stepHeading} tabIndex={-1} className="scroll-mt-24 rounded-sm text-xl font-semibold outline-none">{steps[step]}</h2>
         {step === 0 && <>
           {quote.result.attempts.some((attempt) => ['FAILED', 'TIMEOUT', 'INVALID_RESPONSE'].includes(attempt.status)) && <Alert tone="warning" title="Một số hãng chưa trả được báo giá">Bạn vẫn có thể chọn dịch vụ còn khả dụng.</Alert>}
-          {quote.result.rates.length ? quote.result.rates.map((rate) => <RateCard key={rate.id} rate={rate} now={now} onSelect={() => prepare(rate)} blocked={storageError} />) : <Card><EmptyState title="Không có dịch vụ khả dụng" action={<Button variant="outline" onClick={onEditQuote}>Về báo giá</Button>} /></Card>}
+          {quote.result.rates.length ? quote.result.rates.map((rate) => <RateCard key={rate.id} rate={rate} now={now} onSelect={() => prepare(rate)}
+            issue={bookingRateIssue(rate, quote.result, quote.input, now)} blocked={storageError} />) : <Card><EmptyState title="Không có dịch vụ khả dụng" action={<Button variant="outline" onClick={onEditQuote}>Về báo giá</Button>} /></Card>}
           <Button variant="outline" onClick={onEditQuote}><ArrowLeft size={16} aria-hidden="true" /> Về báo giá</Button>
         </>}
         {step === 1 && selected && <>
-          <ShipmentAddresses sender={quote.input.sender} receiver={quote.input.receiver} />
+          <ShipmentAddresses sender={quote.input.sender} receiver={quote.input.receiver} localities={props.localities ?? {}} />
           <ParcelCard parcel={quote.input.parcel} />
-          {getRateState(selected, now) !== 'available' && <Alert tone="warning" title="Dịch vụ đã hết hạn hoặc không còn khả dụng">Chọn dịch vụ khác hoặc quay lại báo giá để tiếp tục.</Alert>}
+          {selectedIssue && <Alert tone="warning" title="Chưa thể xác nhận vận đơn">{selectedIssue}</Alert>}
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setReviewing(false)}><ArrowLeft size={16} aria-hidden="true" /> Chọn lại dịch vụ</Button>
             <Button variant="ghost" onClick={onEditQuote}>Sửa thông tin gửi hàng</Button>
           </div>
         </>}
-        {step === 2 && (shipment ? <BookingResult shipment={shipment} onOpenShipment={props.onOpenShipment} onOpenShipments={props.onOpenShipments} onEditQuote={onEditQuote} onRefresh={() => void detail.refetch()} fetching={detail.isFetching} refreshError={detail.isError ? shipmentErrorText(detail.error) : undefined} /> : <Card className="space-y-4">
+        {step === 2 && (shipment ? <BookingResult shipment={shipment} onOpenShipment={props.onOpenShipment} onOpenShipments={props.onOpenShipments}
+          onStartNew={props.onStartNew} onEditQuote={onEditQuote} onRefresh={() => void detail.refetch()} fetching={detail.isFetching} refreshError={detail.isError ? shipmentErrorText(detail.error) : undefined} /> : <Card className="space-y-4">
           {booking.isPending || (shipmentId && detail.isPending) ? <Spinner label={shipmentId ? 'Đang tải kết quả đặt vận đơn' : 'Đang gửi yêu cầu tạo vận đơn'} /> : <>
-            <Alert tone={resultError ? 'error' : 'warning'} title="Chưa nhận được kết quả tạo vận đơn">
-              {resultError ?? 'Yêu cầu này đã được gửi bằng khóa xác nhận đang lưu.'}
+            <Alert tone={resultError ? 'error' : 'warning'} title={rejectionCode ? 'Không thể xác nhận yêu cầu' : 'Chưa nhận được kết quả tạo vận đơn'}>
+              {resultError ?? 'Hãy kiểm tra danh sách vận đơn hoặc khôi phục bằng cùng yêu cầu đã lưu.'}
             </Alert>
             <div className="flex flex-wrap gap-2">
               {shipmentId ? <Button variant="outline" onClick={() => void detail.refetch()}>Tải lại trạng thái</Button> : (mayReplay && <Button variant="outline" disabled={storageError} onClick={() => void submit()}>Gửi lại cùng yêu cầu</Button>)}
-              {(quoteError === 'QUOTE_EXPIRED' || quoteError === 'RATE_NOT_BOOKABLE') && <Button variant="outline" onClick={onEditQuote}>Về báo giá</Button>}
+              {canReturnToQuote && <Button variant="outline" onClick={onEditQuote}>Về báo giá</Button>}
               <Button variant="ghost" onClick={props.onOpenShipments}>Về danh sách vận đơn</Button>
             </div>
           </>}
@@ -211,7 +212,7 @@ function BookingFlowContent(props: BookingFlowProps) {
             { label: 'Dự kiến giao', value: formatEta(selected) },
             { label: 'Hiệu lực đến', value: formatRateDeadline(selected) },
           ]} />
-          <Button className="mt-4 w-full" loading={booking.isPending} disabled={storageError || getRateState(selected, now) !== 'available'} onClick={() => void submit()}>Xác nhận tạo vận đơn <ArrowRight size={16} aria-hidden="true" /></Button>
+          <Button className="mt-4 w-full" loading={booking.isPending} disabled={storageError || Boolean(selectedIssue)} onClick={() => void submit()}>Xác nhận tạo vận đơn <ArrowRight size={16} aria-hidden="true" /></Button>
         </Card> : <Card>
           <SectionTitle icon={MapPin}>Thông tin gửi hàng</SectionTitle>
           <FieldList fields={[
@@ -226,7 +227,7 @@ function BookingFlowContent(props: BookingFlowProps) {
   </div>
 }
 
-function RateCard({ rate, now, onSelect, blocked }: { rate: Rate; now: number; onSelect: () => void; blocked: boolean }) {
+function RateCard({ rate, now, onSelect, blocked, issue }: { rate: Rate; now: number; onSelect: () => void; blocked: boolean; issue?: string }) {
   const state = getRateState(rate, now)
   return <Card className="space-y-4" aria-label={`${rate.carrier} ${rate.serviceName}`}>
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -239,16 +240,27 @@ function RateCard({ rate, now, onSelect, blocked }: { rate: Rate; now: number; o
       <span className="inline-flex items-center gap-2"><CalendarClock size={15} aria-hidden="true" /> Hiệu lực đến {formatRateDeadline(rate)}</span>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-xs text-muted-foreground">{rate.feeDataStatus === 'PARTIAL' ? 'Hãng cung cấp một phần dữ liệu phí' : rate.feeDataStatus === 'UNAVAILABLE' ? 'Chưa có dữ liệu phí' : `Mã dịch vụ ${rate.serviceCode}`}</span>
-      <Button aria-label={`Chọn ${rate.carrier} ${rate.serviceName}`} disabled={state !== 'available' || blocked} onClick={onSelect}>Chọn dịch vụ <ArrowRight size={16} aria-hidden="true" /></Button>
+      <span className="text-xs text-muted-foreground">{issue ?? (rate.feeDataStatus === 'PARTIAL' ? 'Hãng cung cấp một phần dữ liệu phí'
+        : rate.feeDataStatus === 'UNAVAILABLE' ? 'Chưa có dữ liệu phí' : `Mã dịch vụ ${rate.serviceCode}`)}</span>
+      <Button aria-label={`Chọn ${rate.carrier} ${rate.serviceName}`} disabled={Boolean(issue) || blocked} onClick={onSelect}>Chọn dịch vụ <ArrowRight size={16} aria-hidden="true" /></Button>
     </div>
   </Card>
 }
 
-function BookingResult({ shipment, onOpenShipment, onOpenShipments, onEditQuote, onRefresh, fetching, refreshError }: {
+function failedBookingReason(code?: string | null) {
+  switch (code) {
+    case 'PHONE_INVALID': return 'GHN từ chối số điện thoại người gửi hoặc người nhận. Vui lòng kiểm tra và lấy báo giá mới.'
+    case 'ROUTE_NOT_FOUND_SERVICE':
+    case 'SERVICE_NOT_FOUND_CONFIG_FEE': return 'GHN không hỗ trợ dịch vụ trên tuyến đã chọn. Vui lòng lấy báo giá mới.'
+    default: return outcome.FAILED.text
+  }
+}
+
+function BookingResult({ shipment, onOpenShipment, onOpenShipments, onStartNew, onEditQuote, onRefresh, fetching, refreshError }: {
   shipment: ShipmentDetail
   onOpenShipment: (id: DbId) => void
   onOpenShipments: () => void
+  onStartNew: () => void
   onEditQuote: () => void
   onRefresh: () => void
   fetching: boolean
@@ -261,19 +273,20 @@ function BookingResult({ shipment, onOpenShipment, onOpenShipments, onEditQuote,
   const active = shipment.bookingStatus === 'PENDING' || shipment.bookingStatus === 'UNKNOWN'
   const errorCode = shipment.bookingAttempts.at(-1)?.errorCode
   return <Card className="space-y-4">
-    <Alert title={state.title} tone={state.tone}>{state.text}</Alert>
+    <Alert title={state.title} tone={state.tone}>{shipment.bookingStatus === 'FAILED' ? failedBookingReason(errorCode) : state.text}</Alert>
     <FieldList fields={[
       { label: 'Trạng thái tạo đơn', value: <BookingStatusBadge status={shipment.bookingStatus} /> },
       { label: 'Mã VietGo', value: shipment.vietgoTrackingCode },
       { label: 'Mã vận đơn hãng', value: shipment.carrierTrackingCode ?? missing },
       { label: 'Hãng vận chuyển', value: shipment.carrier },
+      ...(shipment.confirmedShippingFee != null ? [{ label: 'Cước vận chuyển đã xác nhận', value: formatMoney(shipment.confirmedShippingFee) }] : []),
       { label: 'Tổng cước phí đã xác nhận', value: formatMoney(shipment.confirmedTotalFee) },
       { label: 'Tiền thu hộ (COD)', value: formatMoney(shipment.codAmount) },
-      ...(errorCode && shipment.bookingStatus === 'FAILED' ? [{ label: 'Mã lỗi', value: errorCode }] : []),
     ]} />
     {refreshError && <Alert title="Chưa cập nhật được kết quả" tone="error">{refreshError}</Alert>}
     <div className="flex flex-wrap gap-2">
       <Button onClick={() => onOpenShipment(shipment.id)}><PackageCheck size={16} aria-hidden="true" /> Xem chi tiết</Button>
+      {shipment.bookingStatus === 'SUCCESS' && <Button variant="outline" onClick={onStartNew}>Tạo đơn mới</Button>}
       {active && <Button variant="outline" loading={fetching} onClick={onRefresh}>Tải lại trạng thái</Button>}
       {shipment.bookingStatus === 'FAILED' && <Button variant="outline" onClick={onEditQuote}>Về báo giá</Button>}
       <Button variant="ghost" onClick={onOpenShipments}>Danh sách vận đơn</Button>

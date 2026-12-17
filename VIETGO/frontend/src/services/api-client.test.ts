@@ -10,7 +10,9 @@ afterEach(() => {
 
 describe('API configuration', () => {
   it('defaults to the API and rejects invalid configuration', () => {
-    expect(readEnvironment({})).toEqual({ apiBaseUrl: 'http://localhost:3000/api/v1' })
+    expect(readEnvironment({})).toEqual({ apiBaseUrl: 'http://localhost:3000/api/v1', ghnSandboxBookingEnabled: false })
+    expect(readEnvironment({ VITE_GHN_SANDBOX_BOOKING_ENABLED: 'true' }).ghnSandboxBookingEnabled).toBe(true)
+    expect(readEnvironment({ VITE_GHN_SANDBOX_BOOKING_ENABLED: '1' }).ghnSandboxBookingEnabled).toBe(false)
     expect(() => readEnvironment({ VITE_API_BASE_URL: '/api' })).toThrow('VITE_API_BASE_URL')
   })
 })

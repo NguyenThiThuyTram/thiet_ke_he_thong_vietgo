@@ -7,7 +7,7 @@ export interface ShipmentService {
   book(input: BookingInput): Promise<ShipmentDetail>
 }
 
-export function createShipmentApiService(bookingTimeoutMs?: number): ShipmentService {
+export function createShipmentApiService(bookingTimeoutMs = 20_000): ShipmentService {
   return {
     list({ page, pageSize, carrier, shipmentStatus }, signal) {
       const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
@@ -18,13 +18,22 @@ export function createShipmentApiService(bookingTimeoutMs?: number): ShipmentSer
     detail(id, signal) {
       return apiClient.request<ShipmentDetail>(`/shipments/${encodeURIComponent(id)}`, { signal })
     },
-    book(input) {
-      return apiClient.request<ShipmentDetail>('/shipments/bookings', {
+    async book(input) {
+      const shipment = await apiClient.request<ShipmentDetail | null>('/shipments/bookings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
         timeoutMs: bookingTimeoutMs,
       })
+      if (!shipment || typeof shipment.id !== 'string' || !/^-?\d+$/.test(shipment.id)
+        || shipment.bookingKey !== input.bookingKey || shipment.rateId !== input.rateId
+        || typeof shipment.vietgoTrackingCode !== 'string' || !shipment.vietgoTrackingCode.trim()
+        || !['PENDING', 'UNKNOWN', 'FAILED', 'SUCCESS'].includes(shipment.bookingStatus)
+        || !Array.isArray(shipment.bookingAttempts)
+        || (shipment.bookingStatus === 'SUCCESS' && (typeof shipment.carrierTrackingCode !== 'string' || !shipment.carrierTrackingCode.trim()))) {
+        throw new ApiError('invalid_response', 'Booking response did not confirm the submitted request.')
+      }
+      return shipment
     },
   }
 }
@@ -47,6 +56,7 @@ export function shipmentErrorMessage(code?: string) {
     case 'UNAUTHENTICATED': return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
     case 'FORBIDDEN': return 'Bạn không có quyền truy cập dữ liệu này.'
     case 'NOT_FOUND': return 'Không tìm thấy dữ liệu được yêu cầu.'
+    case 'BOOKING_UNAVAILABLE': return 'Tạo vận đơn đang tạm thời chưa khả dụng. Bạn có thể quay lại báo giá.'
     case 'QUOTE_EXPIRED': return 'Báo giá đã hết hạn. Vui lòng lấy báo giá mới.'
     case 'RATE_NOT_BOOKABLE': return 'Dịch vụ này không thể dùng để tạo vận đơn. Vui lòng chọn lại dịch vụ hoặc lấy báo giá mới.'
     case 'BOOKING_KEY_CONFLICT': return 'Lần xác nhận này không khớp với yêu cầu đã lưu.'

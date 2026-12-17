@@ -7,12 +7,19 @@ export class CarrierTransportError extends Error {
   }
 }
 
+interface JsonHttpResponse<T> {
+  status: number;
+  body: T;
+}
+
 @Injectable()
 export class CarrierHttpClient {
   constructor(@Inject(EnvService) private readonly env: EnvService) {}
 
   /** One attempt only. Callers decide how to reconcile an UNKNOWN result. */
-  async requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+  requestJson<T>(url: string, init?: RequestInit): Promise<T>;
+  requestJson<T>(url: string, init: RequestInit, options: { includeHttpStatus: true }): Promise<JsonHttpResponse<T>>;
+  async requestJson<T>(url: string, init: RequestInit = {}, options?: { includeHttpStatus: true }): Promise<T | JsonHttpResponse<T>> {
     const timeout = AbortSignal.timeout(this.env.carrierRequestTimeoutMs);
     const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
     let response: Response;
@@ -21,11 +28,12 @@ export class CarrierHttpClient {
     } catch {
       throw new CarrierTransportError(signal.aborted ? 'TIMEOUT' : 'NETWORK');
     }
-    if (!response.ok) throw new CarrierTransportError('HTTP', response.status);
+    if (!response.ok && !options?.includeHttpStatus) throw new CarrierTransportError('HTTP', response.status);
     try {
-      return await response.json() as T;
+      const body = await response.json() as T;
+      return options?.includeHttpStatus ? { status: response.status, body } : body;
     } catch {
-      throw new CarrierTransportError(signal.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE');
+      throw new CarrierTransportError(signal.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE', options?.includeHttpStatus ? response.status : undefined);
     }
   }
 }

@@ -7,7 +7,7 @@ import { ApiError } from '@/services/api-client'
 import { inputFingerprint, quoteInputSchema, type BookingSelection, type QuoteInput, type QuoteResult } from './schema'
 import { useCreateQuote } from './useQuotes'
 import { AddressSelector } from './AddressSelector'
-import { catalogAddress, loadAddressCatalog, type AddressCatalog } from './address-catalog'
+import { addressCatalogKey, catalogAddress, loadAddressCatalog, type AddressCatalog } from './address-catalog'
 import { QuoteComparison } from './QuoteComparison'
 
 const emptyContact = { name: '', phone: '', address: '', provinceCode: '', wardCode: '' }
@@ -15,7 +15,7 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
   initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void; onInvalidateSelection?: () => void;
   catalog?: AddressCatalog; save?: { title: string; button: string; submit(input: QuoteInput): Promise<void> };
 }) {
-  const catalogQuery = useQuery({ queryKey: ['quotes-address-catalog'], queryFn: () => loadAddressCatalog(true), enabled: !suppliedCatalog, retry: false, staleTime: 86_400_000 })
+  const catalogQuery = useQuery({ queryKey: addressCatalogKey, queryFn: () => loadAddressCatalog(true), enabled: !suppliedCatalog, retry: false, staleTime: 86_400_000 })
   const catalog = suppliedCatalog ?? catalogQuery.data
   const form = useForm<QuoteInput>({ resolver: zodResolver(quoteInputSchema), defaultValues: initialInput ?? {
     sender: { ...emptyContact }, receiver: { ...emptyContact }, parcel: { weightGrams: 500, description: '', items: [] }, payer: 'SHOP', codAmount: '0',
@@ -28,6 +28,7 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
   const generation = useRef(0)
   const requestRunning = useRef(false)
   const [result, setResult] = useState<{ quote: QuoteResult; input: QuoteInput; requestId: number }>()
+  const [invalidatedQuote, setInvalidatedQuote] = useState<number>()
   const [requestedVersion, setRequestedVersion] = useState(0)
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
@@ -102,7 +103,15 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
     }
     finally { requestRunning.current = false }
   }
-  const changed = result ? inputFingerprint(currentInput) !== inputFingerprint(result.input) : false
+  const subscribe = form.subscribe
+  useEffect(() => {
+    if (!result) return
+    const quotedInput = inputFingerprint(result.input)
+    return subscribe({ formState: { values: true }, callback: ({ values }) => {
+      if (inputFingerprint(values) !== quotedInput) setInvalidatedQuote(result.requestId)
+    } })
+  }, [result, subscribe])
+  const changed = result ? invalidatedQuote === result.requestId || inputFingerprint(currentInput) !== inputFingerprint(result.input) : false
   useEffect(() => { if (changed) onInvalidateSelection?.() }, [changed, onInvalidateSelection])
   const quote = result?.quote
   return <div className="min-w-0 max-w-full space-y-6">

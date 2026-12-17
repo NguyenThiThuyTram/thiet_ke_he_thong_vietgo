@@ -1,10 +1,24 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { UnavailableCarrierAdapter } from '../unavailable-carrier.adapter.js';
 import { EnvService } from '../../../config/env.service.js';
-import { CarrierHttpClient } from '../carrier-http.client.js';
-import { CarrierQuoteCatalog, QuoteMappingError, type AddressMapping } from '../quote-catalog.js';
-import type { CarrierRateResult, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
+import { CarrierHttpClient, CarrierTransportError } from '../carrier-http.client.js';
+import { CarrierQuoteCatalog, QuoteMappingError, type AddressMapping, type QuoteCatalog } from '../quote-catalog.js';
+import type { BookingPreparation, CarrierBookingResult, CarrierRateResult, NormalizedBookingRequest, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, requestAmount, result } from '../quote-transport.js';
+import { bookingPayload, bookingResult, lookupBookingResult, unresolvedBooking, validClientOrderCode } from './ghn-booking.js';
+import { createOrderDiagnostic } from './ghn-booking-diagnostics.js';
+
+const GHN_SANDBOX_BASE_URL = 'https://dev-online-gateway.ghn.vn';
+const GHN_SANDBOX_CREATE_URL = `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/create`;
+const GHN_SANDBOX_LOOKUP_URL = `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/detail-by-client-code`;
+const QUOTE_LEADTIME_TIMEOUT_MS = 1000;
+type QuoteEndpoint = 'available-services' | 'fee' | 'leadtime';
+
+function bookingTransportFailure(error: unknown, reference: string): CarrierBookingResult {
+  if (error instanceof CarrierTransportError && error.kind === 'TIMEOUT') return unresolvedBooking('CARRIER_TIMEOUT', reference);
+  if (error instanceof CarrierTransportError && error.kind === 'NETWORK') return unresolvedBooking('CARRIER_NETWORK_ERROR', reference);
+  return unresolvedBooking('BOOKING_INVALID_RESPONSE', reference);
+}
 
 function route(a: AddressMapping, address: string, side: 'from' | 'to', services: boolean): Record<string, unknown> {
   if (!a.ghn) throw new QuoteMappingError();
@@ -21,9 +35,97 @@ function data(value: unknown): unknown {
 @Injectable()
 export class GhnAdapter extends UnavailableCarrierAdapter {
   readonly carrier = 'GHN' as const;
+  private readonly logger = new Logger(GhnAdapter.name);
   constructor(@Inject(EnvService) private readonly env: EnvService,
     @Inject(CarrierHttpClient) private readonly http: CarrierHttpClient,
     @Inject(CarrierQuoteCatalog) private readonly catalog: CarrierQuoteCatalog) { super(); }
+
+  private sandboxCredentials(): { shopId: number; headers: Headers } | null {
+    const shopId = Number(this.env.ghnShopId);
+    if (this.env.ghnBaseUrl.replace(/\/$/, '') !== GHN_SANDBOX_BASE_URL || !this.env.ghnToken.trim()
+      || !/^\d+$/.test(this.env.ghnShopId) || !Number.isSafeInteger(shopId) || shopId < 1) return null;
+    try {
+      return { shopId, headers: new Headers({ Token: this.env.ghnToken, ShopId: String(shopId) }) };
+    } catch {
+      return null;
+    }
+  }
+
+  prepareBooking(input: NormalizedBookingRequest): BookingPreparation {
+    if (this.env.ghnSandboxBookingEnabled !== true) return { kind: 'unavailable', errorCode: 'CARRIER_CONFIG_ERROR' };
+    const credentials = this.sandboxCredentials();
+    if (!credentials) return { kind: 'unavailable', errorCode: 'CARRIER_CONFIG_ERROR' };
+    const reference = input.bookingKey;
+    if (!validClientOrderCode(reference)) return { kind: 'invalid', errorCode: 'BOOKING_INVALID_INPUT' };
+
+    let verified: QuoteCatalog;
+    try {
+      verified = this.catalog.load();
+    } catch (error) {
+      if (!(error instanceof QuoteMappingError)) throw error;
+      return { kind: 'unavailable', errorCode: 'BOOKING_MAPPING_ERROR' };
+    }
+
+    let body: string;
+    try {
+      body = JSON.stringify(bookingPayload(this.catalog, verified, input));
+    } catch (error) {
+      if (error instanceof QuoteMappingError) return { kind: 'invalid', errorCode: 'BOOKING_MAPPING_ERROR' };
+      if (error instanceof RangeError || error instanceof InvalidQuoteResponse) return { kind: 'invalid', errorCode: 'BOOKING_INVALID_INPUT' };
+      throw error;
+    }
+    credentials.headers.set('Content-Type', 'application/json');
+    return { kind: 'ready', dispatch: () => this.sendBooking(credentials.headers, body, reference) };
+  }
+
+  override async createBooking(input: NormalizedBookingRequest): Promise<CarrierBookingResult> {
+    const prepared = this.prepareBooking(input);
+    return prepared.kind === 'ready' ? prepared.dispatch() : unresolvedBooking(prepared.errorCode);
+  }
+
+  private async sendBooking(headers: Headers, body: string, reference: string): Promise<CarrierBookingResult> {
+    const startedAt = performance.now();
+    let httpStatus: number | undefined;
+    let responseBody: unknown;
+    let transportError: CarrierTransportError['kind'] | undefined;
+    let result: CarrierBookingResult;
+    try {
+      const response = await this.http.requestJson<unknown>(GHN_SANDBOX_CREATE_URL, {
+        method: 'POST', headers, body,
+      }, { includeHttpStatus: true });
+      httpStatus = response.status;
+      responseBody = response.body;
+      result = bookingResult(httpStatus, responseBody, reference);
+    } catch (error) {
+      if (error instanceof CarrierTransportError) {
+        httpStatus = error.status;
+        transportError = error.kind;
+      }
+      result = bookingTransportFailure(error, reference);
+    }
+    try {
+      this.logger.log(JSON.stringify(createOrderDiagnostic({
+        httpStatus, body: responseBody, elapsedMs: Math.round(performance.now() - startedAt), transportError, result,
+      })));
+    } catch { /* Logging failure cannot change the carrier outcome. */ }
+    return result;
+  }
+
+  override async findBooking(reference: string): Promise<CarrierBookingResult> {
+    const credentials = this.sandboxCredentials();
+    if (!credentials) return unresolvedBooking('CARRIER_CONFIG_ERROR');
+    if (!validClientOrderCode(reference)) return unresolvedBooking('BOOKING_INVALID_INPUT');
+
+    const query = new URLSearchParams({ client_order_code: reference });
+    try {
+      const response = await this.http.requestJson<unknown>(`${GHN_SANDBOX_LOOKUP_URL}?${query}`, {
+        method: 'GET', headers: credentials.headers,
+      }, { includeHttpStatus: true });
+      return lookupBookingResult(response.status, response.body, reference, credentials.shopId);
+    } catch (error) {
+      return bookingTransportFailure(error, reference);
+    }
+  }
 
   override async getRates(input: NormalizedRateRequest): Promise<CarrierRateResult> {
     // Leave a small margin for QuotesService's outer10s timeout and persistence.
@@ -35,8 +137,24 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
       const catalog = this.catalog.load();
       const sender = this.catalog.address(catalog, input.sender), receiver = this.catalog.address(catalog, input.receiver);
       const headers = { Token: this.env.ghnToken, ShopId: String(shopId), 'Content-Type': 'application/json' };
-      const call = async (path: string, body: Record<string, unknown>) => data(await this.http.requestJson(`${base}/shiip/public-api/v2/shipping-order/${path}`,
-        { method: 'POST', headers, body: JSON.stringify(body), signal }));
+      const call = async (endpoint: QuoteEndpoint, body: Record<string, unknown>, deadline = signal) => {
+        const startedAt = performance.now();
+        try {
+          return data(await this.http.requestJson(`${base}/shiip/public-api/v2/shipping-order/${endpoint}`, {
+            method: 'POST', headers, body: JSON.stringify(body), signal: deadline,
+          }));
+        } catch (error) {
+          const transport = error instanceof CarrierTransportError ? error : undefined;
+          const reason = transport?.kind ?? (error instanceof CarrierBusinessError ? 'REJECTED' : 'INVALID_RESPONSE');
+          this.logger.warn(JSON.stringify({
+            event: 'ghn_quote_endpoint_failed', endpoint, reason, httpStatus: transport?.status,
+            elapsedMs: Math.round(performance.now() - startedAt),
+            fromAddressModel: sender.ghn && 'wardId' in sender.ghn ? 'new' : 'legacy',
+            toAddressModel: receiver.ghn && 'wardId' in receiver.ghn ? 'new' : 'legacy',
+          }));
+          throw error;
+        }
+      };
       const available = await call('available-services', { shop_id: shopId, ...route(sender, input.sender.address, 'from', true), ...route(receiver, input.receiver.address, 'to', true) });
       if (!Array.isArray(available)) throw new InvalidQuoteResponse();
       const type = input.parcel.weightGrams >= 20000 ? 5 : 2;
@@ -63,7 +181,8 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
       // Leadtime currently documents legacy addresses only. Missing/failed ETA must not discard a valid fee.
       if (sender.ghn && receiver.ghn && 'districtId' in sender.ghn && 'districtId' in receiver.ghn && !signal.aborted) {
         try {
-          const eta = object(await call('leadtime', body));
+          const etaDeadline = AbortSignal.any([signal, AbortSignal.timeout(QUOTE_LEADTIME_TIMEOUT_MS)]);
+          const eta = object(await call('leadtime', body, etaDeadline));
           if (typeof eta.leadtime === 'number' && Number.isSafeInteger(eta.leadtime) && eta.leadtime > 0) {
             const date = new Date(eta.leadtime * 1000);
             if (Number.isFinite(date.getTime()) && date.getTime() > Date.now()) rate.etaExpectedAt = date.toISOString();

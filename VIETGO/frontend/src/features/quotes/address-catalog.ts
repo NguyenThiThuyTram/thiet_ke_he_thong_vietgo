@@ -26,6 +26,7 @@ export const addressCatalogSchema = z.object({ version: z.literal(2), environmen
   }
 })
 export type AddressCatalog = z.infer<typeof addressCatalogSchema>
+export const addressCatalogKey = ['quotes-address-catalog'] as const
 export function catalogAddress(catalog: AddressCatalog | undefined, provinceCode?: string, wardCode?: string) {
   const alias = catalog?.aliases?.find(a => a.provinceCode === provinceCode && a.wardCode === wardCode)
   return { provinceCode: alias?.targetProvinceCode ?? provinceCode, wardCode: alias?.targetWardCode ?? wardCode }

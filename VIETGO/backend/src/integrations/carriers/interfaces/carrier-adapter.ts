@@ -67,6 +67,12 @@ export interface CarrierBookingResult {
   errorCode: string | null;
 }
 
+export type BookingDispatch = () => Promise<CarrierBookingResult>;
+
+export type BookingPreparation =
+  | { kind: 'ready'; dispatch: BookingDispatch }
+  | { kind: 'unavailable' | 'invalid'; errorCode: string };
+
 export interface CarrierTrackingResult {
   carrierTrackingCode: string;
   rawStatus: string | null;
@@ -82,6 +88,8 @@ export interface CarrierAdapter {
   readonly carrier: CarrierCode;
   readonly isMock?: boolean;
   getRates(input: NormalizedRateRequest): Promise<CarrierRateResult>;
+  /** Optional create capability. Prepare without carrier HTTP and dispatch only after the booking is committed. */
+  prepareBooking?(input: NormalizedBookingRequest): BookingPreparation;
   createBooking(input: NormalizedBookingRequest): Promise<CarrierBookingResult>;
   /** A null result alone is not proof that a booking was never created. */
   findBooking(reference: string): Promise<CarrierBookingResult | null>;
