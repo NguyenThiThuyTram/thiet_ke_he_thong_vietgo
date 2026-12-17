@@ -40,7 +40,7 @@ rectangle "HỆ THỐNG VIETGO" {
     usecase "Lọc theo hãng / trạng thái" as U30
     usecase "Xem chi tiết vận đơn" as U31
   }
-  package "WF-03 - TRACKING - P0" {
+  package "UC-03 - TRACKING - P0" {
     usecase "UC-03\nTheo dõi trạng thái vận chuyển" as U32
     usecase "Xem lịch sử vận chuyển" as U33
     usecase "Làm mới trạng thái từ carrier" as U34
