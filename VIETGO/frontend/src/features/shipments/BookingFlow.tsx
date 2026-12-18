@@ -6,9 +6,10 @@ import { Alert, Badge, Button, Card, EmptyState, Spinner } from '@/components/ui
 import { bookingRateIssue } from '@/features/quotes/booking-limits'
 import { ApiError } from '@/services/api-client'
 import { isBookingRejection, prepareConfirmation, readConfirmation, saveConfirmation, type Confirmation } from './booking-confirmation'
-import { FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses } from './ShipmentFields'
+import { ConfirmedFeeFields, FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses } from './ShipmentFields'
+import type { GhnOrderFees } from './ghn-fees'
 import { formatEta, formatMoney, formatRateDeadline, missing, payerLabel, rateDeadline, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
-import { type ShipmentContext, useBooking, useShipment } from './shipment.queries'
+import { type ShipmentContext, useBooking, useGhnOrderFees, useShipment } from './shipment.queries'
 import { shipmentErrorCode, shipmentErrorMessage, shipmentErrorText } from './shipment.service'
 import type { BookingQuote, BookingStatus, ContactAddress, DbId, Rate, ShipmentDetail } from './shipment.types'
 
@@ -68,6 +69,7 @@ function BookingFlowContent(props: BookingFlowProps) {
   const shipmentId = result?.id ?? confirmation?.shipmentId
   const detail = useShipment(props, shipmentId)
   const shipment = detail.data ?? result
+  const orderFees = useGhnOrderFees(props, shipment)
   const selected = quote.result.rates.find((rate) => rate.id === chosenId)
   const selectedIssue = selected && bookingRateIssue(selected, quote.result, quote.input, now)
   const submitted = confirmation?.phase === 'sent'
@@ -186,7 +188,7 @@ function BookingFlowContent(props: BookingFlowProps) {
             <Button variant="ghost" onClick={onEditQuote}>Sửa thông tin gửi hàng</Button>
           </div>
         </>}
-        {step === 2 && (shipment ? <BookingResult shipment={shipment} onOpenShipment={props.onOpenShipment} onOpenShipments={props.onOpenShipments}
+        {step === 2 && (shipment ? <BookingResult shipment={shipment} orderFees={orderFees.data} onOpenShipment={props.onOpenShipment} onOpenShipments={props.onOpenShipments}
           onStartNew={props.onStartNew} onEditQuote={onEditQuote} onRefresh={() => void detail.refetch()} fetching={detail.isFetching} refreshError={detail.isError ? shipmentErrorText(detail.error) : undefined} /> : <Card className="space-y-4">
           {booking.isPending || (shipmentId && detail.isPending) ? <Spinner label={shipmentId ? 'Đang tải kết quả đặt vận đơn' : 'Đang gửi yêu cầu tạo vận đơn'} /> : <>
             <Alert tone={resultError ? 'error' : 'warning'} title={rejectionCode ? 'Không thể xác nhận yêu cầu' : 'Chưa nhận được kết quả tạo vận đơn'}>
@@ -240,8 +242,7 @@ function RateCard({ rate, now, onSelect, blocked, issue }: { rate: Rate; now: nu
       <span className="inline-flex items-center gap-2"><CalendarClock size={15} aria-hidden="true" /> Hiệu lực đến {formatRateDeadline(rate)}</span>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-xs text-muted-foreground">{issue ?? (rate.feeDataStatus === 'PARTIAL' ? 'Hãng cung cấp một phần dữ liệu phí'
-        : rate.feeDataStatus === 'UNAVAILABLE' ? 'Chưa có dữ liệu phí' : `Mã dịch vụ ${rate.serviceCode}`)}</span>
+      <span className="text-xs text-muted-foreground">{issue ?? `Mã dịch vụ ${rate.serviceCode}`}</span>
       <Button aria-label={`Chọn ${rate.carrier} ${rate.serviceName}`} disabled={Boolean(issue) || blocked} onClick={onSelect}>Chọn dịch vụ <ArrowRight size={16} aria-hidden="true" /></Button>
     </div>
   </Card>
@@ -256,8 +257,9 @@ function failedBookingReason(code?: string | null) {
   }
 }
 
-function BookingResult({ shipment, onOpenShipment, onOpenShipments, onStartNew, onEditQuote, onRefresh, fetching, refreshError }: {
+function BookingResult({ shipment, orderFees, onOpenShipment, onOpenShipments, onStartNew, onEditQuote, onRefresh, fetching, refreshError }: {
   shipment: ShipmentDetail
+  orderFees?: GhnOrderFees
   onOpenShipment: (id: DbId) => void
   onOpenShipments: () => void
   onStartNew: () => void
@@ -279,10 +281,11 @@ function BookingResult({ shipment, onOpenShipment, onOpenShipments, onStartNew, 
       { label: 'Mã VietGo', value: shipment.vietgoTrackingCode },
       { label: 'Mã vận đơn hãng', value: shipment.carrierTrackingCode ?? missing },
       { label: 'Hãng vận chuyển', value: shipment.carrier },
-      ...(shipment.confirmedShippingFee != null ? [{ label: 'Cước vận chuyển đã xác nhận', value: formatMoney(shipment.confirmedShippingFee) }] : []),
-      { label: 'Tổng cước phí đã xác nhận', value: formatMoney(shipment.confirmedTotalFee) },
+      { label: 'Dịch vụ', value: shipment.selectedRate.serviceName },
+      { label: 'Bên trả phí', value: payerLabel(shipment.payer) },
       { label: 'Tiền thu hộ (COD)', value: formatMoney(shipment.codAmount) },
     ]} />
+    {shipment.bookingStatus === 'SUCCESS' && <ConfirmedFeeFields shipment={shipment} orderFees={orderFees} />}
     {refreshError && <Alert title="Chưa cập nhật được kết quả" tone="error">{refreshError}</Alert>}
     <div className="flex flex-wrap gap-2">
       <Button onClick={() => onOpenShipment(shipment.id)}><PackageCheck size={16} aria-hidden="true" /> Xem chi tiết</Button>

@@ -7,6 +7,7 @@ import type { BookingPreparation, CarrierBookingResult, CarrierRateResult, Norma
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, requestAmount, result } from '../quote-transport.js';
 import { bookingPayload, bookingResult, lookupBookingResult, unresolvedBooking, validClientOrderCode } from './ghn-booking.js';
 import { createOrderDiagnostic } from './ghn-booking-diagnostics.js';
+import { ghnFeeBreakdown, optionalGhnFee, type GhnOrderFees } from './ghn-fees.js';
 
 const GHN_SANDBOX_BASE_URL = 'https://dev-online-gateway.ghn.vn';
 const GHN_SANDBOX_CREATE_URL = `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/create`;
@@ -127,6 +128,22 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
     }
   }
 
+  async getOrderFees(trackingCode: string): Promise<GhnOrderFees | null> {
+    const credentials = this.sandboxCredentials();
+    if (!credentials || !trackingCode) return null;
+    const query = new URLSearchParams({ order_code: trackingCode });
+    try {
+      const order = object(data(await this.http.requestJson(`${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/soc?${query}`, {
+        method: 'GET', headers: credentials.headers,
+      })));
+      if (order.order_code !== trackingCode) return null;
+      const fees = object(order.detail);
+      return { shippingFee: optionalGhnFee(fees.main_service), totalFee: optionalGhnFee(fees.total), breakdown: ghnFeeBreakdown(fees) };
+    } catch {
+      return null;
+    }
+  }
+
   override async getRates(input: NormalizedRateRequest): Promise<CarrierRateResult> {
     // Leave a small margin for QuotesService's outer10s timeout and persistence.
     const signal = AbortSignal.timeout(Math.min(this.env.carrierRequestTimeoutMs, 9500));
@@ -176,6 +193,7 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
       const fee = object(await call('fee', body));
       const rate = emptyRate(mapping.serviceCode, mapping.serviceName);
       rate.totalFeeVnd = amount(fee.total); rate.shippingFeeVnd = amount(fee.service_fee);
+      rate.ghnFeeBreakdown = ghnFeeBreakdown(fee, 'quote');
       // No reliable one-to-one mapping for aggregated surcharge/service columns: keep null.
       if (!('total' in fee) && !('service_fee' in fee)) throw new InvalidQuoteResponse();
       // Leadtime currently documents legacy addresses only. Missing/failed ETA must not discard a valid fee.

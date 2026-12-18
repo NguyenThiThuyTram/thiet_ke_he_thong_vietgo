@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
 import { BookingStatusBadge, CarrierBadge } from '@/components/domain'
 import { Alert, Button, Card, Dialog, Spinner } from '@/components/ui'
-import { FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses, TransportStatus } from './ShipmentFields'
+import { ConfirmedFeeFields, FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses, TransportStatus } from './ShipmentFields'
+import type { GhnOrderFees } from './ghn-fees'
 import { formatEta, formatMoney, formatTime, missing, payerLabel, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
-import { useShipment, type ShipmentContext } from './shipment.queries'
+import { useGhnOrderFees, useShipment, type ShipmentContext } from './shipment.queries'
 import { shipmentErrorText } from './shipment.service'
 import type { BookingAttemptSummary, CodInfo, DbId, ShipmentDetail } from './shipment.types'
 
@@ -27,16 +28,17 @@ const codDataLabel: Record<CodInfo['dataStatus'], string> = {
 
 export function ShipmentDetailPage(props: ShipmentDetailPageProps) {
   const query = useShipment(props, props.id)
+  const orderFees = useGhnOrderFees(props, query.data)
   return <div className="@container space-y-6">
     <PageHeader title="Chi tiết vận đơn" action={<Button variant="outline" onClick={props.onBack}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Button>} />
     {query.isPending ? <Card><Spinner label="Đang tải chi tiết vận đơn" /></Card> : query.isError ? <Card className="space-y-3">
       <Alert title="Không thể tải chi tiết vận đơn" tone="error">{shipmentErrorText(query.error)}</Alert>
       <Button variant="outline" onClick={() => void query.refetch()}>Tải lại chi tiết</Button>
-    </Card> : <ShipmentContent key={query.data.id} shipment={query.data} defaultHistoryOpen={props.defaultHistoryOpen} renderTrackingHistory={props.renderTrackingHistory} renderCod={props.renderCod} />}
+    </Card> : <ShipmentContent key={query.data.id} shipment={query.data} orderFees={orderFees.data} defaultHistoryOpen={props.defaultHistoryOpen} renderTrackingHistory={props.renderTrackingHistory} renderCod={props.renderCod} />}
   </div>
 }
 
-function ShipmentContent({ shipment, defaultHistoryOpen = false, renderTrackingHistory, renderCod }: Pick<ShipmentDetailPageProps, 'defaultHistoryOpen' | 'renderTrackingHistory' | 'renderCod'> & { shipment: ShipmentDetail }) {
+function ShipmentContent({ shipment, orderFees, defaultHistoryOpen = false, renderTrackingHistory, renderCod }: Pick<ShipmentDetailPageProps, 'defaultHistoryOpen' | 'renderTrackingHistory' | 'renderCod'> & { shipment: ShipmentDetail; orderFees?: GhnOrderFees }) {
   const { selectedRate, tracking, cod } = shipment
   const [historyOpen, setHistoryOpen] = useState(defaultHistoryOpen)
   const [attempt, setAttempt] = useState<BookingAttemptSummary>()
@@ -104,13 +106,10 @@ function ShipmentContent({ shipment, defaultHistoryOpen = false, renderTrackingH
         <Card>
           <SectionTitle icon={Package}>Dịch vụ và cước phí</SectionTitle>
           <p className="text-sm font-semibold">{selectedRate.carrier} · {selectedRate.serviceName}</p>
-          <FeeFields rate={selectedRate} />
+          {success ? <ConfirmedFeeFields shipment={shipment} orderFees={orderFees} /> : <FeeFields rate={selectedRate} />}
           <FieldList fields={[
-            { label: 'Cước phí đã xác nhận', value: formatMoney(shipment.confirmedShippingFee) },
-            { label: 'Tổng cước phí đã xác nhận', value: formatMoney(shipment.confirmedTotalFee) },
             { label: 'Bên trả phí', value: payerLabel(shipment.payer) },
-            { label: 'Dữ liệu phí', value: selectedRate.feeDataStatus === 'COMPLETE' ? 'Đầy đủ' : selectedRate.feeDataStatus === 'PARTIAL' ? 'Một phần' : missing },
-            { label: 'Dự kiến giao', value: formatEta(selectedRate) },
+            ...(formatEta(selectedRate) === missing ? [] : [{ label: 'Dự kiến giao', value: formatEta(selectedRate) }]),
           ]} />
         </Card>
         <Card>

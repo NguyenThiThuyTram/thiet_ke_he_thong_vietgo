@@ -36,6 +36,17 @@ export function useShipment({ service, scope }: ShipmentContext, id: DbId | unde
   })
 }
 
+export function useGhnOrderFees({ service, scope }: ShipmentContext, shipment?: ShipmentDetail) {
+  const lookup = service.ghnFees
+  const eligible = shipment?.bookingStatus === 'SUCCESS' && shipment.carrier === 'GHN' && shipment.carrierTrackingCode
+  return useQuery({
+    queryKey: [...detailKey(scope, shipment?.id), 'ghn-fees', shipment?.carrierTrackingCode],
+    queryFn: eligible && lookup ? ({ signal }) => lookup(shipment.id, signal) : skipToken,
+    retry: false,
+    staleTime: 60_000,
+  })
+}
+
 export function useBooking({ service, scope }: ShipmentContext) {
   const client = useQueryClient()
   return useMutation({

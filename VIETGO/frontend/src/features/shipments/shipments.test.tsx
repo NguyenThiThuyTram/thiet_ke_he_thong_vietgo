@@ -53,6 +53,43 @@ function bookingView(quote: ReturnType<typeof setup>['quote'], service: Shipment
 beforeEach(() => sessionStorage.clear())
 
 describe('Booking flow', () => {
+  it('hiển thị hàng hóa nhập thật và cộng phí VietGo một lần trên báo giá đã chọn', () => {
+    const { quote, service } = setup()
+    const rate = quote.result.rates[0]!
+    Object.assign(rate, { shippingFee: '20900', totalFee: '21900', ghnFeeBreakdown: { insurance: '1000', cod_fee: '0' } })
+    quote.input.parcel.items = [{ name: 'Giày thể thao', quantity: 2, code: 'GD-01', price: '0' }, { name: 'Dép', quantity: 1 }]
+    inPortal(bookingView(quote, service, rate.id))
+
+    expect(screen.getByText('Giày thể thao × 2')).toBeVisible()
+    expect(screen.getByText('Dép × 1')).toBeVisible()
+    expect(screen.getByText('Mã hàng GD-01')).toBeVisible()
+    expect(screen.getByText('Đơn giá 0 ₫')).toBeVisible()
+    expect(screen.getAllByText(/Đơn giá/)).toHaveLength(1)
+    expect(screen.getByText('Phí thu hộ GHN').nextElementSibling).toHaveTextContent(/^0 đ$/)
+    expect(screen.queryByText('Phí hoàn hàng')).toBeNull()
+    expect(screen.getByText('Bên trả phí').nextElementSibling).toHaveTextContent(/^Người gửi$/)
+    expect(screen.getByText('Tổng chi phí dự kiến').nextElementSibling).toHaveTextContent(/^22\.900 đ$/)
+  })
+
+  it('hiện kết quả SUCCESS dù truy vấn phụ phí thất bại và giữ tổng cước đã xác nhận', async () => {
+    const { quote, service, shipment } = setup()
+    shipment.confirmedShippingFee = '20900'
+    shipment.confirmedTotalFee = '20900'
+    shipment.payer = 'RECEIVER'
+    const ghnFees = vi.fn().mockRejectedValue(new ApiError('network', 'unavailable'))
+    const user = userEvent.setup()
+    inPortal(bookingView(quote, { ...service, ghnFees }, quote.result.rates[0]!.id))
+    expect(ghnFees).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo vận đơn' }))
+    expect(await screen.findByText(labels.SUCCESS, { selector: 'strong' })).toBeVisible()
+    await waitFor(() => expect(ghnFees).toHaveBeenCalledTimes(1))
+    expect(screen.getByText('Tổng cước GHN đã xác nhận').nextElementSibling).toHaveTextContent(/^20\.900 đ$/)
+    expect(screen.getByText('Tổng chi phí sau tạo đơn').nextElementSibling).toHaveTextContent(/^21\.900 đ$/)
+    expect(screen.getByText('Bên trả phí').nextElementSibling).toHaveTextContent(/^Người nhận$/)
+    expect(screen.queryByText('Phụ phí GHN tra cứu')).toBeNull()
+    expect(service.book).toHaveBeenCalledTimes(1)
+  })
+
   it('chặn Rate không khả dụng và Rate hết hạn, kể cả khi mở thẳng bước xác nhận', async () => {
     const { quote, service } = setup('SUCCESS', 'expired')
     const user = userEvent.setup()
@@ -161,6 +198,24 @@ describe('Booking flow', () => {
 })
 
 describe('Danh sách và chi tiết', () => {
+  it('giữ mô tả khi thiếu mặt hàng và hiển thị phí 0 từ truy vấn đọc riêng', async () => {
+    const { service, shipment } = setup()
+    shipment.parcel = { weightGrams: 500, description: 'Giày dép', items: [] }
+    shipment.confirmedShippingFee = '20900'
+    shipment.confirmedTotalFee = '20900'
+    const ghnFees = vi.fn().mockResolvedValue({ shippingFee: '20900', totalFee: '30000', breakdown: { insurance: '0' } })
+    inPortal(<ShipmentDetailPage id={shipment.id} service={{ ...service, ghnFees }} scope={scope} onBack={vi.fn()} />)
+
+    expect(await screen.findByText('Giày dép')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Hàng hóa' })).toBeNull()
+    expect(screen.queryByText('Giá trị khai báo')).toBeNull()
+    await userEvent.click(await screen.findByText('Phụ phí GHN tra cứu'))
+    expect(screen.getByText('Phí khai giá GHN').nextElementSibling).toHaveTextContent(/^0 đ$/)
+    expect(screen.queryByText('Phí thu hộ GHN')).toBeNull()
+    expect(screen.getByText('Tổng cước GHN đã xác nhận').nextElementSibling).toHaveTextContent(/^20\.900 đ$/)
+    expect(screen.getByText('Tổng chi phí sau tạo đơn').nextElementSibling).toHaveTextContent(/^21\.900 đ$/)
+  })
+
   it('đổi trang, lọc đúng trường trong contract, tải rỗng và báo lỗi', async () => {
     const { service } = setup()
     const user = userEvent.setup()

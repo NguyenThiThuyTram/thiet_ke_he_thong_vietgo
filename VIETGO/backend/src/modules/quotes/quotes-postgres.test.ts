@@ -57,6 +57,7 @@ function adapter(carrier: CarrierCode): CarrierAdapter { return { carrier, getRa
   if (mode === 'unsafe-error' || mode === 'missing-error') return { status: 'FAILED', rates: [], errorCode: mode === 'unsafe-error' ? 'unsafe token=fixture' : null, rawReference: null };
   if (mode === 'none') return { status: 'NO_SERVICE', rates: [], errorCode: null, rawReference: null };
   const result = success();
+  if (carrier === 'GHN') result.rates[0].ghnFeeBreakdown = { insurance: '0', cod_fee: '1250' };
   if (mode === 'invalid') result.rates[0].totalFeeVnd = '-1';
   if (mode === 'missing-total') result.rates[0].totalFeeVnd = null;
   if (mode === 'short') result.rates[0].carrierExpiresAt = new Date(Date.now() + 60000).toISOString();
@@ -121,6 +122,9 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
       }
       const loaded = await read(await get(quote.id), 200); assert.deepEqual(loaded, quote);
       assert.equal(loaded.rates[0].totalFee, '9007199254740993'); assert.equal(loaded.rates[0].isAvailable, true);
+      assert.deepEqual(quote.rates.find(rate => rate.carrier === 'GHN')?.ghnFeeBreakdown, { insurance: '0', cod_fee: '1250' });
+      assert.deepEqual(loaded.rates.find(rate => rate.carrier === 'GHN')?.ghnFeeBreakdown, { insurance: '0', cod_fee: '1250' });
+      assert.equal(loaded.rates.find(rate => rate.carrier === 'GHTK')?.ghnFeeBreakdown, undefined);
       t.diagnostic(`PostgreSQL ${version}: request=${quote.id}; parcels=1; items=1; attempts=2; rates=2; BigInt exact; fee/ETA null preserved`);
     });
     await t.test('JWT, USER role, ownership, invalid/missing ID and request validation over HTTP', async () => {
@@ -301,7 +305,7 @@ test('PostgreSQL 16 + real Quotes HTTP acceptance', { skip: process.env.QUOTES_I
     });
     await t.test('real FK and unique constraints reject inconsistent rates, with no duplicate rows', async () => {
       const r = await store.rates.findFirstOrThrow();
-      const { rate_id: _id, ...data } = r;
+      const { rate_id: _id, ghn_fee_breakdown: _breakdown, ...data } = r;
       await assert.rejects(store.rates.create({ data }), (e: unknown) => (e as { code?: string }).code === 'P2002');
       await assert.rejects(store.rates.create({ data: { ...data, service_id: 9223372036854775807n } }), (e: unknown) => (e as { code?: string }).code === 'P2003');
     });

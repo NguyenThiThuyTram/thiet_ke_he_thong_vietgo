@@ -4,6 +4,7 @@ import { ApiException } from '../../../common/filters/api-exception.filter.js';
 import type { AuthenticatedUser } from '../../../common/guards/jwt-auth.guard.js';
 import { assertOwnedByUser } from '../../../common/utils/ownership.js';
 import { GhnAdapter } from '../../../integrations/carriers/ghn/ghn.adapter.js';
+import type { GhnOrderFees } from '../../../integrations/carriers/ghn/ghn-fees.js';
 import { GhtkAdapter } from '../../../integrations/carriers/ghtk/ghtk.adapter.js';
 import type { BookingDispatch, CarrierAdapter, CarrierCode, NormalizedBookingRequest } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
 import type { VerificationEntry, VerificationStatus } from '../domain/booking-audit.js';
@@ -38,7 +39,7 @@ export class ShipmentsService {
 
   constructor(
     @Inject(ShipmentsRepository) private readonly repository: ShipmentsRepository,
-    @Inject(GhnAdapter) private readonly ghn: CarrierAdapter,
+    @Inject(GhnAdapter) private readonly ghn: CarrierAdapter & Partial<Pick<GhnAdapter, 'getOrderFees'>>,
     @Inject(GhtkAdapter) private readonly ghtk: CarrierAdapter,
   ) {}
 
@@ -58,6 +59,23 @@ export class ShipmentsService {
     const current = row.booking_status === 'PENDING'
       ? await this.repository.recover(id, (key) => this.activeBookings.has(key)) : row;
     return shipmentDetail(current);
+  }
+
+  async ghnFees(id: bigint, owner: AuthenticatedUser): Promise<GhnOrderFees> {
+    const row = await this.repository.get(id);
+    assertOwnedByUser(owner, row.user_id);
+    if (row.booking_status !== 'SUCCESS' || carrierOf(row) !== 'GHN' || !row.carrier_tracking_code) {
+      return { shippingFee: null, totalFee: null };
+    }
+
+    const isMock = row.relation_rate_id_carrier_id.relation_quote_attempt_id_carrier_id.is_mock;
+    const fees = isMock ? null : await this.ghn.getOrderFees?.(row.carrier_tracking_code);
+    const breakdown = fees?.breakdown;
+    return {
+      shippingFee: row.confirmed_shipping_fee?.toString() ?? fees?.shippingFee ?? null,
+      totalFee: row.confirmed_total_fee?.toString() ?? fees?.totalFee ?? null,
+      ...(breakdown ? { breakdown } : {}),
+    };
   }
 
   private prepareCarrierBooking(carrier: CarrierCode, request: NormalizedBookingRequest, rateIsMock: boolean): BookingDispatch {

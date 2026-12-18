@@ -2,8 +2,9 @@ import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { AddressDisplay, ShipmentStatusBadge } from '@/components/domain'
 import { Badge, Card } from '@/components/ui'
-import { formatInteger, formatMoney, missing } from './shipment-display'
-import type { ContactAddress, Parcel, Rate, ShipmentStatus } from './shipment.types'
+import { ghnFeeLabels, type GhnFeeBreakdown, type GhnOrderFees } from './ghn-fees'
+import { confirmedFeeDisplay, formatFeeMoney, formatInteger, formatMoney, missing, quoteFeeDisplay } from './shipment-display'
+import type { ContactAddress, Money, Parcel, Rate, ShipmentDetail, ShipmentStatus } from './shipment.types'
 
 export function TransportStatus({ status }: { status: ShipmentStatus | null }) {
   return status ? <ShipmentStatusBadge status={status} /> : <Badge>{missing}</Badge>
@@ -25,13 +26,51 @@ export function SectionTitle({ icon: Icon, children }: { icon?: LucideIcon; chil
   </h2>
 }
 
-export function FeeFields({ rate, totalLabel = 'Tổng phí báo giá' }: { rate: Rate; totalLabel?: string }) {
-  return <FieldList fields={[
-    { label: 'Cước vận chuyển', value: formatMoney(rate.shippingFee) },
-    { label: 'Phụ phí', value: formatMoney(rate.surchargeFee) },
-    { label: 'Phí dịch vụ', value: formatMoney(rate.serviceFee) },
-    { label: totalLabel, value: <strong className="text-accent-foreground tabular-nums">{formatMoney(rate.totalFee)}</strong> },
-  ]} />
+function moneyFields(lines: [string, Money | null, boolean?][]) {
+  return lines.flatMap(([label, amount, total]) => {
+    if (amount === null) return []
+    const value = formatFeeMoney(amount)
+    return [{ label, value: total ? <strong className="text-accent-foreground tabular-nums">{value}</strong> : value }]
+  })
+}
+
+export function GhnFeeDetails({ breakdown, confirmed = false }: { breakdown: GhnFeeBreakdown; confirmed?: boolean }) {
+  const fields = moneyFields((Object.keys(ghnFeeLabels) as (keyof GhnFeeBreakdown)[])
+    .map(key => [ghnFeeLabels[key], breakdown[key] ?? null]))
+  return fields.length > 0 && <details className="py-2 text-sm">
+    <summary className="cursor-pointer font-medium">{confirmed ? 'Phụ phí GHN tra cứu' : 'Phụ phí GHN'}</summary>
+    <FieldList fields={fields} />
+  </details>
+}
+
+export function FeeFields({ rate }: { rate: Rate }) {
+  const fees = quoteFeeDisplay(rate)
+  return <>
+    <FieldList fields={moneyFields([
+      [`Cước vận chuyển ${rate.carrier}`, fees.shippingFee],
+      ['Phí khai giá', fees.insurance],
+      ['Phụ phí', fees.surcharge],
+    ])} />
+    {fees.breakdown && <GhnFeeDetails breakdown={fees.breakdown} />}
+    <FieldList fields={moneyFields([
+      [`Tổng cước ${rate.carrier}`, fees.totalFee],
+      ['Phí dịch vụ VietGo', fees.vietGoFee],
+      ['Tổng chi phí dự kiến', fees.estimatedTotal, true],
+    ])} />
+  </>
+}
+
+export function ConfirmedFeeFields({ shipment, orderFees }: { shipment: ShipmentDetail; orderFees?: GhnOrderFees }) {
+  const fees = confirmedFeeDisplay(shipment, orderFees)
+  return <>
+    {fees.shippingFee !== null && <FieldList fields={moneyFields([[`Cước vận chuyển ${shipment.carrier}`, fees.shippingFee]])} />}
+    {fees.breakdown && <GhnFeeDetails breakdown={fees.breakdown} confirmed />}
+    <FieldList fields={moneyFields([
+      [`Tổng cước ${shipment.carrier} đã xác nhận`, fees.totalFee],
+      ['Phí dịch vụ VietGo', fees.vietGoFee],
+      ['Tổng chi phí sau tạo đơn', fees.confirmedTotal, true],
+    ])} />
+  </>
 }
 
 export function ShipmentAddresses({ sender, receiver, localities }: {
@@ -47,24 +86,30 @@ export function ShipmentAddresses({ sender, receiver, localities }: {
 }
 
 export function ParcelCard({ parcel }: { parcel: Parcel }) {
-  const dimensions = parcel.lengthCm == null && parcel.widthCm == null && parcel.heightCm == null
-    ? missing
-    : `Dài ${parcel.lengthCm ?? missing} · Rộng ${parcel.widthCm ?? missing} · Cao ${parcel.heightCm ?? missing} (cm)`
+  const dimensions = ([['Dài', parcel.lengthCm], ['Rộng', parcel.widthCm], ['Cao', parcel.heightCm]] as const)
+    .filter(([, size]) => size != null)
+    .map(([label, size]) => `${label} ${size}`)
+    .join(' · ')
 
   return <Card className="min-w-0">
     <SectionTitle>Thông tin kiện hàng</SectionTitle>
     <FieldList fields={[
-      { label: 'Mô tả', value: parcel.description },
+      ...(parcel.description?.trim() ? [{ label: 'Mô tả', value: parcel.description }] : []),
       { label: 'Khối lượng', value: `${formatInteger.format(parcel.weightGrams)} g` },
-      { label: 'Kích thước', value: dimensions },
-      { label: 'Giá trị khai báo', value: formatMoney(parcel.declaredValue) },
+      ...(dimensions ? [{ label: 'Kích thước', value: `${dimensions} (cm)` }] : []),
+      ...(parcel.declaredValue != null ? [{ label: 'Giá trị khai báo', value: formatMoney(parcel.declaredValue) }] : []),
     ]} />
-    <h3 className="mb-2 mt-3 text-sm font-semibold">Hàng hóa</h3>
-    {parcel.items?.length ? <ul className="divide-y divide-border rounded-lg bg-muted px-3">
-      {parcel.items.map((item, index) => <li key={`${item.code ?? item.name}-${index}`} className="flex flex-wrap items-start justify-between gap-2 py-2.5 text-sm [overflow-wrap:anywhere]">
-        <div className="min-w-0"><p className="font-medium">{item.name} × {item.quantity}</p><p className="text-xs text-muted-foreground">Mã hàng {item.code ?? missing}</p></div>
-        <p className="text-xs text-muted-foreground">Đơn giá {formatMoney(item.price)}</p>
-      </li>)}
-    </ul> : <p className="text-sm text-muted-foreground">{missing}</p>}
+    {Boolean(parcel.items?.length) && <>
+      <h3 className="mb-2 mt-3 text-sm font-semibold">Hàng hóa</h3>
+      <ul className="divide-y divide-border rounded-lg bg-muted px-3">
+        {parcel.items?.map((item, index) => <li key={`${item.code ?? item.name}-${index}`} className="flex flex-wrap items-start justify-between gap-2 py-2.5 text-sm [overflow-wrap:anywhere]">
+          <div className="min-w-0">
+            <p className="font-medium">{item.name} × {item.quantity}</p>
+            {item.code?.trim() && <p className="text-xs text-muted-foreground">Mã hàng {item.code}</p>}
+          </div>
+          {item.price != null && <p className="text-xs text-muted-foreground">Đơn giá {formatMoney(item.price)}</p>}
+        </li>)}
+      </ul>
+    </>}
   </Card>
 }

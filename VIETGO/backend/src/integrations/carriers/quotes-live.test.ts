@@ -42,6 +42,7 @@ test('GHN request mapping, fee total and official ETA units', async () => {
     const r = await setup().ghn.getRates(input);
     assert.equal(r.status, 'SUCCESS'); assert.equal(r.rates[0].totalFeeVnd, '35000');
     assert.equal(r.rates[0].shippingFeeVnd, '30000'); assert.equal(r.rates[0].surchargeFeeVnd, null);
+    assert.deepEqual(r.rates[0].ghnFeeBreakdown, { insurance: '0', station_pu: '5000' });
     assert.equal(r.rates[0].etaExpectedAt, new Date(2000000000 * 1000).toISOString());
   }, async (url, init) => {
     const path = new URL(String(url)).pathname; const body = JSON.parse(String(init?.body));
@@ -49,7 +50,9 @@ test('GHN request mapping, fee total and official ETA units', async () => {
     assert.equal(new Headers(init?.headers).get('Token'), env.ghnToken);
     assert.equal(init?.method, 'POST'); assert.equal(init?.redirect, 'error');
     if (path.endsWith('available-services')) return json({ code: 200, data: [{ service_type_id: 2, short_name: 'Synthetic' }] });
-    if (path.endsWith('fee')) return json({ code: 200, data: { total: 35000, service_fee: 30000 } });
+    if (path.endsWith('fee')) return json({ code: 200, data: {
+      total: 35000, service_fee: 30000, insurance_fee: 0, pick_station_fee: 5000, cod_fee: null, double_check: 'invalid',
+    } });
     return json({ code: 200, data: { leadtime: 2000000000 } });
   });
   assert.equal(calls.length, 3);

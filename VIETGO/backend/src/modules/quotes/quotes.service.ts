@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { PrismaService } from '../../database/prisma.service.js';
 import { ApiException } from '../../common/filters/api-exception.filter.js';
 import { GhnAdapter } from '../../integrations/carriers/ghn/ghn.adapter.js';
+import { ghnFeeBreakdown } from '../../integrations/carriers/ghn/ghn-fees.js';
 import { GhtkAdapter } from '../../integrations/carriers/ghtk/ghtk.adapter.js';
 import type { CarrierAdapter, CarrierRateResult, NormalizedRateRequest } from '../../integrations/carriers/interfaces/carrier-adapter.js';
 import { QuoteInputDto } from './quote-input.dto.js';
@@ -94,6 +95,7 @@ export class QuotesService {
             carrier_rate_id: rate.carrierRateId, shipping_fee: rate.shippingFeeVnd === null ? null : money(rate.shippingFeeVnd),
             surcharge_fee: rate.surchargeFeeVnd === null ? null : money(rate.surchargeFeeVnd), service_fee: rate.serviceFeeVnd === null ? null : money(rate.serviceFeeVnd),
             total_fee: rate.totalFeeVnd === null ? null : money(rate.totalFeeVnd),
+            ...(carrier.carrier_code === 'GHN' && rate.ghnFeeBreakdown ? { ghn_fee_breakdown: rate.ghnFeeBreakdown } : {}),
             fee_data_status: feeStatus([rate.shippingFeeVnd, rate.surchargeFeeVnd, rate.serviceFeeVnd, rate.totalFeeVnd]),
             eta_min_days: rate.etaMinDays, eta_max_days: rate.etaMaxDays, eta_expected_at: rate.etaExpectedAt ? new Date(rate.etaExpectedAt) : null,
             is_available: stillCurrent && rate.available && service.is_active && rate.totalFeeVnd !== null && expiry > quotedAt,
@@ -127,10 +129,12 @@ export class QuotesService {
       attempts: row.quote_attempts_rate_request_id.map(a => ({ carrier: a.relation_carrier_id.carrier_code, status: a.request_status, errorCode: a.error_code, isMock: a.is_mock })),
       rates: row.quote_attempts_rate_request_id.flatMap(a => a.rates_quote_attempt_id_carrier_id.map(r => {
         const expiry = expiresAt(r.quoted_at, r.expires_at);
+        const breakdown = a.relation_carrier_id.carrier_code === 'GHN' ? ghnFeeBreakdown(r.ghn_fee_breakdown) : undefined;
         return { id: r.rate_id.toString(), carrier: a.relation_carrier_id.carrier_code,
           serviceCode: r.relation_service_id_carrier_id.service_code, serviceName: r.relation_service_id_carrier_id.service_name,
           shippingFee: r.shipping_fee?.toString() ?? null, surchargeFee: r.surcharge_fee?.toString() ?? null,
           serviceFee: r.service_fee?.toString() ?? null, totalFee: r.total_fee?.toString() ?? null, feeDataStatus: r.fee_data_status,
+          ...(breakdown ? { ghnFeeBreakdown: breakdown } : {}),
           etaMinDays: r.eta_min_days, etaMaxDays: r.eta_max_days, etaExpectedAt: r.eta_expected_at?.toISOString() ?? null,
           isAvailable: r.is_available && r.total_fee !== null && expiry.getTime() > Date.now() && a.relation_carrier_id.is_active && r.relation_service_id_carrier_id.is_active,
           quotedAt: r.quoted_at.toISOString(), expiresAt: expiry.toISOString() };

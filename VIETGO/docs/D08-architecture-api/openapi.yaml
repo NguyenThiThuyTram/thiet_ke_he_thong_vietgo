@@ -1095,6 +1095,37 @@ paths:
       - UNAUTHENTICATED
       - FORBIDDEN
       - NOT_FOUND
+  /shipments/{shipmentId}/ghn-fees:
+    get:
+      tags:
+      - Shipment & Booking
+      operationId: getGhnShipmentFees
+      summary: Tra cứu phí vận đơn GHN Sandbox
+      description: Truy vấn đọc cho chủ vận đơn. Chỉ gọi GHN khi vận đơn SUCCESS có mã hãng. Ưu tiên cước đã lưu và không cập nhật vận đơn.
+      x-use-case: UC-02
+      x-roles:
+      - USER
+      parameters:
+      - name: shipmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      responses:
+        '200':
+          description: Cước GHN xác nhận và phụ phí tra cứu được. Trường tổng hoặc cước cơ bản chưa có dữ liệu trả về null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GhnOrderFees'
+        '400':
+          description: ID vận đơn không hợp lệ
+        '401':
+          description: Chưa xác thực
+        '403':
+          description: Không có quyền xem vận đơn
+        '404':
+          description: Không tìm thấy vận đơn
   /shipments/{shipmentId}/tracking:
     get:
       tags:
@@ -5149,6 +5180,38 @@ components:
       - status
       - errorCode
       - isMock
+    GhnFeeBreakdown:
+      type: object
+      description: >-
+        Các khoản phí GHN có ý nghĩa xác định và có giá trị hợp lệ trong phản hồi hãng.
+        Các khóa có thể có gồm insurance, cod_fee, station_pu, station_do, return, r2s, return_again,
+        document_return, double_check, double_check_deliver, pick_remote_areas_fee, deliver_remote_areas_fee,
+        pick_remote_areas_fee_return, deliver_remote_areas_fee_return, cod_failed_fee, change_to_address_fee,
+        change_return_address_fee. Giá trị 0 được giữ nguyên dưới dạng chuỗi. Các khoản thiếu dữ liệu được bỏ qua.
+      additionalProperties:
+        type: string
+        pattern: ^[0-9]+$
+      example:
+        insurance: '0'
+        cod_fee: '1000'
+    GhnOrderFees:
+      type: object
+      required:
+      - shippingFee
+      - totalFee
+      properties:
+        shippingFee:
+          type: string
+          pattern: ^[0-9]+$
+          nullable: true
+          description: Cước vận chuyển GHN đã lưu hoặc cước cơ bản lấy từ truy vấn phí GHN.
+        totalFee:
+          type: string
+          pattern: ^[0-9]+$
+          nullable: true
+          description: Tổng cước GHN đã lưu hoặc tổng cước xác nhận do GHN trả về.
+        breakdown:
+          $ref: '#/components/schemas/GhnFeeBreakdown'
     Rate:
       type: object
       properties:
@@ -5190,6 +5253,8 @@ components:
           - COMPLETE
           - PARTIAL
           - UNAVAILABLE
+        ghnFeeBreakdown:
+          $ref: '#/components/schemas/GhnFeeBreakdown'
         etaMinDays:
           type: integer
           minimum: 0
