@@ -538,11 +538,13 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
     const counts = () => Promise.all([db.shipments.count(), db.bookingAttempts.count()]);
     const creates: Array<Record<string, unknown>> = [];
     const lookups: string[] = [];
+    const feeLookups: string[] = [];
     let carrierRequests = 0;
     const success = (reference: string) => Response.json({ code: 200, data: {
       order_code: `TEST-${reference}`, fee: { main_service: 20_900 }, total_fee: 22_000,
     } });
     let onPost: (reference: string, signal?: AbortSignal | null) => Response | Promise<Response> = success;
+    let feeLookupFails = false;
     const localFetch = globalThis.fetch;
     suite.mock.method(globalThis, 'fetch', async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
       if (String(url).startsWith(`${sandbox.base}/`)) return localFetch(url, init);
@@ -557,6 +559,17 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
         assert.ok(reference);
         lookups.push(reference);
         return Response.json({ code: 200, data: { order_code: `LOOKUP-${reference}`, client_order_code: reference, shop_id: 123 } });
+      }
+      if (target.pathname.endsWith('/shipping-order/soc')) {
+        assert.equal(init?.method, 'GET');
+        assert.equal(init?.body, undefined);
+        const code = target.searchParams.get('order_code');
+        assert.ok(code);
+        feeLookups.push(code);
+        if (feeLookupFails) return Response.json({ code: 500 }, { status: 500 });
+        return Response.json({ code: 200, data: { order_code: code, detail: {
+          main_service: 31_000, total: 32_000, insurance: 0, cod_fee: 1000, return: null, double_check: 'invalid', coupon: 0,
+        } } });
       }
       assert.equal(target.pathname, '/shiip/public-api/v2/shipping-order/create');
       assert.equal(init?.method, 'POST');
@@ -719,6 +732,47 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
         assert.equal(lookups.length, 2);
         assert.equal(carrierRequests, creates.length + lookups.length);
       } finally { onPost = success; settings.ghnSandboxBookingEnabled = true; }
+    });
+
+    await suite.test('reads authenticated GHN fees independently and preserves stored amounts and booking state', async () => {
+      const createdResponse = await sandboxBook(input((await newRate()).rate.rate_id));
+      assert.equal(createdResponse.status, 201);
+      const created = await createdResponse.json();
+      const path = `/shipments/${created.id}/ghn-fees`;
+      const stored = () => db.shipments.findUniqueOrThrow({ where: { shipment_id: BigInt(created.id) } });
+      const before = await stored();
+      assert.deepEqual(feeLookups, []);
+      await expectError(await sandbox.request(path, 'other'), 403, 'FORBIDDEN');
+      assert.deepEqual(feeLookups, []);
+
+      const response = await sandbox.request(path);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { shippingFee: '20900', totalFee: '22000', breakdown: { insurance: '0', cod_fee: '1000' } });
+      assert.deepEqual(feeLookups, [created.carrierTrackingCode]);
+
+      feeLookupFails = true;
+      try {
+        const fallback = await sandbox.request(path);
+        assert.equal(fallback.status, 200);
+        assert.deepEqual(await fallback.json(), { shippingFee: '20900', totalFee: '22000' });
+      } finally { feeLookupFails = false; }
+      assert.deepEqual(await stored(), before);
+
+      onPost = () => Response.json({});
+      try {
+        const unresolved = await (await sandboxBook(input((await newRate()).rate.rate_id))).json();
+        assert.equal(unresolved.bookingStatus, 'UNKNOWN');
+        const unresolvedPath = `/shipments/${unresolved.id}/ghn-fees`;
+        assert.deepEqual(await (await sandbox.request(unresolvedPath)).json(), { shippingFee: null, totalFee: null });
+        assert.equal(feeLookups.length, 2);
+        assert.equal((await verify(unresolved.id)).status, 200);
+        assert.deepEqual(await (await sandbox.request(unresolvedPath)).json(), {
+          shippingFee: '31000', totalFee: '32000', breakdown: { insurance: '0', cod_fee: '1000' },
+        });
+        const reconciled = await db.shipments.findUniqueOrThrow({ where: { shipment_id: BigInt(unresolved.id) } });
+        assert.equal(reconciled.booking_status, 'SUCCESS');
+        assert.equal(reconciled.confirmed_total_fee, null);
+      } finally { onPost = success; }
     });
   });
 });

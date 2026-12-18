@@ -1,3 +1,5 @@
+import type { GhnFeeBreakdown } from '../ghn/ghn-fees.js';
+
 export type CarrierCode = 'GHN' | 'GHTK';
 export type BookingStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'UNKNOWN';
 
@@ -34,6 +36,7 @@ export interface CarrierRate {
   surchargeFeeVnd: string | null;
   serviceFeeVnd: string | null;
   totalFeeVnd: string | null;
+  ghnFeeBreakdown?: GhnFeeBreakdown;
   etaMinDays: number | null;
   etaMaxDays: number | null;
   etaExpectedAt: string | null;

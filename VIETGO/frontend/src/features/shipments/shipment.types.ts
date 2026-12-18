@@ -1,4 +1,5 @@
 import type { BookingStatus, ShipmentStatus } from '@/components/domain'
+import type { GhnFeeBreakdown } from './ghn-fees'
 
 export type DbId = string
 export type Money = string
@@ -42,6 +43,7 @@ export interface Rate {
   surchargeFee: Money | null
   serviceFee: Money | null
   totalFee: Money | null
+  ghnFeeBreakdown?: GhnFeeBreakdown
   feeDataStatus: 'COMPLETE' | 'PARTIAL' | 'UNAVAILABLE'
   etaMinDays: number | null
   etaMaxDays: number | null

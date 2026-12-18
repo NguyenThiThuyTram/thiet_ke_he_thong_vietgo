@@ -27,6 +27,11 @@ export class ShipmentsController {
   getShipment(@CurrentUser() user: AuthenticatedUser, @Param(validateShipmentDto(ShipmentIdDto)) params: ShipmentIdDto) {
     return this.service.detail(dbId(params.shipmentId, 'shipmentId'), user);
   }
+
+  @Get(':shipmentId/ghn-fees')
+  getGhnFees(@CurrentUser() user: AuthenticatedUser, @Param(validateShipmentDto(ShipmentIdDto)) params: ShipmentIdDto) {
+    return this.service.ghnFees(dbId(params.shipmentId, 'shipmentId'), user);
+  }
 }
 
 @Roles('ADMIN')

@@ -134,6 +134,7 @@ model Rates {
   surcharge_fee BigInt?
   service_fee BigInt?
   total_fee BigInt?
+  ghn_fee_breakdown Json? @db.JsonB
   fee_data_status String @db.VarChar(30) @default("UNAVAILABLE")
   eta_min_days Int?
   eta_max_days Int?

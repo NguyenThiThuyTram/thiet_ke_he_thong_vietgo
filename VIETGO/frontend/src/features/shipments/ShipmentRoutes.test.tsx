@@ -122,7 +122,8 @@ it('restores the selected GHN draft after reload and offers both success destina
   expect(await screen.findByText('Tạo vận đơn thành công', { selector: 'strong' })).toBeInTheDocument()
   expect(screen.getByText('VG-MH-901')).toBeInTheDocument()
   expect(screen.getByText('GHN-MH-901')).toBeInTheDocument()
-  expect(screen.getByText('35.000 ₫')).toBeInTheDocument()
+  expect(screen.getByText('35.000 đ')).toBeInTheDocument()
+  expect(screen.getByText('36.000 đ')).toBeInTheDocument()
   expect(requests.bookings).toEqual([draft?.input])
 
   await user.click(screen.getByRole('button', { name: 'Xem chi tiết' }))

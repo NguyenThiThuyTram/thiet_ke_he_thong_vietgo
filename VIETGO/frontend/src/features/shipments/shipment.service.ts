@@ -1,9 +1,11 @@
 import { ApiError, apiClient } from '@/services/api-client'
+import { ghnOrderFeesSchema, type GhnOrderFees } from './ghn-fees'
 import type { BookingInput, DbId, PageShipments, ShipmentDetail, ShipmentFilters } from './shipment.types'
 
 export interface ShipmentService {
   list(filters: ShipmentFilters, signal?: AbortSignal): Promise<PageShipments>
   detail(id: DbId, signal?: AbortSignal): Promise<ShipmentDetail>
+  ghnFees?(id: DbId, signal?: AbortSignal): Promise<GhnOrderFees>
   book(input: BookingInput): Promise<ShipmentDetail>
 }
 
@@ -17,6 +19,9 @@ export function createShipmentApiService(bookingTimeoutMs = 20_000): ShipmentSer
     },
     detail(id, signal) {
       return apiClient.request<ShipmentDetail>(`/shipments/${encodeURIComponent(id)}`, { signal })
+    },
+    async ghnFees(id, signal) {
+      return ghnOrderFeesSchema.parse(await apiClient.request<unknown>(`/shipments/${encodeURIComponent(id)}/ghn-fees`, { signal }))
     },
     async book(input) {
       const shipment = await apiClient.request<ShipmentDetail | null>('/shipments/bookings', {

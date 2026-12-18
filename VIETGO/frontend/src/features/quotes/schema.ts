@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ghnFeeBreakdownSchema } from '@/features/shipments/ghn-fees'
 
 const text = (max?: number) => {
   const value = z.string().min(1, 'Vui lòng nhập thông tin').regex(/\S/u, 'Vui lòng nhập nội dung, không chỉ khoảng trắng')
@@ -23,6 +24,7 @@ export type QuoteInput = z.infer<typeof quoteInputSchema>
 export const rateSchema = z.object({
   id, carrier: z.enum(['GHN', 'GHTK']), serviceCode: z.string(), serviceName: z.string(),
   shippingFee: money.nullable(), surchargeFee: money.nullable(), serviceFee: money.nullable(), totalFee: money.nullable(),
+  ghnFeeBreakdown: ghnFeeBreakdownSchema.optional(),
   feeDataStatus: z.enum(['COMPLETE', 'PARTIAL', 'UNAVAILABLE']),
   etaMinDays: z.number().int().nonnegative().nullable(), etaMaxDays: z.number().int().nonnegative().nullable(),
   etaExpectedAt: z.iso.datetime({ offset: true }).nullable(), isAvailable: z.boolean(),
