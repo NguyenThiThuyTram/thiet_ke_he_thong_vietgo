@@ -67,7 +67,7 @@ Demo thực: Khi môi trường có vận đơn GHN Sandbox thật và COD > 0, 
 
 ## Trình bày giao diện
 
-1. Mở /app/cod sau khi đăng nhập. Danh sách hiển thị mã VietGo, hãng, số tiền COD và nhãn mô phỏng cho dữ liệu mẫu. Chọn một vận đơn để mở khung chi tiết bên dưới bảng.
+1. Mở /app/cod sau khi đăng nhập. Danh sách hiển thị mã VietGo, hãng, số tiền COD và nhãn mô phỏng cho dữ liệu mẫu. Chọn một vận đơn để mở trang chi tiết COD riêng.
 2. Mở mẫu PENDING trước. Chỉ vào nhãn Đã giao và kiểm tra 180.000 ₫ COD, cước vận chuyển hiển thị riêng và chưa có trạng thái COD.
 3. Mở COLLECTED và NOT-COLLECTED để so sánh hai kết quả AVAILABLE. Mở NO-COD, UNSUPPORTED và ERROR để hoàn thành đủ năm tình trạng dữ liệu. Với ERROR, chỉ ra nhãn Trạng thái đã lưu và mốc cập nhật cũ.
 4. Chọn Làm mới COD rồi mở chi tiết vận đơn và quay lại bằng liên kết COD. Đối chiếu vận đơn được chọn theo shipmentId. Dùng phiên chưa đăng nhập để kiểm tra chuyển hướng đăng nhập và GET COD trả 401.
@@ -143,4 +143,4 @@ Database local vietgo đã có sáu vận đơn DEMO-COD-6-* của tài khoản 
 
 ### Chọn vận đơn bằng mã
 
-Trong khung **Vận đơn của tôi**, nhập toàn bộ hoặc một phần mã VietGo hay mã hãng. Danh sách tự lọc khi gõ. Ví dụ, nhập PENDING rồi chọn mẫu DEMO-COD-6-PENDING. Xóa nội dung ô tìm để quay về danh sách phân trang.
+Trong khung **Vận đơn của tôi**, nhập toàn bộ hoặc một phần mã VietGo hay mã hãng. Danh sách tự lọc khi gõ. Có thể lọc thêm theo ngày tạo (giờ Việt Nam) và trạng thái COD đã lưu. Ví dụ, nhập PENDING rồi chọn mẫu DEMO-COD-6-PENDING. Xóa nội dung ô tìm để quay về danh sách phân trang.

@@ -35,3 +35,11 @@ it('keep last trusted status visibly stale and retry the same shipment', async (
   expect(request).toHaveBeenCalledTimes(2)
   expect(request.mock.calls[1]?.[0]).toBe('/shipments/42/cod')
 })
+
+it('shows a plain pending status without a banner or technical code on the detail page', () => {
+  render(<CodFields detailed data={{ ...base, carrierStatus: 'TEST_RAW_CODE' }} />)
+  expect(screen.getByText('Chưa có thông tin xác nhận thu hộ')).toBeInTheDocument()
+  expect(screen.queryByText('Tình trạng thông tin COD')).not.toBeInTheDocument()
+  expect(screen.queryByText('Mã dữ liệu hãng')).not.toBeInTheDocument()
+  expect(screen.queryByText(/VietGo chưa biết hãng đã thu tiền hay chưa/)).not.toBeInTheDocument()
+})
