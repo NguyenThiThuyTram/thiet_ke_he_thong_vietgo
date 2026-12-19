@@ -37,6 +37,7 @@ export const routes = [
   { path: '/admin', element: <ProtectedPortal portal="admin"/>, errorElement: <RouteError/>, children: [
     { index: true, element: <AdminHome/> },
     { path: 'van-don', element: <OperationsPage page={AdminShipmentsPage}/> },
+    { path: 'van-don/:shipmentId', element: <OperationsPage page={AdminShipmentsPage}/> },
     { path: 'tich-hop', element: <OperationsPage page={AdminIntegrationPage}/> },
     { path: 'khieu-nai', element: <OperationsPage page={AdminComplaintsPage}/> },
     { path: '*', element: <NotFoundPage/> },

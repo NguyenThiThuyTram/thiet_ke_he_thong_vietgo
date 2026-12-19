@@ -17,6 +17,9 @@ export class CreateComplaintDto {
 }
 
 export class AdminComplaintQuery extends PageQuery {
+  @OptionalField() @TrimText() @IsString() @MinLength(1) @MaxLength(200)
+  q?: string;
+
   @OptionalField() @IsIn(['OPEN', 'IN_REVIEW', 'WAITING_CUSTOMER', 'WAITING_CARRIER', 'RESOLVED', 'REJECTED', 'CLOSED'] satisfies ComplaintStatus[])
   status?: ComplaintStatus;
 }
@@ -55,6 +58,12 @@ export class CarrierUpdateDto extends CustomerUpdateDto {
 }
 
 export class ManualForwardDto extends CustomerUpdateDto {
+  @IsIn(['SENT', 'FAILED', 'UNKNOWN'])
+  outcome!: 'SENT' | 'FAILED' | 'UNKNOWN';
+
+  @OptionalField() @IsIn([true, false])
+  verification?: boolean;
+
   @TrimText() @IsString() @MinLength(1)
   channel!: string;
 

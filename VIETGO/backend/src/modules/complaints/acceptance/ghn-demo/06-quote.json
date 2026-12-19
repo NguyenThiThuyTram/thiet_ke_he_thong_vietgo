@@ -1,0 +1,93 @@
+{
+  "time": "2026-12-19T19:27:57.037Z",
+  "path": "/api/v1/quotes",
+  "method": "POST",
+  "request": {
+    "sender": {
+      "name": "VietGo Demo",
+      "phone": "[redacted]",
+      "address": "12 Lê Lợi",
+      "provinceCode": "sb-o-p-202",
+      "wardCode": "sb-o-w-1442-20101"
+    },
+    "receiver": {
+      "name": "VietGo Test",
+      "phone": "[redacted]",
+      "address": "10 Trường Sa",
+      "provinceCode": "sb-o-p-202",
+      "wardCode": "sb-o-w-1444-20312"
+    },
+    "parcel": {
+      "description": "TEST UC06 DEMO",
+      "weightGrams": 500,
+      "lengthCm": 20,
+      "widthCm": 15,
+      "heightCm": 10,
+      "declaredValue": "50000",
+      "items": [
+        {
+          "name": "Sổ tay TEST",
+          "quantity": 1,
+          "price": "50000",
+          "code": null
+        }
+      ]
+    },
+    "payer": "SHOP",
+    "codAmount": "0"
+  },
+  "http": 201,
+  "requestId": "5132c841-8af4-4309-aaeb-dd2f45182851",
+  "response": {
+    "id": "8",
+    "createdAt": "2026-12-19T19:27:57.144Z",
+    "attempts": [
+      {
+        "carrier": "GHN",
+        "status": "SUCCESS",
+        "errorCode": null,
+        "isMock": false
+      },
+      {
+        "carrier": "GHTK",
+        "status": "FAILED",
+        "errorCode": "CARRIER_MAPPING_MISSING",
+        "isMock": false
+      }
+    ],
+    "rates": [
+      {
+        "id": "4",
+        "carrier": "GHN",
+        "serviceCode": "GHN-TYPE-2",
+        "serviceName": "Hàng nhẹ",
+        "shippingFee": "20900",
+        "surchargeFee": null,
+        "serviceFee": null,
+        "totalFee": "20900",
+        "feeDataStatus": "PARTIAL",
+        "ghnFeeBreakdown": {
+          "insurance": "0",
+          "cod_fee": "0",
+          "station_pu": "0",
+          "return": "0",
+          "r2s": "0",
+          "return_again": "0",
+          "document_return": "0",
+          "double_check": "0",
+          "pick_remote_areas_fee": "0",
+          "deliver_remote_areas_fee": "0",
+          "cod_failed_fee": "0",
+          "change_to_address_fee": "0",
+          "change_return_address_fee": "0"
+        },
+        "etaMinDays": null,
+        "etaMaxDays": null,
+        "etaExpectedAt": null,
+        "isAvailable": true,
+        "quotedAt": "2026-12-19T19:27:59.131Z",
+        "expiresAt": "2026-12-19T19:42:59.131Z"
+      }
+    ]
+  }
+}

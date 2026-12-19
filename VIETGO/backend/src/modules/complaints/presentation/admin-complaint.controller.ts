@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../../common/decorators/roles.decorator.js';
 import type { AuthenticatedUser } from '../../../common/guards/jwt-auth.guard.js';
@@ -20,6 +21,7 @@ export class AdminComplaintController {
 
   @Post(':complaintId/actions')
   @HttpCode(200)
+  @Reflect.metadata('design:paramtypes', [Object, String, AdminActionDto])
   async act(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string,
     @Body(new ContractPipe(AdminActionDto)) body: AdminActionDto) {
     return complaintDetailDto(await this.complaints.act(dbId(id, 'complaintId'), BigInt(user.id), {
@@ -28,8 +30,19 @@ export class AdminComplaintController {
     }));
   }
 
+  @Post(':complaintId/forward')
+  @HttpCode(200)
+  @Reflect.metadata('design:paramtypes', [Object, String, Object])
+  async forward(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string,
+    @Res({ passthrough: true }) response: Response) {
+    const detail = await this.complaints.forward(dbId(id, 'complaintId'), BigInt(user.id));
+    if (detail.forwarding_status === 'UNKNOWN') response.status(202);
+    return complaintDto(detail);
+  }
+
   @Post(':complaintId/manual-forward')
   @HttpCode(200)
+  @Reflect.metadata('design:paramtypes', [Object, String, ManualForwardDto])
   async recordManualForward(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string,
     @Body(new ContractPipe(ManualForwardDto)) body: ManualForwardDto) {
     const contactedAt = new Date(body.contactedAt);
@@ -40,6 +53,7 @@ export class AdminComplaintController {
   }
 
   @Post(':complaintId/carrier-updates')
+  @Reflect.metadata('design:paramtypes', [Object, String, CarrierUpdateDto])
   async recordCarrierUpdate(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string,
     @Body(new ContractPipe(CarrierUpdateDto)) body: CarrierUpdateDto) {
     const occurredAt = new Date(body.occurredAt);

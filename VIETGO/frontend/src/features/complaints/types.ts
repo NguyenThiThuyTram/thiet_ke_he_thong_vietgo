@@ -25,10 +25,12 @@ export const forwardingStatuses = {
 export interface ComplaintInput { shipmentId: DbId; category: Category; subject?: string; description: string }
 export interface Complaint extends Required<ComplaintInput> {
   id: DbId; code: string; status: ComplaintStatus; forwardingStatus: keyof typeof forwardingStatuses
+  updatedAt?: string; vietgoTrackingCode?: string; assignedToName?: string | null
   forwardingMethod: 'GHN_API' | 'GHTK_MANUAL'; carrierTicketId: string | null; assignedToUserId: DbId | null; createdAt: string
 }
 export interface History {
   id: DbId; actorType: 'CUSTOMER' | 'ADMIN' | 'SYSTEM' | 'CARRIER'; actorUserId: DbId | null
+  verification?: boolean
   eventType: string; fromStatus: ComplaintStatus | null; toStatus: ComplaintStatus | null
   message: string | null; actualForwardingChannel?: string | null; occurredAt: string
 }

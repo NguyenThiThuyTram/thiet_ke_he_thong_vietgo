@@ -1,7 +1,7 @@
 import { apiClient } from '@/services/api-client'
 import { jsonPost } from '../complaints/service'
 import type { Page, Shipment } from '../complaints/types'
-import type { DashboardSummary, IntegrationIssue, ShipmentDetail, VerificationInput, VerificationResult } from './types'
+import type { DashboardSummary, MonitoringContext, IntegrationIssue, ShipmentDetail, VerificationInput, VerificationResult } from './types'
 
 export function validateVerification(input: VerificationInput): VerificationInput {
   if (input.method === 'CARRIER_LOOKUP') return { method: input.method }
@@ -20,11 +20,14 @@ export const adminService = {
   async dashboard(signal?: AbortSignal): Promise<DashboardSummary> {
     return apiClient.request<DashboardSummary>('/admin/dashboard', { signal })
   },
-  async shipments(page: number, signal?: AbortSignal) {
-    return apiClient.request<Page<Shipment>>(`/admin/shipments?page=${page}&pageSize=20`, { signal })
+  async shipments(page: number, signal?: AbortSignal, filters = '') {
+    return apiClient.request<Page<Shipment> & { bookingCounts: Record<Shipment['bookingStatus'], number> }>(`/admin/shipments?page=${page}&pageSize=20${filters ? '&' + filters : ''}`, { signal })
   },
-  async issues(page: number, signal?: AbortSignal) {
-    return apiClient.request<Page<IntegrationIssue>>(`/admin/integration-issues?page=${page}&pageSize=20`, { signal })
+  async issues(page: number, signal?: AbortSignal, filters = '') {
+    return apiClient.request<Page<IntegrationIssue> & { errorCount: number; timeoutCount: number }>(`/admin/integration-issues?page=${page}&pageSize=20${filters ? '&' + filters : ''}`, { signal })
+  },
+  context(id: string, signal?: AbortSignal) {
+    return apiClient.request<MonitoringContext>('/admin/shipments/' + encodeURIComponent(id) + '/monitoring', { signal })
   },
   async shipment(id: string, signal?: AbortSignal) {
     return apiClient.request<ShipmentDetail>(`/admin/shipments/${encodeURIComponent(id)}`, { signal })

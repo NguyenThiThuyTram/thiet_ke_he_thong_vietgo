@@ -7,9 +7,10 @@ export const jsonPost = (body: unknown) => ({ method: 'POST', headers: { 'Conten
 const idPath = encodeURIComponent
 
 export const complaintService = {
-  async list(admin: boolean, page: number, status?: ComplaintStatus, signal?: AbortSignal) {
+  async list(admin: boolean, page: number, status?: ComplaintStatus, signal?: AbortSignal, q?: string) {
     const query = new URLSearchParams({ page: String(page), pageSize: '20' })
-    if (admin && status) query.set('status', status)
+    if (q?.trim()) query.set('q', q.trim())
+    if (status) query.set('status', status)
     return apiClient.request<Page<Complaint>>(`${admin ? '/admin/complaints' : '/complaints'}?${query}`, { signal })
   },
   async detail(id: string, signal?: AbortSignal) {
@@ -40,7 +41,7 @@ export const complaintService = {
   async act(id: string, input: ActionInput) {
     return apiClient.request<ComplaintDetail>(`/admin/complaints/${idPath(id)}/actions`, jsonPost(input))
   },
-  manualForward(id: string, input: { channel: string; message: string; contactedAt: string; reference?: string }) {
+  manualForward(id: string, input: { outcome: 'SENT' | 'FAILED' | 'UNKNOWN'; verification?: boolean; channel: string; message: string; contactedAt: string; reference?: string }) {
     return apiClient.request<ComplaintDetail>(`/admin/complaints/${idPath(id)}/manual-forward`, jsonPost(input))
   },
   async carrierUpdate(id: string, input: CarrierUpdate) {
