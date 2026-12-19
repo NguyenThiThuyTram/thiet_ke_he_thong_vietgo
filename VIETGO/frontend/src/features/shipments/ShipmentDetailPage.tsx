@@ -6,10 +6,11 @@ import { BookingStatusBadge, CarrierBadge } from '@/components/domain'
 import { Alert, Button, Card, Dialog, Spinner } from '@/components/ui'
 import { ConfirmedFeeFields, FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses, TransportStatus } from './ShipmentFields'
 import type { GhnOrderFees } from './ghn-fees'
-import { formatEta, formatMoney, formatTime, missing, payerLabel, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
+import { formatEta, formatTime, missing, payerLabel, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
 import { useGhnOrderFees, useShipment, type ShipmentContext } from './shipment.queries'
 import { shipmentErrorText } from './shipment.service'
-import type { BookingAttemptSummary, CodInfo, DbId, ShipmentDetail } from './shipment.types'
+import { CodFields } from '@/features/tracking/CodPanel'
+import type { BookingAttemptSummary, DbId, ShipmentDetail } from './shipment.types'
 
 interface ShipmentDetailPageProps extends ShipmentContext {
   id: DbId
@@ -20,11 +21,6 @@ interface ShipmentDetailPageProps extends ShipmentContext {
 }
 
 const shipmentComplaintPath = (id: DbId) => `/app/khieu-nai?${new URLSearchParams({ shipmentId: id })}`
-
-const codDataLabel: Record<CodInfo['dataStatus'], string> = {
-  NOT_APPLICABLE: 'Không áp dụng', PENDING: 'Đang chờ dữ liệu', AVAILABLE: 'Có dữ liệu',
-  UNSUPPORTED: 'Hãng không hỗ trợ', ERROR: 'Lỗi truy xuất dữ liệu',
-}
 
 export function ShipmentDetailPage(props: ShipmentDetailPageProps) {
   const query = useShipment(props, props.id)
@@ -114,15 +110,8 @@ function ShipmentContent({ shipment, orderFees, defaultHistoryOpen = false, rend
         </Card>
         <Card>
           <SectionTitle icon={Wallet}>Thông tin COD</SectionTitle>
-          <FieldList fields={[
-            { label: 'Tiền thu hộ (COD)', value: formatMoney(shipment.codAmount) },
-            { label: 'Số tiền trong hồ sơ COD', value: formatMoney(cod.amount) },
-            { label: 'Dữ liệu COD', value: codDataLabel[cod.dataStatus] },
-            { label: 'Trạng thái COD', value: cod.status },
-            { label: 'Mã trạng thái hãng', value: cod.carrierStatus },
-            { label: 'Nguồn', value: cod.source },
-            { label: 'Cập nhật COD', value: formatTime(cod.updatedAt) },
-          ]} />
+          <CodFields data={cod} />
+          <Button asChild variant="outline" className="mt-3 w-full"><Link to={'/app/cod?' + new URLSearchParams({ shipmentId: shipment.id })}>Xem thông tin COD mới nhất</Link></Button>
           {renderCod?.(shipment)}
         </Card>
         <Card>

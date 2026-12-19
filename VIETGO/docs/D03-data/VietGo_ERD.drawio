@@ -701,7 +701,7 @@
           <mxGeometry height="20" width="60" x="260" y="190" as="geometry" />
         </mxCell>
         <mxCell id="t_rates" parent="1" style="group;html=1;strokeColor=none;fillColor=none;connectable=1;" value="" vertex="1">
-          <mxGeometry height="390" width="320" x="1040" y="870" as="geometry" />
+          <mxGeometry height="410" width="320" x="1040" y="870" as="geometry" />
         </mxCell>
         <mxCell id="h_rates" parent="t_rates" style="html=1;rounded=0;strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;fontFamily=Arial;fontSize=12;verticalAlign=middle;spacingLeft=5;spacingRight=3;whiteSpace=wrap;align=center;fontStyle=1;fontSize=14;fillColor=#eeeeee;" value="rates" vertex="1">
           <mxGeometry height="30" width="320" as="geometry" />
@@ -867,6 +867,15 @@
         </mxCell>
         <mxCell id="rates_17_2" parent="t_rates" style="html=1;rounded=0;strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;fontFamily=Arial;fontSize=12;verticalAlign=middle;spacingLeft=5;spacingRight=3;whiteSpace=wrap;align=center;fontSize=10;fontStyle=1;" value="" vertex="1">
           <mxGeometry height="20" width="60" x="260" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="rates_18_0" parent="t_rates" style="html=1;rounded=0;strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;fontFamily=Arial;fontSize=12;verticalAlign=middle;spacingLeft=5;spacingRight=3;whiteSpace=wrap;align=left;fontSize=12;" value="jsonb" vertex="1">
+          <mxGeometry height="20" width="94" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="rates_18_1" parent="t_rates" style="html=1;rounded=0;strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;fontFamily=Arial;fontSize=12;verticalAlign=middle;spacingLeft=5;spacingRight=3;whiteSpace=wrap;align=left;fontSize=12;" value="ghn_fee_breakdown" vertex="1">
+          <mxGeometry height="20" width="166" x="94" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="rates_18_2" parent="t_rates" style="html=1;rounded=0;strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;fontFamily=Arial;fontSize=12;verticalAlign=middle;spacingLeft=5;spacingRight=3;whiteSpace=wrap;align=center;fontSize=10;fontStyle=1;" value="" vertex="1">
+          <mxGeometry height="20" width="60" x="260" y="390" as="geometry" />
         </mxCell>
         <mxCell id="t_shipment_statuses" parent="1" style="group;html=1;strokeColor=none;fillColor=none;connectable=1;" value="" vertex="1">
           <mxGeometry height="90" width="320" x="2000" y="440" as="geometry" />
