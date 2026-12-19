@@ -5,16 +5,18 @@ import { prisma } from "./client";
 const rollback = new Error("Rollback smoke transaction");
 
 try {
-  const counts = await prisma.$queryRaw<Array<{ tables: number; foreign_keys: number; checks: number }>>`
+  const counts = await prisma.$queryRaw<Array<{ tables: number; columns: number; foreign_keys: number; checks: number }>>`
     SELECT
       (SELECT count(*)::int FROM information_schema.tables
         WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations') AS tables,
+      (SELECT count(*)::int FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name <> '_prisma_migrations') AS columns,
       count(*) FILTER (WHERE c.contype = 'f')::int AS foreign_keys,
       count(*) FILTER (WHERE c.contype = 'c')::int AS checks
     FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
     WHERE n.nspname = 'public'
   `;
-  assert.deepEqual(counts, [{ tables: 18, foreign_keys: 27, checks: 7 }]);
+  assert.deepEqual(counts, [{ tables: 18, columns: 215, foreign_keys: 27, checks: 11 }]);
 
   const expectedStatuses = new Map([
     ["WAITING_PICKUP", false],

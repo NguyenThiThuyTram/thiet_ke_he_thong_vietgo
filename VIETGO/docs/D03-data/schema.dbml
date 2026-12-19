@@ -1,6 +1,6 @@
 // VIETGO D03 - FINAL: Core P0 (UC-01..UC-04) + P1 (Admin, RepeatBox UC-05, Complaint UC-06)
 // Based on (Update)schema.dbml; PostgreSQL-oriented.
-// Complaint state/category CHECK constraints declared below; other business and cross-table validations remain implementation requirements. No SQL has been deployed.
+// CHECK constraints for users, complaint states/category and COD correspond to PostgreSQL migrations. Other business rules are enforced by application logic.
 // P1 additions: users.role=ADMIN (including customer support duties), shipment_templates/repeat_plans/repeat_occurrences and Complaint tables.
 // These are not part of the P0 acceptance baseline.
 
@@ -35,6 +35,9 @@ Table rate_requests {
   created_at timestamp [not null, default: `now()`]
   indexes {
     (user_id, created_at)
+  }
+  checks {
+    `cod_amount >= 0` [name: 'chk_rate_request_cod_nonnegative']
   }
 }
 
@@ -106,6 +109,7 @@ Table rates {
   surcharge_fee bigint [note: 'VND; nullable if not returned']
   service_fee bigint [note: 'VND; nullable if not returned']
   total_fee bigint [note: 'VND; nullable if not returned']
+  ghn_fee_breakdown jsonb [note: 'Optional GHN fee components; not the COD amount']
   fee_data_status varchar(30) [not null, default: 'UNAVAILABLE', note: 'COMPLETE/PARTIAL/UNAVAILABLE']
   eta_min_days int [note: 'days; nullable']
   eta_max_days int [note: 'days; nullable']
@@ -167,6 +171,10 @@ Table shipments {
   indexes {
     (user_id, created_at)
     (carrier_id, carrier_tracking_code) [unique, note: 'External code unique only within carrier; NULL permitted']
+  }
+  checks {
+    `cod_amount >= 0` [name: 'chk_shipment_cod_nonnegative']
+    `cod_data_status IN ('NOT_APPLICABLE','PENDING','AVAILABLE','UNSUPPORTED','ERROR')` [name: 'chk_shipment_cod_data_status']
   }
 }
 
@@ -244,6 +252,9 @@ Table shipment_templates {
   indexes {
     (template_id, user_id) [unique, note: 'Composite FK target to enforce owner of repeat_plans']
     (user_id, created_at)
+  }
+  checks {
+    `cod_amount >= 0` [name: 'chk_template_cod_nonnegative']
   }
 }
 

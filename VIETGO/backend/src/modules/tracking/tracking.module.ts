@@ -5,11 +5,13 @@ import type { AuthenticatedUser } from '../../common/guards/jwt-auth.guard.js';
 import { ContractPipe, PageQuery } from '../../common/pipes/contract-validation.js';
 import { dbId, ShipmentIdDto, validateShipmentDto } from '../shipments/presentation/shipment.dto.js';
 import { TrackingService } from './tracking.service.js';
+import { CodService } from './cod.service.js';
+import { CarrierIntegrationModule } from '../../integrations/carriers/carrier-integration.module.js';
 
 @Roles('USER')
 @Controller('shipments/:shipmentId')
 class TrackingController {
-  constructor(@Inject(TrackingService) private readonly tracking: TrackingService) {}
+  constructor(@Inject(TrackingService) private readonly tracking: TrackingService, @Inject(CodService) private readonly cod: CodService) {}
 
   @Get('tracking')
   getTracking(@CurrentUser() user: AuthenticatedUser, @Param(validateShipmentDto(ShipmentIdDto)) params: ShipmentIdDto) {
@@ -30,9 +32,9 @@ class TrackingController {
 
   @Get('cod')
   getCod(@CurrentUser() user: AuthenticatedUser, @Param(validateShipmentDto(ShipmentIdDto)) params: ShipmentIdDto) {
-    return this.tracking.cod(user, dbId(params.shipmentId, 'shipmentId'));
+    return this.cod.get(user, dbId(params.shipmentId, 'shipmentId'));
   }
 }
 
-@Module({ controllers: [TrackingController], providers: [TrackingService] })
+@Module({ imports: [CarrierIntegrationModule], controllers: [TrackingController], providers: [TrackingService, CodService] })
 export class TrackingModule {}

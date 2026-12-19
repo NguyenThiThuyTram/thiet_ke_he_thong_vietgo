@@ -5,19 +5,15 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { ShipmentStatusBadge, TrackingTimeline, type ShipmentStatus } from '@/components/domain'
 import { Alert, Button, Card, Label, Pagination, Select, Spinner } from '@/components/ui'
 import { useSession } from '@/features/auth/session'
-import { FieldList } from '@/features/shipments/ShipmentFields'
-import { formatMoney, formatTime } from '@/features/shipments/shipment-display'
+import { formatTime } from '@/features/shipments/shipment-display'
 import { shipmentApiService } from '@/features/shipments/shipment.service'
-import type { CodInfo, TrackingSummary } from '@/features/shipments/shipment.types'
+import type { TrackingSummary } from '@/features/shipments/shipment.types'
 import { apiClient } from '@/services/api-client'
+import { CodWorkspace } from './CodWorkspace'
 
 type TrackingEvent = { id: string; carrierStatus: string; normalizedStatus: ShipmentStatus | null; description: string | null; eventTime: string | null; receivedAt: string }
 const statusLabels: Partial<Record<ShipmentStatus, string>> = {
   PICKED_UP: 'Đã lấy hàng', IN_TRANSIT: 'Đang vận chuyển', OUT_FOR_DELIVERY: 'Đang giao', DELIVERED: 'Đã giao',
-}
-const codLabels: Record<CodInfo['dataStatus'], string> = {
-  NOT_APPLICABLE: 'Không áp dụng', PENDING: 'Đang chờ dữ liệu', AVAILABLE: 'Có dữ liệu',
-  UNSUPPORTED: 'Hãng không hỗ trợ', ERROR: 'Lỗi truy xuất',
 }
 const shipmentPath = (id: string) => '/shipments/' + encodeURIComponent(id)
 const keyFor = (scope: string, id: string) => ['tracking-cod', scope, id] as const
@@ -61,24 +57,13 @@ export function TrackingPanel({ id, scope, demo }: { id: string; scope: string; 
   </div>
 }
 
-function CodPanel({ id, scope }: { id: string; scope: string }) {
-  const query = useQuery({ queryKey: [...keyFor(scope, id), 'cod'], queryFn: ({ signal }) =>
-    apiClient.request<CodInfo>(shipmentPath(id) + '/cod', { signal }) })
-  if (query.isPending) return <Spinner />
-  if (query.isError) return <Alert title="Không tải được thông tin COD" tone="error" />
-  const data = query.data
-  return <FieldList fields={[
-    { label: 'Số tiền yêu cầu thu hộ', value: formatMoney(data.amount) },
-    { label: 'Dữ liệu COD', value: codLabels[data.dataStatus] },
-    { label: 'Trạng thái', value: data.status === 'COLLECTED' ? 'Đã thu hộ' : data.status },
-    { label: 'Nguồn', value: data.source === 'DEMO' ? 'Mô phỏng' : data.source },
-    { label: 'Cập nhật', value: formatTime(data.updatedAt) },
-  ]} />
-}
-
 export function TrackingPage({ cod = false }: { cod?: boolean }) {
   const session = useSession()?.session
   const scope = 'api:' + (session?.user.id ?? 'preview')
+  return cod ? <CodWorkspace key={scope} scope={scope} /> : <TrackingWorkspace key={scope} scope={scope} />
+}
+
+function TrackingWorkspace({ scope }: { scope: string }) {
   const [page, setPage] = useState(1)
   const [params, setParams] = useSearchParams()
   const id = params.get('shipmentId') ?? ''
@@ -87,7 +72,7 @@ export function TrackingPage({ cod = false }: { cod?: boolean }) {
   const selected = choices.data?.items.find(row => row.id === id)
 
   return <div className="space-y-5">
-    <PageHeader title={cod ? 'Thông tin COD' : 'Theo dõi vận đơn'} />
+    <PageHeader title="Theo dõi vận đơn" />
     <Card className="space-y-4">
       <Label htmlFor="tracking-shipment">Vận đơn</Label>
       <Select id="tracking-shipment" value={id} onChange={event => {
@@ -103,7 +88,7 @@ export function TrackingPage({ cod = false }: { cod?: boolean }) {
       {choices.isError && <Alert title="Không tải được danh sách vận đơn" tone="error" />}
       {choices.data?.total === 0 && <p>Chưa có vận đơn. <Link to="/app/tao-van-don" className="underline">Tạo vận đơn</Link></p>}
     </Card>
-    {id && <Card>{cod ? <CodPanel id={id} scope={scope} /> :
-      <TrackingPanel key={id} id={id} scope={scope} demo={Boolean(selected?.carrierTrackingCode?.startsWith('DEMO-'))} />}</Card>}
+    {id && <Card>
+      <TrackingPanel key={id} id={id} scope={scope} demo={Boolean(selected?.carrierTrackingCode?.startsWith('DEMO-'))} /></Card>}
   </div>
 }
