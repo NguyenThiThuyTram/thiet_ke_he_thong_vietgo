@@ -7,5 +7,13 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 5173, strictPort: true },
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        trackingControl: fileURLToPath(new URL('./tracking-control.html', import.meta.url)),
+      },
+    },
+  },
   test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', css: true },
 })

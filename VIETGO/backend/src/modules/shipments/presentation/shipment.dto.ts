@@ -1,6 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ApiException } from '../../../common/filters/api-exception.filter.js';
 
 export const carrierCodes = ['GHN', 'GHTK'] as const;
@@ -41,6 +41,16 @@ export class ShipmentIdDto {
 }
 
 export class ShipmentListDto {
+  @ValidateIf(whenPresent)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  createdFrom?: string;
+
+  @ValidateIf(whenPresent)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  createdTo?: string;
+
   @ValidateIf(whenPresent)
   @Transform(decimalQuery)
   @IsInt()

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -198,6 +198,18 @@ describe('Booking flow', () => {
 })
 
 describe('Danh sách và chi tiết', () => {
+  it('lọc ngày tạo và đổi số đơn mỗi trang', async () => {
+    const { service } = setup()
+    inPortal(<ShipmentsPage service={service} scope={scope} onCreate={vi.fn()} onOpenShipment={vi.fn()} />, '/app/van-don?page=2')
+    await screen.findByText('Danh sách vận đơn')
+    fireEvent.change(screen.getByLabelText('Ngày tạo từ'), { target: { value: '2026-12-01' } })
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toMatchObject({ page: 1, createdFrom: '2026-12-01' }))
+    fireEvent.change(screen.getByLabelText('Ngày tạo đến'), { target: { value: '2026-12-19' } })
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toMatchObject({ createdTo: '2026-12-19' }))
+    await userEvent.selectOptions(screen.getByLabelText('Mỗi trang'), '50')
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toMatchObject({ page: 1, pageSize: 50, createdFrom: '2026-12-01' }))
+  })
+
   it('giữ mô tả khi thiếu mặt hàng và hiển thị phí 0 từ truy vấn đọc riêng', async () => {
     const { service, shipment } = setup()
     shipment.parcel = { weightGrams: 500, description: 'Giày dép', items: [] }
@@ -219,19 +231,19 @@ describe('Danh sách và chi tiết', () => {
   it('đổi trang, lọc đúng trường trong contract, tải rỗng và báo lỗi', async () => {
     const { service } = setup()
     const user = userEvent.setup()
-    service.list.mockResolvedValueOnce({ page: 1, pageSize: 20, items: [], total: 28 })
+    service.list.mockResolvedValueOnce({ page: 1, pageSize: 10, items: [], total: 28 })
     inPortal(<ShipmentsPage service={service} scope={scope} onCreate={vi.fn()} onOpenShipment={vi.fn()} />)
     await user.click(await screen.findByRole('button', { name: 'Sau' }))
-    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 2, pageSize: 20, carrier: undefined, shipmentStatus: undefined }))
-    expect(await screen.findByRole('columnheader', { name: 'Cước phí đã xác nhận' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Trạng thái vận chuyển' })).toBeInTheDocument()
-    service.list.mockResolvedValueOnce({ page: 1, pageSize: 20, items: [], total: 0 })
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 2, pageSize: 10, carrier: undefined, createdFrom: undefined, createdTo: undefined }))
+    expect(await screen.findByRole('columnheader', { name: 'Vận đơn' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Ngày tạo' })).toBeInTheDocument()
+    service.list.mockResolvedValueOnce({ page: 1, pageSize: 10, items: [], total: 0 })
     await user.selectOptions(screen.getByLabelText('Hãng vận chuyển'), 'GHTK')
     expect(await screen.findByText('Không tìm thấy vận đơn phù hợp')).toBeInTheDocument()
     service.list.mockRejectedValueOnce(new ApiError('network', 'offline'))
-    await user.selectOptions(screen.getByLabelText('Trạng thái vận chuyển'), 'DELIVERED')
+    fireEvent.change(screen.getByLabelText('Ngày tạo từ'), { target: { value: '2026-12-01' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải danh sách vận đơn')
-    expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 1, pageSize: 20, carrier: 'GHTK', shipmentStatus: 'DELIVERED' })
+    expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 1, pageSize: 10, carrier: 'GHTK', createdFrom: '2026-12-01', createdTo: undefined })
   })
 
   it('hiển thị dữ liệu thiếu, mở điểm nối Tracking chủ động và chuyển ID sang Khiếu nại', async () => {
@@ -239,7 +251,8 @@ describe('Danh sách và chi tiết', () => {
     const renderTrackingHistory = vi.fn(() => <p>Timeline minh họa</p>)
     const user = userEvent.setup()
     inPortal(<ShipmentDetailPage id={shipment.id} service={service} scope={scope} onBack={vi.fn()} renderTrackingHistory={renderTrackingHistory} />)
-    expect(await screen.findByRole('heading', { name: 'Lịch sử đặt vận đơn' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Theo dõi vận chuyển' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Lịch sử đặt vận đơn' })).not.toBeInTheDocument()
     expect(screen.getByText('Cập nhật trạng thái vận chuyển')).toBeInTheDocument()
     expect(screen.getByText('Cập nhật lần cuối')).toBeInTheDocument()
     expect(screen.getAllByText('Chưa có dữ liệu').length).toBeGreaterThan(3)

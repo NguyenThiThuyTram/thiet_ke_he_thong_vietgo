@@ -16,6 +16,7 @@ export function useShipments({ service, scope }: ShipmentContext, filters: Shipm
     queryKey: [...listKey(scope), filters],
     queryFn: ({ signal }) => service.list(filters, signal),
     retry: false,
+    refetchInterval: 10000,
   })
 }
 
@@ -33,6 +34,7 @@ export function useShipment({ service, scope }: ShipmentContext, id: DbId | unde
       return shipment
     },
     retry: false,
+    refetchInterval: 10000,
   })
 }
 

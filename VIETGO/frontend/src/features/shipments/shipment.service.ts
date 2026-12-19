@@ -11,10 +11,12 @@ export interface ShipmentService {
 
 export function createShipmentApiService(bookingTimeoutMs = 20_000): ShipmentService {
   return {
-    list({ page, pageSize, carrier, shipmentStatus }, signal) {
+    list({ page, pageSize, carrier, shipmentStatus, createdFrom, createdTo }, signal) {
       const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
       if (carrier) query.set('carrier', carrier)
       if (shipmentStatus) query.set('shipmentStatus', shipmentStatus)
+      if (createdFrom) query.set('createdFrom', createdFrom)
+      if (createdTo) query.set('createdTo', createdTo)
       return apiClient.request<PageShipments>(`/shipments?${query}`, { signal })
     },
     detail(id, signal) {

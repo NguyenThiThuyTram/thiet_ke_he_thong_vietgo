@@ -238,6 +238,7 @@ model TrackingEvents {
   carrier_status String @db.VarChar(100)
   normalized_status String? @db.VarChar(30)
   description String? @db.Text
+  details Json? @db.JsonB
   event_time DateTime? @db.Timestamp(6)
   received_at DateTime @db.Timestamp(6) @default(now())
   relation_shipment_id Shipments @relation("tracking_events_shipment_id", fields: [shipment_id], references: [shipment_id], onDelete: NoAction, onUpdate: NoAction, map: "tracking_events_shipment_id_fkey")
