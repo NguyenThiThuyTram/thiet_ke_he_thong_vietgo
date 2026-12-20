@@ -1,10 +1,11 @@
 import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, unlinkSync, rmdirSync, renameSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, readdirSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compileCatalog, publicCatalog, validateSnapshot, type NationwideSnapshot } from './catalog-model.js';
+import { AddressCatalogController } from './address-catalog.controller.js';
 import { publishCatalog } from './catalog-store.js';
 import { QuoteAddressPolicy } from './quote-address-policy.js';
 import type { EnvService } from '../../../config/env.service.js';
@@ -64,7 +65,7 @@ test('profile mismatch fails each carrier closed, including sandbox versus produ
   try {
     for (const environment of ['PRODUCTION', 'SANDBOX'] as const) {
       const source = snapshot(); source.environment = environment;
-      writeFileSync(path, JSON.stringify(compileCatalog(source, previous())));
+      writeFileSync(path, JSON.stringify({ ...compileCatalog(source, previous()), ghtkEnvironment: environment }));
       const policy = new QuoteAddressPolicy({ carrierQuoteCatalogPath: path, ghnToken: 'synthetic', ghnShopId: '1', ghtkToken: 'synthetic',
         ghnBaseUrl: environment === 'PRODUCTION' ? 'https://dev-online-gateway.ghn.vn' : 'https://online-gateway.ghn.vn',
         ghtkBaseUrl: environment === 'PRODUCTION' ? 'https://services-staging.ghtklab.com' : 'https://services.giaohangtietkiem.vn' } as EnvService);
@@ -79,14 +80,13 @@ test('profile mismatch fails each carrier closed, including sandbox versus produ
   } finally { clean(directory); }
 });
 
-test('failed catalogue publication restores last-known-good pair and rejects empty snapshots', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'vietgo-catalog-test-')), backend = join(directory, 'backend.json'), frontend = join(directory, 'public.json');
+test('failed catalogue publication keeps last-known-good backend and rejects empty snapshots', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vietgo-catalog-test-')), backend = join(directory, 'backend.json');
   try {
-    writeFileSync(backend, 'backend-last-good'); writeFileSync(frontend, 'public-last-good');
-    let calls = 0;
-    assert.throws(() => publishCatalog(backend, frontend, compileCatalog(snapshot(), previous()), (from, to) => { if (++calls === 2) throw new Error('INJECTED_IO_FAILURE'); renameSync(from, to); }));
-    assert.equal(readFileSync(backend, 'utf8'), 'backend-last-good'); assert.equal(readFileSync(frontend, 'utf8'), 'public-last-good');
-    assert.throws(() => publishCatalog(backend, frontend, { ...compileCatalog(snapshot(), previous()), nationwide: { ...snapshot(), wards: [] } }));
+    writeFileSync(backend, 'backend-last-good');
+    assert.throws(() => publishCatalog(backend, compileCatalog(snapshot(), previous()), () => { throw new Error('INJECTED_IO_FAILURE'); }));
+    assert.equal(readFileSync(backend, 'utf8'), 'backend-last-good');
+    assert.throws(() => publishCatalog(backend, { ...compileCatalog(snapshot(), previous()), nationwide: { ...snapshot(), wards: [] } }));
     assert.equal(readFileSync(backend, 'utf8'), 'backend-last-good');
   } finally { clean(directory); }
 });
@@ -118,5 +118,39 @@ test('preflight defers unknown street detail to the approved GHTK resolver witho
     const wrong = { ...input, sender: { ...contact, address: 'Đường Đặng Văn Bi' } };
     assert.equal(policy.preflight('GHTK', wrong), undefined);
     assert.equal(policy.preflight('GHN', wrong), undefined);
+  } finally { clean(directory); }
+});
+
+test('catalog API scopes hierarchy, supports aliases and reloads atomic revisions', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'uc01-')), path = join(directory, 'catalog.json');
+  const provider = new CarrierQuoteCatalog({ carrierQuoteCatalogPath: path } as EnvService);
+  const api = new AddressCatalogController(provider);
+  try {
+    assert.throws(() => api.list('provinces', {}), /Danh mục/);
+    const value = compileCatalog(snapshot(), previous());
+    publishCatalog(path, value);
+    const listWards = (query: Record<string, string>) => {
+      const response = api.list('wards', query);
+      assert.ok('wards' in response);
+      return response;
+    };
+    const first = api.list('provinces', { model: 'legacy', q: 'tInH cu' });
+    assert.deepEqual(first.provinces, [{ code: 'op', name: 'Tỉnh cũ', model: 'legacy' }]);
+    assert.equal(api.list('districts', { provinceCode: 'op', q: 'huyen' }).districts?.length, 1);
+    assert.equal(listWards({ provinceCode: 'op', districtCode: 'd', q: 'phuong trung' }).wards?.[0]?.code, 'ow');
+    assert.equal(listWards({ provinceCode: 'op', wardCode: 'ow' }).wards?.[0]?.districtCode, 'd');
+    assert.equal(listWards({ provinceCode: 'p', q: 'unknown' }).wards?.length, 0);
+    const alias = listWards({ provinceCode: 'old-p', wardCode: 'old-w' });
+    assert.equal(alias.alias?.targetWardCode, 'w');
+    assert.doesNotMatch(JSON.stringify(alias), /carrierId|ghtk|evidence|wardId|districtId/);
+    const invalidQueries: Record<string, string>[] = [{ provinceCode: 'op' }, { provinceCode: 'p', districtCode: 'd' },
+      { provinceCode: 'op', wardCode: 'w' }, { provinceCode: 'op', districtCode: 'missing' }];
+    for (const query of invalidQueries) {
+      assert.throws(() => api.list('wards', query), /không hợp lệ/);
+    }
+    const next = snapshot(); next.provinces[1].name = 'Tỉnh B';
+    publishCatalog(path, compileCatalog(next, previous()));
+    assert.notEqual(api.list('provinces', {}).revision, first.revision);
+    assert.throws(() => api.list('districts', { provinceCode: 'op', revision: first.revision }), /thay đổi/);
   } finally { clean(directory); }
 });

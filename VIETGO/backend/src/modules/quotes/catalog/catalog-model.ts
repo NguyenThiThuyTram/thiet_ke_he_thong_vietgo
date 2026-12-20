@@ -25,7 +25,8 @@ export function validateSnapshot(s: NationwideSnapshot): NationwideSnapshot {
     if (!w.ghn || ('wardId' in w.ghn ? p.model !== 'new' || !Number.isSafeInteger(w.ghn.wardId) || w.ghn.wardId < 1
       : p.model !== 'legacy' || !Number.isSafeInteger(w.ghn.districtId) || w.ghn.districtId !== d?.carrierId || !w.ghn.wardCode)) throw new Error('INVALID_CROSSWALK');
   }
-  for (const a of s.aliases ?? []) if (!s.wards.some(w => w.code === a.targetWardCode && w.provinceCode === a.targetProvinceCode)) throw new Error('INVALID_ALIAS');
+  const parents = new Map(s.wards.map(w => [w.code, w.provinceCode]));
+  for (const a of s.aliases ?? []) if (!a.provinceCode || !a.wardCode || parents.get(a.targetWardCode) !== a.targetProvinceCode) throw new Error('INVALID_ALIAS');
   return s;
 }
 
@@ -33,21 +34,24 @@ export function compileCatalog(snapshot: NationwideSnapshot, previous: QuoteCata
   validateSnapshot(snapshot);
   const provinces = new Map(snapshot.provinces.map(p => [p.code, p]));
   // Match only exact GHN IDs in the SAME environment, never approximate names or government codes.
-  const same = (a: Ward['ghn'], b: Ward['ghn'] | undefined) => b && ('wardId' in a && 'wardId' in b ? a.wardId === b.wardId
-    : 'districtId' in a && 'districtId' in b && a.districtId === b.districtId && a.wardCode === b.wardCode);
+  const id = (a: Ward['ghn']) => 'wardId' in a ? 'n:' + a.wardId : 'o:' + a.districtId + ':' + a.wardCode;
+  const oldMappings = new Map(previous.addresses.flatMap(a => a.ghn ? [[id(a.ghn), a] as const] : []));
+  const districts = new Map(snapshot.districts.map(d => [d.code, d.name]));
+  const targets = new Map(snapshot.wards.map(w => [id(w.ghn), w]));
   const addresses = snapshot.wards.map(w => {
-    const old = previous.addresses.find(a => same(w.ghn, a.ghn));
+    const old = oldMappings.get(id(w.ghn));
     if (snapshot.environment === 'PRODUCTION' && old?.ghtk) w.ghtk = old.ghtk;
     return { provinceCode: w.provinceCode, wardCode: w.code, provinceName: provinces.get(w.provinceCode)!.name, wardName: w.name,
-      ...(w.districtCode ? { districtName: snapshot.districts.find(d => d.code === w.districtCode)!.name } : {}),
+      ...(w.districtCode ? { districtName: districts.get(w.districtCode)! } : {}),
       evidence: `${snapshot.source}; ${snapshot.generatedAt}; ${snapshot.environment}; exact carrier IDs`, ghn: w.ghn,
       ...(w.ghtk ? { ghtk: w.ghtk } : {}) };
   });
   // Preserve existing RepeatBox/quote IDs as aliases in this single compiled catalogue.
-  const aliases = snapshot.environment === 'PRODUCTION' ? previous.addresses.filter(old => snapshot.wards.some(w => same(w.ghn, old.ghn))) : [];
-  snapshot.aliases = aliases.map(old => { const target = snapshot.wards.find(w => same(w.ghn, old.ghn))!;
+  const aliases = snapshot.environment === 'PRODUCTION' ? previous.addresses.filter(old => old.ghn && targets.has(id(old.ghn))) : [];
+  snapshot.aliases = aliases.map(old => { const target = targets.get(id(old.ghn!))!;
     return { provinceCode: old.provinceCode, wardCode: old.wardCode, targetProvinceCode: target.provinceCode, targetWardCode: target.code }; });
-  return { ...previous, addresses: [...addresses, ...aliases.filter(a => !addresses.some(n => n.provinceCode === a.provinceCode && n.wardCode === a.wardCode))], nationwide: snapshot };
+  const known = new Set(addresses.map(a => JSON.stringify([a.provinceCode, a.wardCode])));
+  return { ...previous, addresses: [...addresses, ...aliases.filter(a => !known.has(JSON.stringify([a.provinceCode, a.wardCode])))], nationwide: snapshot };
 }
 
 export function publicCatalog(snapshot: NationwideSnapshot) {

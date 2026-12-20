@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('backend', 'frontend', 'database', 'db-status', 'sync-sandbox', 'check', 'status')]
+  [ValidateSet('backend', 'frontend', 'database', 'db-status', 'sync-sandbox', 'quote-services', 'check', 'status')]
   [string]$Service
 )
 
@@ -21,6 +21,10 @@ foreach ($line in [System.IO.File]::ReadAllLines($envPath)) {
 }
 [System.Environment]::SetEnvironmentVariable('DOTENV_CONFIG_PATH', $envPath, 'Process')
 
+if ($env:CARRIER_QUOTE_CATALOG_PATH -and -not [IO.Path]::IsPathRooted($env:CARRIER_QUOTE_CATALOG_PATH)) {
+  $env:CARRIER_QUOTE_CATALOG_PATH = [IO.Path]::GetFullPath((Join-Path $repoRoot $env:CARRIER_QUOTE_CATALOG_PATH))
+}
+
 switch ($Service) {
   'backend' {
     Push-Location (Join-Path $repoRoot 'backend')
@@ -37,9 +41,16 @@ switch ($Service) {
     Push-Location (Join-Path $repoRoot 'backend')
     try { & npm.cmd run db:status } finally { Pop-Location }
   }
+  'quote-services' {
+    Push-Location (Join-Path $repoRoot 'backend')
+    try {
+      & node --import tsx src/modules/quotes/live/provision-development-services.ts --apply-development-catalog
+      if ($LASTEXITCODE) { throw "Development service provisioning failed" }
+    } finally { Pop-Location }
+  }
   'sync-sandbox' {
     Push-Location (Join-Path $repoRoot 'backend')
-    try { & node src/modules/quotes/catalog/sync-sandbox.mjs } finally { Pop-Location }
+    try { & node --import tsx src/modules/quotes/catalog/sync-sandbox.mjs; if ($LASTEXITCODE) { throw "Catalog sync failed" } } finally { Pop-Location }
   }
   'check' {
     Push-Location (Join-Path $repoRoot 'backend')

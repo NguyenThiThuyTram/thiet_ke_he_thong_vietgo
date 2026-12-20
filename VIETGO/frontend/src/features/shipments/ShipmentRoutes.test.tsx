@@ -81,7 +81,11 @@ function apiDouble(initialStatus: BookingStatus = 'SUCCESS') {
   const quotes = new Map<string, typeof quote>()
   vi.stubGlobal('fetch', vi.fn(async (input: URL | string, init?: RequestInit) => {
     const { pathname } = new URL(String(input))
-    if (pathname.endsWith('catalog.snapshot.json')) return Response.json({ ...testCatalog, environment: 'SANDBOX' })
+    if (pathname.endsWith('/address-catalog/provinces')) return Response.json({ revision: '1', provinces: testCatalog.provinces, environment: 'SANDBOX' })
+    if (pathname.endsWith('/address-catalog/wards')) {
+      const province = new URL(String(input)).searchParams.get('provinceCode')
+      return Response.json({ revision: '1', wards: testCatalog.wards.filter(w => w.provinceCode === province) })
+    }
     if (pathname.endsWith('/repeatbox/occurrences/42')) {
       const created = [...shipments.values()].find(row => row.occurrenceId === '42' && row.shipment.bookingStatus === 'SUCCESS')
       return Response.json({ id: '42', status: created ? 'SHIPMENT_CREATED' : 'DRAFT_READY', shipmentId: created?.shipment.id ?? null, draft: quote.input })
@@ -141,6 +145,7 @@ async function fillQuote(quote: ReturnType<typeof apiDouble>['quote']) {
     const contact = quote.input[side]
     for (const field of ['name', 'phone', 'address'] as const) fill(`${side}.${field}`, contact[field])
     fill(`${side}.province`, contact.provinceCode)
+    await waitFor(() => expect(document.getElementById(`${side}.ward`)).toBeEnabled())
     fill(`${side}.ward`, contact.wardCode)
   }
   fill('parcel.description', quote.input.parcel.description!)

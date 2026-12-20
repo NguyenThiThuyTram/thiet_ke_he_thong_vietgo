@@ -2,8 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { parse } from 'dotenv';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { resolveGhtkAddress } from '../../../integrations/carriers/ghtk/ghtk-address-resolver.js';
+import { catalogIndex, locationKey, validateCatalog } from '../../../integrations/carriers/quote-catalog.js';
 import { publishCatalog } from './catalog-store.js';
 import type { NationwideCatalog } from './catalog-model.js';
 
@@ -49,7 +50,8 @@ if (process.argv.includes('--candidate-parser')) {
 if (process.argv.includes('--publish-reviewed')) {
   // Offline publication after reviewing the public sources and both-direction fee probes.
   const path = join(tmpdir(), 'vietgo-quotes-nationwide/catalog-production.json');
-  const catalog = JSON.parse(readFileSync(path, 'utf8')) as NationwideCatalog;
+  const catalog = validateCatalog(JSON.parse(readFileSync(path, 'utf8'))) as NationwideCatalog;
+  const index = catalogIndex(catalog);
   if (catalog.nationwide.environment !== 'PRODUCTION') throw new Error('PRODUCTION_CATALOG_REQUIRED');
   const parsed = JSON.parse(readFileSync('src/modules/quotes/evidence/implementation-ghtk-resolver.json', 'utf8')) as {
     results: Array<{ target: typeof targets[number]; parse: { success: boolean; province: { name: string; type: number }; district: { name: string; type: number }; ward: { name: string; type: number }; hamlet: { name: string; type: number } } }> };
@@ -60,8 +62,8 @@ if (process.argv.includes('--publish-reviewed')) {
     results: Array<{ target: typeof targets[number]; mapping: { province: string; ward: string; district: string } }> };
   const entries = [];
   for (const ward of catalog.nationwide.wards.filter(w => w.districtCode)) {
-    const address = catalog.addresses.find(a => a.provinceCode === ward.provinceCode && a.wardCode === ward.code);
-    if (address) address.districtName = catalog.nationwide.districts.find(d => d.code === ward.districtCode)!.name;
+    const address = index.mappings.get(locationKey(ward.provinceCode, ward.code));
+    if (address) address.districtName = index.districts.get(ward.districtCode!)!.name;
   }
   for (const entry of parsed.results.filter(e => ['Phường Long Hưng', 'Phường Biên Hòa', 'Phường Hải Châu'].includes(e.target.ward))) {
     const resolution = resolveGhtkAddress({ province: entry.target.province, ward: entry.target.ward, model: 'new' }, { success: entry.parse.success,
@@ -78,12 +80,12 @@ if (process.argv.includes('--publish-reviewed')) {
     const ghtk = { ...resolution.mapping, streets: [entry.target.street] };
     const evidence = `${resolution.source}; public street: ${entry.target.source}; parse province/ward agreement and recognized level4; delivery=true only for ${accepted.map(c => c.direction).join(', ')} at ${directional.checkedAt}; other directions may be NO_SERVICE; no physical house verification`;
     wards[0].ghtk = ghtk;
-    const address = catalog.addresses.find(a => a.provinceCode === wards[0].provinceCode && a.wardCode === wards[0].code)!;
+    const address = index.mappings.get(locationKey(wards[0].provinceCode, wards[0].code))!;
     address.ghtk = ghtk; address.evidence += '; ' + evidence;
     entries.push({ provinceCode: address.provinceCode, wardCode: address.wardCode, ghtk, evidence, checkedAt: resolution.checkedAt });
   }
   catalog.nationwide.generatedAt = new Date().toISOString();
-  publishCatalog(path, resolve('../frontend/src/features/quotes/catalog.snapshot.json'), catalog);
+  publishCatalog(path, catalog);
   writeFileSync('src/modules/quotes/catalog/ghtk-verified.json', JSON.stringify(entries, null, 2));
   console.log(JSON.stringify({ newReviewedMappings: entries.length, total: catalog.nationwide.wards.filter(w => w.ghtk).length, networkRequests: 0 })); process.exit(0);
 }
