@@ -106,7 +106,7 @@ export class ShipmentsService {
 
       let outcome: BookingOutcome;
       try {
-        outcome = normalizeCarrierBooking(await prepared.dispatch());
+        outcome = normalizeCarrierBooking(await prepared.dispatch(prepared.row.shipment_id.toString()));
       } catch (error) {
         outcome = carrierCallError(error);
       }

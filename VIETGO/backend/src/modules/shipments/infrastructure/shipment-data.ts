@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma, type RateRequests } from '../../../../generated/prisma/client.js';
 import type { ContactAddress, NormalizedRateRequest } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
+import { publicBookingApiDiagnostic } from '../domain/booking-audit.js';
 
 export const rateInclude = {
   relation_service_id_carrier_id: true,
@@ -168,12 +169,14 @@ export function shipmentDetail(row: ShipmentRow) {
     ...summary, ownerUserId: row.user_id.toString(), quoteRequestId: quote.rate_request_id.toString(),
     sender: contact(row, 'sender'), receiver: contact(row, 'receiver'), parcel, payer: row.payer,
     selectedRate: shipmentRate(rate),
+    confirmedEtaExpectedAt: summary.bookingStatus === 'SUCCESS' ? iso(row.confirmed_eta_expected_at) : null,
     cod: { shipmentId: summary.id, amount: summary.codAmount, dataStatus: row.cod_data_status, status: row.cod_status,
       carrierStatus: row.cod_carrier_status, source: row.cod_source, updatedAt: iso(row.cod_updated_at) },
     tracking: { shipmentId: summary.id, shipmentStatus: summary.shipmentStatus, statusUpdatedAt: summary.statusUpdatedAt,
       syncStatus: row.tracking_sync_status, lastCheckedAt: iso(row.tracking_last_checked_at), lastError: row.tracking_last_error },
     bookingAttempts: row.booking_attempts_shipment_id.map((attempt) => ({ id: attempt.attempt_id.toString(), attemptNo: attempt.attempt_no,
       status: attempt.attempt_status, carrierReference: attempt.carrier_reference, errorCode: attempt.error_code,
+      apiDiagnostic: publicBookingApiDiagnostic(attempt.error_message),
       attemptedAt: attempt.attempted_at.toISOString(), completedAt: iso(attempt.completed_at) })),
     updatedAt: iso(row.updated_at),
   };

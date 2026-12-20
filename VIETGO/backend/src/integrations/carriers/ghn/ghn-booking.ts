@@ -1,6 +1,7 @@
 import type { CarrierBookingResult, ContactAddress, NormalizedBookingRequest } from '../interfaces/carrier-adapter.js';
 import { QuoteMappingError, type AddressMapping, type CarrierQuoteCatalog, type QuoteCatalog } from '../quote-catalog.js';
 import { object, requestAmount } from '../quote-transport.js';
+import { ghnIsoEta } from './ghn-eta.js';
 
 const confirmedRejections = new Set([
   'USER_ERR_COMMON',
@@ -10,8 +11,21 @@ const confirmedRejections = new Set([
   'SERVICE_NOT_FOUND_CONFIG_FEE',
 ]);
 
+const otherBookingCodes = new Set([
+  'SERVER_ERROR_COMMON', 'CLIENT_NOT_BELONG_OF_SHOP', 'WARD_IS_INVALID', 'ORDER_NOT_FOUND',
+  'RECEIVER_WARD_BLOCKED', 'DUPLICATE_ORDER',
+]);
+
 export function isConfirmedBookingRejection(code: unknown): code is string {
   return typeof code === 'string' && confirmedRejections.has(code);
+}
+
+export function isKnownBookingCode(code: unknown): code is string {
+  return typeof code === 'string' && (confirmedRejections.has(code) || otherBookingCodes.has(code));
+}
+
+export function ghnHttpErrorCode(status?: number) {
+  return typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599 ? `GHN_HTTP_${status}` : undefined;
 }
 
 export function validClientOrderCode(value: string): boolean {
@@ -110,7 +124,10 @@ export function bookingResult(httpStatus: number, value: unknown, reference: str
       return { ...unresolvedBooking('ROUTE_NOT_FOUND_SERVICE', reference), status: 'FAILED' };
     }
   }
-  if (httpStatus !== 200 || body.code !== 200) return unresolvedBooking('BOOKING_UNCONFIRMED_RESPONSE', reference);
+  if (httpStatus !== 200 || body.code !== 200) {
+    const code = isKnownBookingCode(body.code_message) ? body.code_message : ghnHttpErrorCode(httpStatus);
+    return unresolvedBooking(code ?? 'BOOKING_UNCONFIRMED_RESPONSE', reference);
+  }
   const data = object(body.data);
   const code = data.order_code;
   if (!validOrderCode(code)) {
@@ -125,6 +142,7 @@ export function bookingResult(httpStatus: number, value: unknown, reference: str
     carrierReference: reference,
     confirmedShippingFeeVnd: confirmedFee(mainService),
     confirmedTotalFeeVnd: confirmedFee(data.total_fee),
+    confirmedEtaExpectedAt: ghnIsoEta(data.expected_delivery_time),
     rawStatus: null,
     errorCode: null,
   };

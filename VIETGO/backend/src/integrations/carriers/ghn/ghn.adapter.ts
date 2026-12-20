@@ -5,20 +5,23 @@ import { CarrierHttpClient, CarrierTransportError } from '../carrier-http.client
 import { CarrierQuoteCatalog, QuoteMappingError, type AddressMapping, type QuoteCatalog } from '../quote-catalog.js';
 import type { BookingPreparation, CarrierBookingResult, CarrierRateResult, CarrierTrackingResult, NormalizedBookingRequest, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, requestAmount, result } from '../quote-transport.js';
-import { bookingPayload, bookingResult, lookupBookingResult, unresolvedBooking, validClientOrderCode } from './ghn-booking.js';
+import { bookingPayload, bookingResult, ghnHttpErrorCode, lookupBookingResult, unresolvedBooking, validClientOrderCode } from './ghn-booking.js';
 import { createOrderDiagnostic } from './ghn-booking-diagnostics.js';
+import { ghnLeadtimeEta } from './ghn-eta.js';
 import { ghnFeeBreakdown, optionalGhnFee, type GhnOrderFees } from './ghn-fees.js';
 
 const GHN_SANDBOX_BASE_URL = 'https://dev-online-gateway.ghn.vn';
 const GHN_SANDBOX_CREATE_URL = `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/create`;
 const GHN_SANDBOX_LOOKUP_URL = `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/detail-by-client-code`;
-const QUOTE_LEADTIME_TIMEOUT_MS = 1000;
+const QUOTE_LEADTIME_TIMEOUT_MS = 3000;
 type QuoteEndpoint = 'available-services' | 'fee' | 'leadtime';
 
-function bookingTransportFailure(error: unknown, reference: string): CarrierBookingResult {
+function bookingTransportFailure(error: unknown, reference: string, httpStatus?: number): CarrierBookingResult {
   if (error instanceof CarrierTransportError && error.kind === 'TIMEOUT') return unresolvedBooking('CARRIER_TIMEOUT', reference);
   if (error instanceof CarrierTransportError && error.kind === 'NETWORK') return unresolvedBooking('CARRIER_NETWORK_ERROR', reference);
-  return unresolvedBooking('BOOKING_INVALID_RESPONSE', reference);
+  if (error instanceof CarrierTransportError) return unresolvedBooking(ghnHttpErrorCode(error.status) ?? 'BOOKING_INVALID_RESPONSE', reference);
+  if (error instanceof InvalidQuoteResponse) return unresolvedBooking(ghnHttpErrorCode(httpStatus) ?? 'BOOKING_INVALID_RESPONSE', reference);
+  return unresolvedBooking('BOOKING_INTERNAL_ERROR', reference);
 }
 
 function route(a: AddressMapping, address: string, side: 'from' | 'to', services: boolean): Record<string, unknown> {
@@ -76,7 +79,7 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
       throw error;
     }
     credentials.headers.set('Content-Type', 'application/json');
-    return { kind: 'ready', dispatch: () => this.sendBooking(credentials.headers, body, reference) };
+    return { kind: 'ready', dispatch: shipmentId => this.sendBooking(credentials.headers, body, reference, shipmentId) };
   }
 
   override async createBooking(input: NormalizedBookingRequest): Promise<CarrierBookingResult> {
@@ -84,7 +87,7 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
     return prepared.kind === 'ready' ? prepared.dispatch() : unresolvedBooking(prepared.errorCode);
   }
 
-  private async sendBooking(headers: Headers, body: string, reference: string): Promise<CarrierBookingResult> {
+  private async sendBooking(headers: Headers, body: string, reference: string, shipmentId?: string): Promise<CarrierBookingResult> {
     const startedAt = performance.now();
     let httpStatus: number | undefined;
     let responseBody: unknown;
@@ -102,12 +105,17 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
         httpStatus = error.status;
         transportError = error.kind;
       }
-      result = bookingTransportFailure(error, reference);
+      result = bookingTransportFailure(error, reference, httpStatus);
     }
     try {
-      this.logger.log(JSON.stringify(createOrderDiagnostic({
-        httpStatus, body: responseBody, elapsedMs: Math.round(performance.now() - startedAt), transportError, result,
-      })));
+      const diagnostic = createOrderDiagnostic({
+        shipmentId, httpStatus, body: responseBody, elapsedMs: Math.round(performance.now() - startedAt), transportError, result,
+      });
+      if (result.errorCode && httpStatus !== undefined) {
+        const { code } = diagnostic;
+        result = { ...result, apiDiagnostic: { httpStatus, responseCode: code == null || code === '[redacted]' ? null : Number(code) } };
+      }
+      this.logger.log(JSON.stringify(diagnostic));
     } catch { /* Logging failure cannot change the carrier outcome. */ }
     return result;
   }
@@ -166,7 +174,7 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
   }
 
   override async getRates(input: NormalizedRateRequest): Promise<CarrierRateResult> {
-    // Leave a small margin for QuotesService's outer10s timeout and persistence.
+    // Leave a small margin for QuotesService's outer 10s timeout.
     const signal = AbortSignal.timeout(Math.min(this.env.carrierRequestTimeoutMs, 9500));
     try {
       const base = baseUrl(this.env.ghnBaseUrl, ['https://online-gateway.ghn.vn', 'https://dev-online-gateway.ghn.vn']);
@@ -217,15 +225,11 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
       rate.ghnFeeBreakdown = ghnFeeBreakdown(fee, 'quote');
       // No reliable one-to-one mapping for aggregated surcharge/service columns: keep null.
       if (!('total' in fee) && !('service_fee' in fee)) throw new InvalidQuoteResponse();
-      // Leadtime currently documents legacy addresses only. Missing/failed ETA must not discard a valid fee.
-      if (sender.ghn && receiver.ghn && 'districtId' in sender.ghn && 'districtId' in receiver.ghn && !signal.aborted) {
+      // Reuse GHN's route for each address model. ETA is optional even when the fee succeeds.
+      if (!signal.aborted) {
         try {
           const etaDeadline = AbortSignal.any([signal, AbortSignal.timeout(QUOTE_LEADTIME_TIMEOUT_MS)]);
-          const eta = object(await call('leadtime', body, etaDeadline));
-          if (typeof eta.leadtime === 'number' && Number.isSafeInteger(eta.leadtime) && eta.leadtime > 0) {
-            const date = new Date(eta.leadtime * 1000);
-            if (Number.isFinite(date.getTime()) && date.getTime() > Date.now()) rate.etaExpectedAt = date.toISOString();
-          }
+          rate.etaExpectedAt = ghnLeadtimeEta(object(await call('leadtime', body, etaDeadline)));
         } catch { /* The fee response remains real; ETA was not supplied successfully. */ }
       }
       return result([rate]);

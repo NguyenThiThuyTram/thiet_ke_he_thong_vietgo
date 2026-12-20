@@ -1,3 +1,5 @@
+import type { BookingApiDiagnostic } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
+
 export type VerificationMethod = 'CARRIER_LOOKUP' | 'MANUAL_EVIDENCE';
 export type VerificationStatus = 'CONFIRMED_CREATED' | 'CONFIRMED_NOT_CREATED' | 'UNRESOLVED';
 
@@ -17,6 +19,7 @@ interface BookingAudit {
   version: 1;
   occurrenceId?: string | null;
   originalError: string | null;
+  apiDiagnostic?: BookingApiDiagnostic;
   verifications: VerificationEntry[];
 }
 
@@ -40,9 +43,17 @@ export function initialBookingAudit(occurrenceId: bigint | undefined): string {
   return JSON.stringify({ kind: 'vietgo.booking-audit', version: 1, occurrenceId: occurrenceId?.toString() ?? null, originalError: null, verifications: [] } satisfies BookingAudit);
 }
 
-export function recordBookingError(previous: string | null, error: string): string {
+export function recordBookingError(previous: string | null, error: string, apiDiagnostic?: BookingApiDiagnostic): string {
   const audit = readBookingAudit(previous);
-  return JSON.stringify({ ...audit, originalError: audit.originalError ?? error });
+  return JSON.stringify({ ...audit, originalError: audit.originalError ?? error, apiDiagnostic: audit.apiDiagnostic ?? apiDiagnostic });
+}
+
+export function publicBookingApiDiagnostic(value: string | null): BookingApiDiagnostic | undefined {
+  const diagnostic = readBookingAudit(value).apiDiagnostic;
+  const status = (code: unknown) => typeof code === 'number' && Number.isInteger(code) && code >= 100 && code <= 599 ? code : null;
+  const httpStatus = status(diagnostic?.httpStatus);
+  const responseCode = status(diagnostic?.responseCode);
+  if (httpStatus !== null || responseCode !== null) return { httpStatus, responseCode };
 }
 
 export function appendVerification(previous: string | null, entry: VerificationEntry): string {

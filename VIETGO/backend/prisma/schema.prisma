@@ -194,6 +194,7 @@ model Shipments {
   cod_updated_at DateTime? @db.Timestamp(6)
   confirmed_shipping_fee BigInt?
   confirmed_total_fee BigInt?
+  confirmed_eta_expected_at DateTime? @db.Timestamp(6)
   tracking_sync_status String? @db.VarChar(30)
   tracking_last_checked_at DateTime? @db.Timestamp(6)
   tracking_last_error String? @db.Text

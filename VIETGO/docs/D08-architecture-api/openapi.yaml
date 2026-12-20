@@ -6064,6 +6064,21 @@ components:
         errorCode:
           type: string
           nullable: true
+        apiDiagnostic:
+          type: object
+          description: Mã HTTP và mã phản hồi đã lọc từ lần gửi tạo vận đơn đến hãng, nếu có.
+          properties:
+            httpStatus:
+              type: integer
+              minimum: 100
+              maximum: 599
+              nullable: true
+            responseCode:
+              type: integer
+              minimum: 100
+              maximum: 599
+              nullable: true
+          required: [httpStatus, responseCode]
         attemptedAt:
           $ref: '#/components/schemas/DateTime'
         completedAt:
@@ -6142,6 +6157,11 @@ components:
           $ref: '#/components/schemas/DbId'
         quoteRequestId:
           $ref: '#/components/schemas/DbId'
+        confirmedEtaExpectedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Thời gian giao dự kiến do GHN trả về khi tạo vận đơn thành công.
         sender:
           $ref: '#/components/schemas/ContactAddress'
         receiver:

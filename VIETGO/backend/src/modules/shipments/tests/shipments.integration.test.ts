@@ -542,6 +542,7 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
     let carrierRequests = 0;
     const success = (reference: string) => Response.json({ code: 200, data: {
       order_code: `TEST-${reference}`, fee: { main_service: 20_900 }, total_fee: 22_000,
+      expected_delivery_time: '2033-05-06T17:00:00+07:00',
     } });
     let onPost: (reference: string, signal?: AbortSignal | null) => Response | Promise<Response> = success;
     let feeLookupFails = false;
@@ -620,6 +621,8 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
 
     await suite.test('creates from the committed snapshot and replays across expiry and capability shutdown', async () => {
       const { rate } = await newRate();
+      const quoteEta = '2033-05-07T10:00:00.000Z';
+      await db.rates.update({ where: { rate_id: rate.rate_id }, data: { eta_expected_at: new Date(quoteEta) } });
       const command = input(rate.rate_id);
       const before = await counts();
       const created = await json<Detail>(await sandboxBook(command), 201);
@@ -630,6 +633,11 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
       assert.equal(created.bookingAttempts[0]?.carrierReference, command.bookingKey);
       assert.equal(created.confirmedShippingFee, '20900');
       assert.equal(created.confirmedTotalFee, '22000');
+      assert.equal(created.confirmedEtaExpectedAt, '2033-05-06T10:00:00.000Z');
+      assert.equal(created.selectedRate.etaExpectedAt, quoteEta);
+      const detail = await json<Detail>(await sandbox.request(userDetail(created.id), 'owner'), 200);
+      assert.equal(detail.confirmedEtaExpectedAt, created.confirmedEtaExpectedAt);
+      assert.equal(detail.selectedRate.etaExpectedAt, quoteEta);
       assert.deepEqual([creates[0].client_order_code, creates[0].length, creates[0].width, creates[0].height], [command.bookingKey, 25, 20, 10]);
       assert.equal(creates[0].is_new_from_address, true);
       assert.equal(creates[0].to_district_name, 'Test Old District');
@@ -699,10 +707,18 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
         const failed = await json<Detail>(await sandboxBook(rejected), 200);
         assert.equal(failed.bookingStatus, 'FAILED');
         assert.equal(failed.bookingAttempts[0]?.errorCode, 'PHONE_INVALID');
+        assert.deepEqual(failed.bookingAttempts[0]?.apiDiagnostic, { httpStatus: 400, responseCode: 400 });
+        assertShipmentContract('ShipmentDetail', failed);
         assert.equal((await json<Detail>(await sandboxBook(rejected), 200)).id, failed.id);
         assert.equal(creates.length, posts + 1);
 
         const ambiguous = [
+          { code: 'RECEIVER_WARD_BLOCKED', httpStatus: 400, respond: () => Response.json({
+            code: 400, code_message: 'RECEIVER_WARD_BLOCKED', data: null, message: 'synthetic-private-address',
+          }, { status: 400 }) },
+          { code: 'SERVER_ERROR_COMMON', httpStatus: 500, respond: () => Response.json({
+            code: 500, code_message: 'SERVER_ERROR_COMMON', data: null, message: 'synthetic-private-server-details',
+          }, { status: 500 }) },
           { code: 'CARRIER_NETWORK_ERROR', respond: () => { throw new TypeError('test network failure'); } },
           { code: 'CARRIER_TIMEOUT', respond: async (_: string, signal?: AbortSignal | null) => {
             await delay(2_000, undefined, { signal: signal ?? undefined });
@@ -710,14 +726,20 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
           } },
         ];
         settings.ghnSandboxBookingEnabled = true;
-        for (const { code, respond } of ambiguous) {
+        for (const { code, httpStatus, respond } of ambiguous) {
           const command = input((await newRate()).rate.rate_id);
           onPost = respond;
           const unknown = await json<Detail>(await sandboxBook(command), 202);
           assert.equal(unknown.bookingStatus, 'UNKNOWN');
           assert.equal(unknown.bookingAttempts[0]?.errorCode, code);
+          assert.deepEqual(unknown.bookingAttempts[0]?.apiDiagnostic, httpStatus === undefined ? undefined : { httpStatus, responseCode: httpStatus });
+          assert.equal(JSON.stringify(unknown).includes('synthetic-private-'), false);
+          assertShipmentContract('ShipmentDetail', unknown);
           const dispatched = creates.length;
-          assert.equal((await json<Detail>(await sandboxBook(command), 202)).id, unknown.id);
+          const replay = await json<Detail>(await sandboxBook(command), 202);
+          assert.equal(replay.id, unknown.id);
+          assert.equal(replay.bookingKey, command.bookingKey);
+          assert.deepEqual(replay.bookingAttempts, unknown.bookingAttempts);
           settings.ghnSandboxBookingEnabled = false;
           const found = await json<Verification>(await verify(unknown.id), 200);
           settings.ghnSandboxBookingEnabled = true;
@@ -728,8 +750,8 @@ test('Shipment HTTP integration on PostgreSQL 16', { skip: !url && 'Set SHIPMENT
           assert.equal(lookups.at(-1), command.bookingKey);
           assert.equal(creates.length, dispatched);
         }
-        assert.equal(creates.length, posts + 3);
-        assert.equal(lookups.length, 2);
+        assert.equal(creates.length, posts + 1 + ambiguous.length);
+        assert.equal(lookups.length, ambiguous.length);
         assert.equal(carrierRequests, creates.length + lookups.length);
       } finally { onPost = success; settings.ghnSandboxBookingEnabled = true; }
     });
