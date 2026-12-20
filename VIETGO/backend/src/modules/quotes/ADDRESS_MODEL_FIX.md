@@ -93,3 +93,16 @@ ORDER BY 1,2;
 ```
 
 Đợt kiểm thử trước khi cập nhật tài liệu đạt 78/78 backend, 45/45 frontend, typecheck và build hai phía. Test hồi quy dùng test double. Quote 12–16 qua Chrome và API hãng thật có is_mock=false, sáu rate đều có hạn 15 phút.
+
+### Bổ sung 20/12 • thử lại GHN Sandbox có điều kiện
+
+Shop 246323, POST available-services, Content-Type application/json, Token giữ kín, header ShopId và body shop_id số nguyên. Mỗi đầu cũ dùng from_district/to_district (3695), mỗi đầu mới dùng is_new_{from|to}_address boolean true, {from|to}_ward_id_v2 số nguyên và {from|to}_address_v2 chuỗi đầy đủ. Cùng tài khoản, cũ/cũ trả 200 và hai dịch vụ. Đổi riêng đầu nhận, cả hai đầu hoặc riêng đầu gửi đều trả 400 như trên. Mẫu Vũng Tàu của GHN thay bằng shop đang dùng cũng trả 400. GET v3/master-data/ward/all-by-province-id xác nhận 1003574 và 1003580. GET master-data/ward xác nhận 90737 và 90742 thuộc 3695.
+
+GhnAdapter.getRates (ghn.adapter.ts dòng 157–182) vẫn gọi trực tiếp trước. Chỉ khi Sandbox trả đúng HTTP 400 và lỗi phân giải đã ghi nhận, sandboxConversionFailure và legacyQuoteAddress (ghn-quote-address.ts dòng 22 và 9) cho phép thử lại một lần trong cùng 9,5 giây. Yêu cầu chi tiết có hậu tố phường cũ, quận/huyện cũ, một bản ghi Sandbox duy nhất và quy tắc sáp nhập toàn bộ khớp phường mới. Căn cứ Điều 1 khoản 70 và 68 Nghị quyết 1685 ở trên. Không suy ngược từ tên phường mới. Chỉ dùng mã cũ để tra dịch vụ, cước và ETA. Không thay dữ liệu gửi sang Booking hay địa chỉ lưu trên rate_requests. Không xác minh vị trí số nhà.
+
+Dùng kiện như quote 13, chọn Hồ Chí Minh. Đầu cũ theo quote 13. Đầu mới nhập đúng như sau.
+
+- Gửi, Phường Linh Xuân — Đại học Nông Lâm, Khu phố 6, Phường Linh Trung, Thành Phố Thủ Đức
+- Nhận, Phường Thủ Đức — Đường Võ Văn Ngân, Phường Linh Chiểu, Thành Phố Thủ Đức
+
+Chrome POST 201 và PostgreSQL. Đổi danh sách ID trong SQL trên thành (23,24,25,26). Quote 23 cũ/cũ, 24 mới/mới, 25 cũ/mới, 26 mới/cũ. Mỗi quote có hai SUCCESS, GHN 20.900 đ, GHTK 23.100 đ, is_mock=false, hạn 15 phút. Đây là báo giá theo mã cũ tương ứng khi GHN lỗi, chưa chứng minh GHN hỗ trợ trực tiếp toàn bộ địa giới mới. Không tạo đơn. Regression bổ sung 41 backend và 40 frontend đạt, build cả hai đạt.

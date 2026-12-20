@@ -122,6 +122,8 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
       <fieldset className="space-y-5">
         {(['sender', 'receiver'] as const).map((side, index) => <Card key={side} className="p-4 sm:p-6"><details open><summary className="cursor-pointer border-b border-border pb-4 text-lg font-semibold">{index + 1}. {side === 'sender' ? 'Người gửi' : 'Người nhận'}<span className="ml-3 inline-block text-sm font-normal text-muted-foreground">{side === 'sender' ? 'Địa chỉ lấy hàng' : 'Địa chỉ giao hàng'}</span></summary>
           <div className="my-5 space-y-5 [&>div]:sm:grid [&>div]:sm:grid-cols-[11rem_minmax(0,1fr)] [&>div]:sm:items-center [&>div]:sm:gap-x-5 [&>div>p]:sm:col-start-2">{field(`${side}.name`, 'Họ tên')}{field(`${side}.phone`, 'Điện thoại', 'tel')}{field(`${side}.address`, 'Địa chỉ chi tiết')}</div>
+          {!save && catalog?.environment === 'SANDBOX' && catalog.provinces.some(p => p.model === 'new' && p.code === currentInput[side]?.provinceCode) &&
+            <p className="mb-3 text-sm text-muted-foreground">Nếu biết địa giới cũ, bạn có thể ghi thêm “, phường cũ, quận hoặc huyện cũ” cuối địa chỉ chi tiết. Nếu GHN Sandbox lỗi chuyển đổi, VietGo chỉ dùng mã cũ đã xác minh để thử lại báo giá. Địa chỉ đã chọn vẫn được giữ nguyên.</p>}
           <AddressSelector side={side} catalog={catalog} value={currentInput[side] ?? {}} invalid={!!(errors[side]?.provinceCode || errors[side]?.wardCode)} onChange={location => {
             form.setValue(`${side}.provinceCode`, location.provinceCode, { shouldDirty: true, shouldValidate: true })
             form.setValue(`${side}.wardCode`, location.wardCode, { shouldDirty: true, shouldValidate: true })
