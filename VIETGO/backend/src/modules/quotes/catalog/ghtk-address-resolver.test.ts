@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import { GhtkResolutionCache, resolveGhtkAddress, type ParsedAddress } from '../../../integrations/carriers/ghtk/ghtk-address-resolver.js';
 
 const expected = { province: 'Hồ Chí Minh', ward: 'Phường Thủ Đức', model: 'new' as const };
+test('whole wards require matching former district and confirmed current ward', () => {
+  for (const [district, ward, target] of [
+    ['Quận 1', 'Phường Bến Nghé', 'Phường Sài Gòn'],
+    ['Quận 3', 'Phường Võ Thị Sáu', 'Phường Xuân Hòa'],
+  ] as const) {
+    const input = { ...expected, model: 'legacy' as const, district, ward };
+    const result = parsed();
+    result.data!.district!.name = result.data!.ward!.name = target;
+    assert.equal(resolveGhtkAddress(input, result).status, 'RESOLVED');
+    assert.equal(resolveGhtkAddress({ ...input, district: 'Quận 2' }, result).status, 'UNVERIFIED');
+    assert.equal(resolveGhtkAddress(input, parsed()).status, 'MISMATCH');
+  }
+});
 const parsed = (): ParsedAddress => ({ success: true, data: { province: { name: 'TP Hồ Chí Minh', type: 0 },
   district: { name: 'Phường Thủ Đức', type: 3 }, ward: { name: 'Phường Thủ Đức', type: 1 }, hamlet: { name: 'Đường Đặng Văn Bi', type: 21 } } });
 test('resolver requires recognized detailed address, not merely parse success or a fee', () => {

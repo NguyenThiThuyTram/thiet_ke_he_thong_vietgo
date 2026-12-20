@@ -255,7 +255,7 @@ export function AddressSelector({
           value={selectedWard?.code ?? ''}
           options={wards.map(w => ({
             value: w.code,
-            label: w.ghnUnavailable ? `${w.name} · GHN chưa phục vụ` : w.name,
+            label: w.ghnUnavailable ? `${w.name} · Cần kiểm tra dịch vụ GHN khi báo giá` : w.name,
           }))}
           onChange={wardCode => onChange({ provinceCode: value.provinceCode ?? '', wardCode })}
         />

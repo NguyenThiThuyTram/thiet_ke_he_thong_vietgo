@@ -52,7 +52,7 @@ it('keeps a GHN-locked ward selectable for the independent GHTK resolver', () =>
     { code: 'locked', provinceCode: '79', name: 'Phường bị khóa', ghnVerified: true, ghnUnavailable: true, ghtkVerified: false }] }}
     value={{ provinceCode: '79', wardCode: '' }} onChange={vi.fn()}/>)
   fireEvent.focus(screen.getByRole('combobox', { name: 'Phường/xã *' }))
-  expect(screen.getByRole('option', { name: 'Phường bị khóa · GHN chưa phục vụ' })).toBeEnabled()
+  expect(screen.getByRole('option', { name: 'Phường bị khóa · Cần kiểm tra dịch vụ GHN khi báo giá' })).toBeEnabled()
 })
 it('deduplicates simultaneous catalogue refreshes', async () => {
   let resolve!: (response: Response) => void
