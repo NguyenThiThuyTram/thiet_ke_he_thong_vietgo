@@ -64,6 +64,21 @@ export function formatEta(rate: Rate) {
   return missing
 }
 
+export function formatDeliveryEstimate(rate: Rate, createdAt: string) {
+  const date = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' })
+  if (rate.etaExpectedAt && Number.isFinite(Date.parse(rate.etaExpectedAt))) return date.format(new Date(rate.etaExpectedAt))
+  const start = Date.parse(createdAt)
+  if (!Number.isFinite(start)) return missing
+  const valid = (days: number | null) => days !== null && Number.isInteger(days) && days >= 0 && days < 365
+  const day = (days: number) => date.format(new Date(start + days * 86_400_000))
+  if (valid(rate.etaMinDays) && valid(rate.etaMaxDays) && rate.etaMinDays! <= rate.etaMaxDays!) {
+    return rate.etaMinDays === rate.etaMaxDays ? day(rate.etaMinDays!) : `${day(rate.etaMinDays!)} – ${day(rate.etaMaxDays!)}`
+  }
+  if (valid(rate.etaMinDays)) return `Từ ${day(rate.etaMinDays!)}`
+  if (valid(rate.etaMaxDays)) return `Đến ${day(rate.etaMaxDays!)}`
+  return missing
+}
+
 export function rateDeadline(rate: Rate) {
   const upperBound = Date.parse(rate.quotedAt) + 15 * 60_000
   if (rate.expiresAt) return Math.min(upperBound, Date.parse(rate.expiresAt))

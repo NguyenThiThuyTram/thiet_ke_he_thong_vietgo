@@ -168,7 +168,7 @@ function CodShipmentList({ scope }: { scope: string }) {
                   {row.carrierTrackingCode && row.carrierTrackingCode !== row.vietgoTrackingCode &&
                     <div className="break-all text-xs text-muted-foreground">{row.carrierTrackingCode}</div>}
                 </td>
-                <td className="px-4 py-3">{row.carrier}{row.vietgoTrackingCode.startsWith('DEMO-COD-') && <span className="ml-2 text-xs text-muted-foreground">Mô phỏng</span>}</td>
+                <td className="px-4 py-3">{row.carrier}{row.carrierTrackingCode?.startsWith('DEMO-') && <span className="ml-2 text-xs text-muted-foreground">Mô phỏng</span>}</td>
                 <td className="px-4 py-3">{row.shipmentStatus ? <ShipmentStatusBadge status={row.shipmentStatus} /> : '—'}</td>
                 <td className="whitespace-nowrap px-4 py-3">{formatTime(row.createdAt)}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatMoney(row.codAmount)}</td>

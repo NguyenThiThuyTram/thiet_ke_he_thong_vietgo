@@ -8,7 +8,7 @@ import { PrismaService } from '../../../database/prisma.service.js';
 import type { BookingDispatch, CarrierCode, NormalizedBookingRequest } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
 import { appendVerification, initialBookingAudit, readBookingAudit, recordBookingError, type VerificationEntry } from '../domain/booking-audit.js';
 import { unresolved, type BookingOutcome } from '../domain/booking-result.js';
-import type { ShipmentListDto } from '../presentation/shipment.dto.js';
+import { invalid, type ShipmentListDto } from '../presentation/shipment.dto.js';
 import { addressFields, carrierSnapshot, detailInclude, draftMatchesQuote, quoteOf, quoteParcel, rateDeadline, rateInclude, shipmentSummary, summaryInclude, type ShipmentRow } from './shipment-data.js';
 
 const recoveryAgeMs = 30_000;
@@ -109,7 +109,16 @@ export class ShipmentsRepository {
   async list(ownerId: bigint, input: ShipmentListDto) {
     const page = input.page ?? 1;
     const pageSize = input.pageSize ?? 20;
-    const where: Prisma.ShipmentsWhereInput = { user_id: ownerId, shipment_status: input.shipmentStatus };
+    if (input.createdFrom && input.createdTo && input.createdFrom > input.createdTo) throw invalid('createdTo', 'Ngày kết thúc phải từ ngày bắt đầu');
+    const createdAt = input.createdFrom || input.createdTo ? {
+      ...(input.createdFrom && { gte: new Date(`${input.createdFrom}T00:00:00+07:00`) }),
+      ...(input.createdTo && { lt: new Date(Date.parse(`${input.createdTo}T00:00:00+07:00`) + 86_400_000) }),
+    } : undefined;
+    const where: Prisma.ShipmentsWhereInput = {
+      user_id: ownerId, shipment_status: input.shipmentStatus, created_at: createdAt,
+      OR: [{ tracking_sync_status: null }, { tracking_sync_status: { not: 'DEMO' } },
+        { relation_rate_id_carrier_id: { relation_quote_attempt_id_carrier_id: { is_mock: false } } }],
+    };
     if (input.carrier) where.relation_rate_id_carrier_id = {
       relation_quote_attempt_id_carrier_id: { relation_carrier_id: { carrier_code: input.carrier } },
     };

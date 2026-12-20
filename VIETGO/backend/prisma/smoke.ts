@@ -16,7 +16,7 @@ try {
     FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
     WHERE n.nspname = 'public'
   `;
-  assert.deepEqual(counts, [{ tables: 18, columns: 215, foreign_keys: 27, checks: 11 }]);
+  assert.deepEqual(counts, [{ tables: 18, columns: 216, foreign_keys: 27, checks: 11 }]);
 
   const expectedStatuses = new Map([
     ["WAITING_PICKUP", false],

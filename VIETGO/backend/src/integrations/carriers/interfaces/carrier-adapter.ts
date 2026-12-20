@@ -84,6 +84,7 @@ export interface CarrierTrackingResult {
     rawStatus: string;
     eventTime: string | null;
     description: string | null;
+    details?: { location?: string; courierName?: string; courierPhone?: string; recipientName?: string; reason?: string };
   }>;
 }
 

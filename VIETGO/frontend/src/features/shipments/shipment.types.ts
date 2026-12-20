@@ -141,6 +141,8 @@ export interface ShipmentFilters {
   pageSize: number
   carrier?: CarrierCode
   shipmentStatus?: ShipmentStatus
+  createdFrom?: string
+  createdTo?: string
 }
 
 export interface PageShipments {

@@ -56,8 +56,13 @@ export class AdminMonitoringRepository {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async shipments({ page = 1, pageSize = 20 }: Page) {
+    const where: Prisma.ShipmentsWhereInput = {
+      OR: [{ tracking_sync_status: null }, { tracking_sync_status: { not: 'DEMO' } },
+        { relation_rate_id_carrier_id: { relation_quote_attempt_id_carrier_id: { is_mock: false } } }],
+    };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.shipments.findMany({
+        where,
         select: {
           shipment_id: true, vietgo_tracking_code: true, carrier_tracking_code: true, rate_id: true, booking_key: true,
           booking_status: true, shipment_status: true, confirmed_shipping_fee: true, confirmed_total_fee: true,
@@ -68,7 +73,7 @@ export class AdminMonitoringRepository {
         },
         orderBy: [{ created_at: 'desc' }, { shipment_id: 'desc' }], skip: (page - 1) * pageSize, take: pageSize,
       }),
-      this.prisma.shipments.count(),
+      this.prisma.shipments.count({ where }),
     ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     const items = rows.map((row) => ({
       id: row.shipment_id.toString(), vietgoTrackingCode: row.vietgo_tracking_code, carrierTrackingCode: row.carrier_tracking_code,
@@ -99,7 +104,7 @@ export class AdminMonitoringRepository {
       SELECT COUNT(*) AS shipments, COUNT(*) FILTER (WHERE booking_status = 'PENDING') AS pending,
         COUNT(*) FILTER (WHERE booking_status = 'UNKNOWN') AS unknown,
         (SELECT COUNT(*) FROM (${issuesSql}) issues WHERE is_error) AS errors
-      FROM shipments`;
+      FROM shipments WHERE tracking_sync_status IS DISTINCT FROM 'DEMO'`;
     return {
       shipmentCount: Number(row.shipments), pendingBookingCount: Number(row.pending),
       unknownBookingCount: Number(row.unknown), integrationErrorCount: Number(row.errors),

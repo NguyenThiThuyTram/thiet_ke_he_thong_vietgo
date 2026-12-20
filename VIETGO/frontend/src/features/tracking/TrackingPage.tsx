@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { Check } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
 import { ShipmentStatusBadge, TrackingTimeline, type ShipmentStatus } from '@/components/domain'
-import { Alert, Button, Card, Label, Pagination, Select, Spinner } from '@/components/ui'
+import { Alert, Card, Label, Pagination, Select, Spinner } from '@/components/ui'
 import { useSession } from '@/features/auth/session'
 import { formatTime } from '@/features/shipments/shipment-display'
 import { shipmentApiService } from '@/features/shipments/shipment.service'
@@ -11,47 +12,102 @@ import type { TrackingSummary } from '@/features/shipments/shipment.types'
 import { apiClient } from '@/services/api-client'
 import { CodWorkspace } from './CodWorkspace'
 
-type TrackingEvent = { id: string; carrierStatus: string; normalizedStatus: ShipmentStatus | null; description: string | null; eventTime: string | null; receivedAt: string }
+type TrackingEvent = { id: string; carrierStatus: string; normalizedStatus: ShipmentStatus | null; description: string | null; eventTime: string | null; receivedAt: string; details?: Record<string, unknown> | null }
+
+function EventDetails({ details }: { details?: Record<string, unknown> | null }) {
+  if (!details || typeof details !== 'object') return null
+  const text = (key: string) => typeof details[key] === 'string' ? details[key].trim() : ''
+  const name = text('courierName'), phone = text('courierPhone'), location = text('location')
+  const reason = text('reason'), recipient = text('recipientName')
+  if (!name && !phone && !location && !reason && !recipient) return null
+  return <div className="mt-2 space-y-1 rounded-lg bg-muted px-3 py-2 text-sm">
+    {name && <p>Shipper: <strong>{name}</strong></p>}
+    {phone && /^(?:\+84|0)[1-9]\d{8}$/.test(phone) && <p>Liên hệ: <a className="font-medium text-brand-dark underline" href={'tel:' + phone}>{phone}</a></p>}
+    {location && <p>Địa điểm: {location}</p>}
+    {recipient && <p>Người nhận: {recipient}</p>}
+    {reason && <p>Lý do: {reason}</p>}
+  </div>
+}
 const statusLabels: Partial<Record<ShipmentStatus, string>> = {
-  PICKED_UP: 'Đã lấy hàng', IN_TRANSIT: 'Đang vận chuyển', OUT_FOR_DELIVERY: 'Đang giao', DELIVERED: 'Đã giao',
+  WAITING_PICKUP: 'Chờ lấy hàng', PICKED_UP: 'Đã lấy hàng', IN_TRANSIT: 'Đang vận chuyển',
+  OUT_FOR_DELIVERY: 'Đang giao', DELIVERED: 'Đã giao', DELIVERY_FAILED: 'Giao không thành công',
+  REDELIVERY: 'Đã duyệt giao lại', RETURNING: 'Đang hoàn hàng', RETURNED: 'Đã hoàn hàng',
+  NEEDS_ATTENTION: 'Cần xác minh', CANCELLED: 'Đã hủy',
+}
+const statusDescriptions: Partial<Record<ShipmentStatus, string>> = {
+  WAITING_PICKUP: 'Đơn hàng đang chờ đơn vị vận chuyển lấy hàng.',
+  PICKED_UP: 'Đơn vị vận chuyển đã nhận kiện hàng.',
+  IN_TRANSIT: 'Kiện hàng đang trong quá trình vận chuyển.',
+  OUT_FOR_DELIVERY: 'Shipper đang giao kiện hàng đến người nhận.',
+  DELIVERED: 'Kiện hàng đã được giao thành công.',
+  DELIVERY_FAILED: 'Lần giao hàng này chưa thành công.',
+  REDELIVERY: 'Đơn hàng đã được duyệt giao lại.',
+  RETURNING: 'Kiện hàng đang được hoàn về người gửi.',
+  RETURNED: 'Kiện hàng đã được hoàn về người gửi.',
+  NEEDS_ATTENTION: 'Đơn hàng cần được xác minh thêm.',
+  CANCELLED: 'Đơn hàng đã bị hủy.',
 }
 const shipmentPath = (id: string) => '/shipments/' + encodeURIComponent(id)
 const keyFor = (scope: string, id: string) => ['tracking-cod', scope, id] as const
+const steps: Array<{ status: ShipmentStatus; label: string }> = [
+  { status: 'WAITING_PICKUP', label: 'Chờ lấy hàng' },
+  { status: 'PICKED_UP', label: 'Đã lấy hàng' },
+  { status: 'IN_TRANSIT', label: 'Vận chuyển' },
+  { status: 'OUT_FOR_DELIVERY', label: 'Đang giao' },
+  { status: 'DELIVERED', label: 'Đã giao' },
+]
 
-export function TrackingPanel({ id, scope, demo }: { id: string; scope: string; demo: boolean }) {
+function TrackingProgress({ status }: { status: ShipmentStatus | null }) {
+  const current = steps.findIndex(step => step.status === status)
+  if (current < 0) return null
+  return <ol aria-label="Tiến trình vận chuyển" className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+    {steps.map((step, index) => {
+      const reached = index <= current
+      return <li key={step.status} aria-current={index === current ? 'step' : undefined}
+        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${reached ? 'border-brand-dark/30 bg-accent text-accent-foreground' : 'border-border bg-muted text-muted-foreground'}`}>
+        <span className={`flex size-5 shrink-0 items-center justify-center rounded-full ${reached ? 'bg-brand-dark text-white' : 'bg-card text-muted-foreground'}`}>
+          {index < current ? <Check size={13} aria-hidden="true" /> : index + 1}
+        </span>
+        {step.label}
+      </li>
+    })}
+  </ol>
+}
+
+export function TrackingPanel({ id, scope }: { id: string; scope: string; demo?: boolean; carrier?: string; previewMode?: boolean }) {
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
   const path = shipmentPath(id) + '/tracking'
   const key = keyFor(scope, id)
-  const summary = useQuery({ queryKey: [...key, 'summary'], queryFn: ({ signal }) => apiClient.request<TrackingSummary>(path, { signal }) })
+  const summary = useQuery({ queryKey: [...key, 'summary'], queryFn: ({ signal }) => apiClient.request<TrackingSummary>(path, { signal }),
+    refetchInterval: 5000 })
+  const lastStatus = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!summary.data) return
+    const version = `${summary.data.shipmentStatus}:${summary.data.statusUpdatedAt}`
+    if (lastStatus.current && lastStatus.current !== version) {
+      void queryClient.invalidateQueries({ queryKey: ['shop-shipments', scope] })
+    }
+    lastStatus.current = version
+  }, [summary.data, queryClient, scope])
   const events = useQuery({ queryKey: [...key, 'events', page], queryFn: ({ signal }) =>
-    apiClient.request<{ items: TrackingEvent[]; total: number; pageSize: number }>(path + '/events?page=' + page, { signal }) })
-  const refresh = useMutation({
-    mutationFn: () => apiClient.request<TrackingSummary>(path + '/refresh', { method: 'POST' }),
-    onSuccess: async () => {
-      setPage(1)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: key }),
-        queryClient.invalidateQueries({ queryKey: ['shop-shipments', scope] }),
-      ])
-    },
-  })
-
+    apiClient.request<{ items: TrackingEvent[]; total: number; pageSize: number }>(path + '/events?page=' + page, { signal }),
+    refetchInterval: 5000 })
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       {summary.data?.shipmentStatus && <ShipmentStatusBadge status={summary.data.shipmentStatus} />}
-      <Button variant="outline" loading={refresh.isPending} onClick={() => refresh.mutate()}>
-        {(demo || summary.data?.syncStatus === 'DEMO') ? 'Mô phỏng cập nhật tiếp theo' : 'Làm mới trạng thái'}
-      </Button>
     </div>
-    {demo && <p className="text-sm text-muted-foreground">Sự kiện mô phỏng được lưu trong lịch sử vận đơn. COD có bản cập nhật riêng sau bước giao hàng.</p>}
+    <TrackingProgress status={summary.data?.shipmentStatus ?? null} />
+    {summary.data?.lastError && <Alert title="Thông tin đồng bộ" tone="warning">{summary.data.lastError}</Alert>}
     {(summary.isError || events.isError) && <Alert title="Không tải được dữ liệu theo dõi" tone="error" />}
-    {refresh.isError && <Alert title="Chưa lấy được cập nhật từ hãng" tone="warning">VietGo giữ trạng thái gần nhất đã lưu.</Alert>}
-    {events.isPending ? <Spinner /> : events.data && <TrackingTimeline events={events.data.items.map(item => ({
+    {events.isPending ? <Spinner /> : events.data && (events.data.items.length === 0
+      ? <p className="text-sm text-muted-foreground">Chưa có cập nhật hành trình.</p>
+      : <TrackingTimeline events={events.data.items.map(item => ({
       id: item.id, title: item.normalizedStatus ? statusLabels[item.normalizedStatus] ?? item.normalizedStatus : item.carrierStatus,
-      time: item.eventTime ? formatTime(item.eventTime) : 'Hãng chưa cung cấp thời điểm sự kiện',
-      detail: item.description ?? undefined, source: demo ? 'Mô phỏng' : undefined,
-    }))} />}
+      time: item.eventTime ? formatTime(item.eventTime) : `Tiếp nhận ${formatTime(item.receivedAt)}`,
+      detail: (item.carrierStatus !== 'MANUAL' ? item.description : null) ?? (item.normalizedStatus ? statusDescriptions[item.normalizedStatus] : undefined),
+      extra: <EventDetails details={item.details} />,
+    }))} />)}
     {events.data && events.data.total > events.data.pageSize && <Pagination page={page}
       totalPages={Math.ceil(events.data.total / events.data.pageSize)} onPageChange={setPage} />}
   </div>
@@ -89,6 +145,6 @@ function TrackingWorkspace({ scope }: { scope: string }) {
       {choices.data?.total === 0 && <p>Chưa có vận đơn. <Link to="/app/tao-van-don" className="underline">Tạo vận đơn</Link></p>}
     </Card>
     {id && <Card>
-      <TrackingPanel key={id} id={id} scope={scope} demo={Boolean(selected?.carrierTrackingCode?.startsWith('DEMO-'))} /></Card>}
+      <TrackingPanel key={id} id={id} scope={scope} carrier={selected?.carrier} demo={Boolean(selected?.carrierTrackingCode?.startsWith('DEMO-'))} /></Card>}
   </div>
 }
