@@ -16,6 +16,7 @@ export function readEnvironment(values: { VITE_API_BASE_URL?: string; VITE_GHN_S
 }
 
 export const env = readEnvironment({
-  VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+  VITE_API_BASE_URL: import.meta.env.VITE_USE_SAME_ORIGIN_API === 'true'
+    ? window.location.origin + '/api/v1' : import.meta.env.VITE_API_BASE_URL,
   VITE_GHN_SANDBOX_BOOKING_ENABLED: import.meta.env.VITE_GHN_SANDBOX_BOOKING_ENABLED,
 })

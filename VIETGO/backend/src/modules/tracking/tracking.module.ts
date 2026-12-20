@@ -8,6 +8,8 @@ import { dbId, ShipmentIdDto, validateShipmentDto } from '../shipments/presentat
 import { TrackingService } from './tracking.service.js';
 import { CodService } from './cod.service.js';
 import { TrackingControlService } from './tracking-control.service.js';
+import { TrackingPollingService } from './tracking-polling.service.js';
+import { TrackingReviewController } from './tracking-review.controller.js';
 
 @Roles('USER')
 @Controller('shipments/:shipmentId')
@@ -66,6 +68,6 @@ class TrackingControlController {
   }
 }
 
-@Module({ imports: [CarrierIntegrationModule], controllers: [TrackingController, TrackingControlController],
-  providers: [TrackingService, TrackingControlService, CodService] })
+@Module({ imports: [CarrierIntegrationModule], controllers: [TrackingController, TrackingControlController, TrackingReviewController],
+  providers: [TrackingService, TrackingControlService, CodService, TrackingPollingService] })
 export class TrackingModule {}

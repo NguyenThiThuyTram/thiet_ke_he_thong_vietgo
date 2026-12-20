@@ -7,7 +7,7 @@ import { assertOwnedByUser } from '../../common/utils/ownership.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { GhnAdapter } from '../../integrations/carriers/ghn/ghn.adapter.js';
 import { GhtkAdapter } from '../../integrations/carriers/ghtk/ghtk.adapter.js';
-import { canUpdateStatus, mapGhnStatus } from './tracking-status.js';
+import { canUpdateStatus, isGhtkInformational, mapGhnStatus, mapGhtkStatus } from './tracking-status.js';
 import { trackingDetails } from './tracking-details.js';
 
 type TrackingShipment = Shipments & {
@@ -101,9 +101,14 @@ export class TrackingService {
       let updatedAt = current.status_updated_at;
       let needsReview = false;
       for (const event of result.events) {
-        const normalized = carrier?.carrier_code === 'GHN' ? mapGhnStatus(event.rawStatus) : null;
+        const normalized = carrier?.carrier_code === 'GHN' ? mapGhnStatus(event.rawStatus)
+          : carrier?.carrier_code === 'GHTK' ? mapGhtkStatus(event.rawStatus) : null;
+        const informational = carrier?.carrier_code === 'GHTK' && isGhtkInformational(event.rawStatus);
         const eventTime = event.eventTime ? new Date(event.eventTime) : null;
         const validTime = eventTime && Number.isFinite(eventTime.getTime()) ? eventTime : null;
+        const reviewReason = informational ? null : !normalized ? 'UNKNOWN_STATUS'
+          : normalized === status ? null : validTime && updatedAt && validTime < updatedAt ? 'STALE_EVENT'
+          : !canUpdateStatus(status, normalized) ? 'INVALID_TRANSITION' : null;
         const fingerprint = createHash('sha256').update(JSON.stringify([
           carrier?.carrier_code, shipment.carrier_tracking_code,
           event.carrierEventId ?? event.rawStatus, event.carrierEventId ? null : validTime?.toISOString() ?? null,
@@ -120,12 +125,17 @@ export class TrackingService {
             shipment_id: id, carrier_event_id: event.carrierEventId, event_fingerprint: fingerprint,
             carrier_status: event.rawStatus.slice(0, 100), normalized_status: normalized,
             description: event.description, event_time: validTime,
+            review_reason: reviewReason,
             ...(Object.keys(details).length ? { details } : {}),
           } });
-        } else if (Object.keys(details).length && !existing.details) {
-          await tx.trackingEvents.update({ where: { tracking_event_id: existing.tracking_event_id }, data: { details } });
+        } else if ((Object.keys(details).length && !existing.details) || (reviewReason && !existing.review_reason)) {
+          await tx.trackingEvents.update({ where: { tracking_event_id: existing.tracking_event_id }, data: {
+            ...(Object.keys(details).length && !existing.details ? { details } : {}),
+            ...(reviewReason && !existing.review_reason ? { review_reason: reviewReason } : {}),
+          } });
         }
-        if (!normalized) { needsReview = true; continue; }
+        if (reviewReason) { needsReview = true; continue; }
+        if (!normalized) continue;
         if (normalized === status) continue;
         if ((validTime && updatedAt && validTime < updatedAt) || !canUpdateStatus(status, normalized)) {
           needsReview = true;
