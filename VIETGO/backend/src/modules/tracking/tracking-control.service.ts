@@ -8,6 +8,22 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { canUpdateStatus, nextStatuses, trackingStatuses } from './tracking-status.js';
 import { trackingDetails } from './tracking-details.js';
 
+const manualCodFields = {
+  cod_amount: true, cod_source: true, cod_data_status: true, cod_status: true,
+  booking_status: true, user_id: true,
+  relation_rate_id_carrier_id: { select: { relation_quote_attempt_id_carrier_id: { select: { is_mock: true } } } },
+} as const;
+
+function canEditDemoCod(row: {
+  cod_amount: bigint;
+  cod_source: string | null;
+  booking_status: string;
+  relation_rate_id_carrier_id: { relation_quote_attempt_id_carrier_id: { is_mock: boolean } };
+}) {
+  return row.booking_status === 'SUCCESS' && row.cod_amount > 0n && row.cod_source === 'DEMO'
+    && row.relation_rate_id_carrier_id.relation_quote_attempt_id_carrier_id.is_mock;
+}
+
 @Injectable()
 export class TrackingControlService {
   constructor(
@@ -63,13 +79,45 @@ export class TrackingControlService {
     const where = { user_id: BigInt(user.id), booking_status: 'SUCCESS' };
     const [total, rows] = await this.db.$transaction([
       this.db.shipments.count({ where }),
-      this.db.shipments.findMany({ where, select: { shipment_id: true, vietgo_tracking_code: true, shipment_status: true },
+      this.db.shipments.findMany({ where, select: { shipment_id: true, vietgo_tracking_code: true, shipment_status: true, ...manualCodFields },
         orderBy: { shipment_id: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
     ], { isolationLevel: 'RepeatableRead' });
     return { items: rows.map(row => ({
       id: row.shipment_id.toString(), code: row.vietgo_tracking_code, status: row.shipment_status,
       transitions: nextStatuses(row.shipment_status),
+      demoCodStatus: canEditDemoCod(row)
+        ? row.cod_data_status === 'AVAILABLE' ? row.cod_status : row.cod_data_status
+        : null,
     })), total, page, pageSize };
+  }
+
+  async updateDemoCod(user: AuthenticatedUser, id: bigint, status: unknown) {
+    this.checkEnabled();
+    if (status !== 'PENDING' && status !== 'COLLECTED' && status !== 'NOT_COLLECTED') {
+      throw new ApiException(400, 'VALIDATION_ERROR', 'Trạng thái COD mô phỏng không hợp lệ');
+    }
+
+    return this.db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT shipment_id FROM shipments WHERE shipment_id = ${id} FOR UPDATE`;
+      const row = await tx.shipments.findUnique({ where: { shipment_id: id }, select: manualCodFields });
+      if (!row) throw new ApiException(404, 'NOT_FOUND', 'Không tìm thấy vận đơn');
+      assertOwnedByUser(user, row.user_id);
+      if (!canEditDemoCod(row)) {
+        throw new ApiException(403, 'FORBIDDEN', 'Chỉ cập nhật COD cho vận đơn mô phỏng có yêu cầu thu hộ');
+      }
+
+      const pending = status === 'PENDING';
+      await tx.shipments.update({
+        where: { shipment_id: id },
+        data: {
+          cod_data_status: pending ? 'PENDING' : 'AVAILABLE',
+          cod_status: pending ? null : status,
+          cod_carrier_status: pending ? null : 'DEMO_' + status,
+          cod_updated_at: pending ? null : new Date(),
+        },
+      });
+      return { shipmentId: id.toString(), demoCodStatus: status };
+    });
   }
 
   async update(user: AuthenticatedUser, id: bigint, status: unknown, details?: unknown) {

@@ -39,6 +39,13 @@ class TrackingController {
     return this.control.update(user, dbId(params.shipmentId, 'shipmentId'), status, details);
   }
 
+  @Post('tracking/manual-cod-status')
+  @HttpCode(200)
+  updateDemoCod(@CurrentUser() user: AuthenticatedUser, @Param(validateShipmentDto(ShipmentIdDto)) params: ShipmentIdDto,
+    @Body('status') status: unknown) {
+    return this.control.updateDemoCod(user, dbId(params.shipmentId, 'shipmentId'), status);
+  }
+
   @Get('cod')
   getCod(@CurrentUser() user: AuthenticatedUser, @Param(validateShipmentDto(ShipmentIdDto)) params: ShipmentIdDto) {
     return this.cod.get(user, dbId(params.shipmentId, 'shipmentId'));

@@ -8,7 +8,7 @@ import { useSession } from '@/features/auth/session'
 import { apiClient } from '@/services/api-client'
 import { TrackingPanel } from '@/features/tracking/TrackingPage'
 
-type ControlShipment = { id: string; code: string; status: ShipmentStatus | null; transitions: ShipmentStatus[] }
+type ControlShipment = { id: string; code: string; status: ShipmentStatus | null; transitions: ShipmentStatus[]; demoCodStatus: string | null }
 type ControlList = { items: ControlShipment[]; total: number; page: number; pageSize: number }
 const labels: Record<ShipmentStatus, string> = {
   WAITING_PICKUP: 'Chờ lấy hàng', PICKED_UP: 'Đã lấy hàng', IN_TRANSIT: 'Đang vận chuyển',
@@ -30,6 +30,60 @@ const fieldLabels: Record<DetailKey, string> = {
 function requiredField(status: ShipmentStatus, field: DetailKey) {
   return (status === 'OUT_FOR_DELIVERY' && (field === 'courierName' || field === 'courierPhone'))
     || (field === 'reason' && ['DELIVERY_FAILED', 'RETURNING', 'NEEDS_ATTENTION', 'CANCELLED'].includes(status))
+}
+
+const demoCodOptions = [
+  ['PENDING', 'Chưa có thông tin xác nhận thu hộ'],
+  ['NOT_COLLECTED', 'Chưa thu hộ'],
+  ['COLLECTED', 'Đã thu hộ'],
+] as const;
+
+function DemoCodControl({ id, scope, current }: { id: string; scope: string; current: string }) {
+  const client = useQueryClient()
+  const [status, setStatus] = useState('')
+  const update = useMutation({
+    mutationFn: (value: string) => apiClient.request<{ shipmentId: string; demoCodStatus: string }>('/shipments/' + encodeURIComponent(id) + '/tracking/manual-cod-status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: value }),
+    }),
+    onSuccess: async ({ shipmentId, demoCodStatus }) => {
+      client.setQueriesData<ControlList>({ queryKey: ['tracking-control', scope, 'shipments'] }, list => list && ({
+        ...list,
+        items: list.items.map(row => row.id === shipmentId ? { ...row, demoCodStatus } : row),
+      }))
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['tracking-control', scope, 'shipments'] }),
+        client.invalidateQueries({ queryKey: ['tracking-cod', scope] }),
+        client.invalidateQueries({ queryKey: ['shop-shipments', scope] }),
+      ])
+      setStatus('')
+    },
+  })
+  const currentLabel = demoCodOptions.find(([value]) => value === current)?.[1]
+    ?? (current === 'ERROR' ? 'Lỗi truy xuất' : current === 'UNSUPPORTED' ? 'Hãng chưa hỗ trợ' : 'Chưa xác định')
+
+  return <form className="space-y-3 rounded-xl border border-border p-4" onSubmit={event => {
+    event.preventDefault()
+    if (status && !update.isPending) update.mutate(status)
+  }}>
+    <h2 className="font-semibold">Cập nhật COD</h2>
+    <p className="text-sm text-muted-foreground">Trạng thái hiện tại: <strong>{currentLabel}</strong></p>
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="min-w-0 flex-1 space-y-2">
+        <Label htmlFor="control-cod-status">Trạng thái COD mới</Label>
+        <Select id="control-cod-status" value={status} disabled={update.isPending} onChange={event => {
+          setStatus(event.target.value)
+          update.reset()
+        }}>
+          <option value="">Chọn trạng thái</option>
+          {demoCodOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </Select>
+      </div>
+      <Button type="submit" loading={update.isPending} disabled={!status}>Lưu trạng thái COD</Button>
+    </div>
+    {update.isError && <Alert title="Không cập nhật được COD mô phỏng" tone="error" />}
+    {update.isSuccess && <p role="status" className="text-sm text-muted-foreground">Đã lưu trạng thái COD mô phỏng.</p>}
+    <a className="text-sm font-medium text-brand-dark underline" href={'/app/cod?shipmentId=' + encodeURIComponent(id)}>Mở thông tin COD</a>
+  </form>
 }
 
 export function TrackingControlPage() {
@@ -131,7 +185,8 @@ export function TrackingControlPage() {
         {update.isError && <Alert title="Không cập nhật được trạng thái" tone="warning" />}
         {update.isSuccess && <Alert title="Đã cập nhật trạng thái và lưu thời gian vào lịch sử vận chuyển." />}
         <a className="text-sm font-medium text-brand-dark underline" href={'/app/van-don/' + encodeURIComponent(id)}>Mở chi tiết trên web chính</a>
-        <TrackingPanel key={id} id={id} scope={scope} demo={false} previewMode />
+        {selected.demoCodStatus != null && <DemoCodControl key={'cod:' + id} id={id} scope={scope} current={selected.demoCodStatus} />}
+        <TrackingPanel key={'tracking:' + id} id={id} scope={scope} demo={false} previewMode />
       </>}
     </Card>}
   </div>
