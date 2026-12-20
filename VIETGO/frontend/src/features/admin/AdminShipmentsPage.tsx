@@ -5,7 +5,8 @@ import { validDbId } from '../complaints/submission'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { PageHeader } from '@/components/common/PageHeader'
-import { AddressDisplay, BookingStatusBadge, ShipmentStatusBadge } from '@/components/domain'
+import { BookingStatusBadge, StatusMark } from '../complaints/status'
+import { AddressDisplay, ShipmentStatusBadge } from '@/components/domain'
 import { Alert, Badge, Button, Card, DataTable, Input, Select, Textarea } from '@/components/ui'
 import { FeatureBoundary, Field, LoadState, ResultPagination, type FeatureProps, type FeatureScope } from '../complaints/feature-ui'
 import { errorText, formatDate, formatInteger, queryPolicy } from '../complaints/feature-utils'
@@ -50,7 +51,7 @@ function ShipmentList({ scope, search }: { scope: FeatureScope; search: string }
         return <button key={code} type="button" aria-pressed={value('bookingStatus') === code} onClick={() => update('bookingStatus', code)}
           className="flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-card p-4 text-left hover:border-brand-dark focus-visible:ring-2 aria-pressed:border-brand-dark aria-pressed:bg-accent aria-pressed:text-brand-dark">
           <span className="grid gap-1 text-sm font-medium">{label}<strong className="text-2xl tabular-nums">{count?.toLocaleString('vi-VN') ?? '—'}</strong></span>
-          <Icon className="size-5 shrink-0 text-brand-dark" />
+          {code ? <StatusMark status={code} dotOnly /> : <Icon className="size-5 shrink-0 text-brand-dark" />}
         </button>
       })}
     </nav>

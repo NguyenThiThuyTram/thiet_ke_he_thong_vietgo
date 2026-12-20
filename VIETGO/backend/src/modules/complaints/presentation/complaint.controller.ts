@@ -45,7 +45,9 @@ export class ComplaintController {
   @Roles('USER', 'ADMIN')
   @Reflect.metadata('design:paramtypes', [Object, String])
   async detail(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string) {
-    return complaintDetailDto(await this.complaints.detail(dbId(id, 'complaintId'), user));
+    const detail = await this.complaints.detail(dbId(id, 'complaintId'), user);
+    const dto = complaintDetailDto(detail);
+    return user.role === 'ADMIN' ? { ...dto, apiForwarding: this.complaints.apiForwarding(detail) } : dto;
   }
 
   @Post(':complaintId/updates')

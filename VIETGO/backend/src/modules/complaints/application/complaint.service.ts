@@ -6,7 +6,7 @@ import type { AuthenticatedUser } from '../../../common/guards/jwt-auth.guard.js
 import { assertOwnedByUser } from '../../../common/utils/ownership.js';
 import { canTransitionComplaintStatus } from '../domain/complaint-status.policy.js';
 import type { AdminComplaintAction, ComplaintCategory, ComplaintStatus } from '../domain/complaint.types.js';
-import { ComplaintRepository, historySelect } from '../infrastructure/complaint.repository.js';
+import { ComplaintRepository, historySelect, type ForwardingTicket } from '../infrastructure/complaint.repository.js';
 
 const defaultSubjects: Record<ComplaintCategory, string> = {
   DELAYED: 'Giao hàng chậm', LOST: 'Thất lạc hàng hóa', DAMAGED: 'Hư hỏng hàng hóa', OTHER: 'Khiếu nại vận chuyển',
@@ -38,7 +38,7 @@ export const complaintGateway = Symbol('GHN_TICKET_GATEWAY');
 export class ComplaintService {
   constructor(
     @Inject(ComplaintRepository) private readonly repository: ComplaintRepository,
-    @Optional() @Inject(complaintGateway) private readonly gateway?: Pick<CarrierSupportGateway, 'submitGHNTicket'>,
+    @Optional() @Inject(complaintGateway) private readonly gateway?: Pick<CarrierSupportGateway, 'submitGHNTicket'> & { readonly ticketPermissionVerified: boolean },
   ) {}
 
   async create(user: AuthenticatedUser, idempotencyKey: string, input: {
@@ -179,21 +179,39 @@ export class ComplaintService {
     }));
   }
 
+  apiForwarding(ticket: Omit<ForwardingTicket, 'last_forwarded_at'>) {
+    const shipment = ticket.relation_shipment_id;
+    const quote = shipment.relation_rate_id_carrier_id.relation_quote_attempt_id_carrier_id;
+    const code = shipment.carrier_tracking_code?.trim();
+    const reasons: string[] = [];
+    if (quote.relation_carrier_id.carrier_code !== 'GHN' || ticket.forwarding_method !== 'GHN_API') {
+      return { available: false, reasons: ['Chỉ hỗ trợ API cho vận đơn GHN.'] };
+    }
+    if (!this.gateway?.ticketPermissionVerified) reasons.push('Chưa kết nối hoặc chưa xác minh quyền GHN Ticket API.');
+    if (quote.is_mock || /DEMO/i.test(shipment.vietgo_tracking_code) || /^(DEMO|TEST)[-_]/i.test(code ?? '')) {
+      reasons.push('Không gửi vận đơn mô phỏng đến GHN.');
+    } else if (shipment.booking_status !== 'SUCCESS' || !code || code.length > 32 || /\s/.test(code)) {
+      reasons.push('Cần vận đơn tạo thành công có mã GHN hợp lệ.');
+    }
+    if (ticket.status !== 'IN_REVIEW') reasons.push('Chỉ chuyển khi đang xem xét.');
+    if (!['NOT_SENT', 'FAILED'].includes(ticket.forwarding_status) || ticket.carrier_ticket_id) {
+      reasons.push(ticket.forwarding_status === 'UNKNOWN' ? 'Cần xác minh lần chuyển trước.' : 'Đã gửi hoặc đang chuyển tiếp.');
+    }
+    if ([...ticket.description].length > 2000) reasons.push('Mô tả vượt giới hạn 2.000 ký tự của GHN.');
+    return { available: reasons.length === 0, reasons };
+  }
+
   async forward(complaintId: bigint, adminId: bigint) {
     const gateway = this.gateway;
     const claim = requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx, ticket) => {
       if (ticket.forwarding_status === 'PENDING') {
         throw new ApiException(409, 'FORWARDING_ALREADY_IN_PROGRESS', 'Đang chuyển tiếp');
       }
-      if (!gateway || ticket.forwarding_method !== 'GHN_API' || ticket.status !== 'IN_REVIEW'
-        || !['NOT_SENT', 'FAILED'].includes(ticket.forwarding_status)) {
-        throw new ApiException(422, 'FORWARDING_NOT_ALLOWED', 'Chưa có quyền GHN Ticket API hoặc ticket không thể chuyển tiếp');
+      const eligibility = this.apiForwarding(ticket);
+      const code = ticket.relation_shipment_id.carrier_tracking_code?.trim();
+      if (!gateway || !eligibility.available || !code) {
+        throw new ApiException(422, 'FORWARDING_NOT_ALLOWED', eligibility.reasons.join(' '));
       }
-      const shipment = await tx.shipments.findUniqueOrThrow({
-        where: { shipment_id: ticket.shipment_id }, select: { carrier_tracking_code: true },
-      });
-      const code = shipment.carrier_tracking_code?.trim();
-      if (!code) throw new ApiException(422, 'FORWARDING_NOT_ALLOWED', 'Thiếu mã vận đơn GHN');
       const now = new Date();
       await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: {
         forwarding_status: 'PENDING', updated_at: now,

@@ -1,3 +1,4 @@
+import { StatusMark } from '../complaints/status'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -25,14 +26,17 @@ function reference(issue: IntegrationIssue) {
   const id = issue.referenceId
   if (!id) return 'Chưa có tham chiếu'
   const label = references[issue.operation] + ' #' + id
+  if (issue.operation === 'COMPLAINT' && validDbId(id)) {
+    return <Link className="font-semibold text-brand-dark underline" to={'/admin/khieu-nai/' + id}>{label}</Link>
+  }
   return (issue.operation === 'BOOKING' || issue.operation === 'TRACKING') && validDbId(id)
     ? <Link className="font-semibold text-brand-dark underline" to={'/admin/van-don/' + id}>{label}</Link> : label
 }
 
 function issueType(code: string) {
-  if (code === 'BOOKING_UNKNOWN') return <Badge tone="warning">Chưa xác định</Badge>
-  if (code === 'CARRIER_TIMEOUT') return <Badge tone="warning">Hết thời gian chờ</Badge>
-  return <Badge tone="error">Lỗi tích hợp</Badge>
+  if (code === 'BOOKING_UNKNOWN') return <StatusMark status="UNKNOWN" label="Chưa xác định" />
+  if (code === 'CARRIER_TIMEOUT') return <StatusMark status="UNKNOWN" label="Hết thời gian chờ" />
+  return <StatusMark status="FAILED" label="Lỗi tích hợp" />
 }
 
 export function AdminIntegrationPage(props: FeatureProps = {}) {

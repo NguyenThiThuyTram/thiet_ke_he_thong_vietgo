@@ -1,21 +1,25 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { SessionContext } from '@/features/auth/session'
+import { routes } from '@/routes/router'
+import { createMemoryRouter, RouterProvider, MemoryRouter, Routes, Route } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/services/api-client'
 import userEvent from '@testing-library/user-event'
+import { adminComplaints } from './complaint-shops'
 import { AdminShipmentsPage } from './AdminShipmentsPage'
 import { demoComplaints } from '../complaints/demo'
 import { AdminComplaintsPage } from './AdminComplaintsPage'
+import { AdminIntegrationPage } from './AdminIntegrationPage'
 import { AdminDashboardPage } from './AdminDashboardPage'
 import { adminService, validateVerification } from './service'
 
 const configuration = vi.hoisted(() => ({ apiBaseUrl: 'http://localhost:3000/api/v1' }))
 vi.mock('@/config/env', () => ({ env: configuration }))
 const session = { userId: '-13', sessionKey: 'admin-test' }
-function mount(element: ReactElement) {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{element}</MemoryRouter></QueryClientProvider>)
+function mount(element: ReactElement, path = '/') {
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[path]}>{element}</MemoryRouter></QueryClientProvider>)
 }
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -30,8 +34,8 @@ it('renders API dashboard KPIs, distinguishes zero and missing data, and display
   expect(within(metrics).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
     '/admin/van-don', '/admin/van-don?bookingStatus=PENDING', '/admin/van-don?bookingStatus=UNKNOWN', '/admin/tich-hop?type=ERROR',
   ])
-  expect(screen.getByRole('link', { name: /Chờ CSKH tiếp nhận/ })).toHaveAttribute('href', '/admin/khieu-nai?status=OPEN')
-  expect(screen.getByRole('link', { name: /Chờ hãng phản hồi/ })).toHaveAttribute('href', '/admin/khieu-nai?status=WAITING_CARRIER')
+  expect(screen.getByRole('link', { name: /Mới tiếp nhận/ })).toHaveAttribute('href', '/admin/khieu-nai?status=OPEN')
+  expect(screen.getByRole('link', { name: /Chờ hãng vận chuyển/ })).toHaveAttribute('href', '/admin/khieu-nai?status=WAITING_CARRIER')
   expect(request).toHaveBeenCalledWith('/admin/dashboard', expect.anything())
 })
 
@@ -82,9 +86,11 @@ it.each(['FAILED', 'UNKNOWN', 'SENT'] as const)('limits GHTK manual actions afte
   detail.ticket.forwardingStatus = forwardingStatus
   vi.spyOn(apiClient, 'request').mockImplementation(async path => path === '/complaints/81'
     ? detail as never : { items: [detail.ticket], page: 1, pageSize: 20, total: 1 } as never)
-  mount(<AdminComplaintsPage session={session} />)
-  await userEvent.click(await screen.findByText('VG-C-81'))
-  expect(await screen.findByRole('link', { name: '41' })).toHaveAttribute('href', '/admin/van-don/41')
+  mount(<Routes><Route path="/" element={<AdminComplaintsPage session={session} />} />
+    <Route path="/admin/khieu-nai/:complaintId" element={<AdminComplaintsPage session={session} />} /></Routes>)
+  expect(await screen.findByText('VG-C-81')).toBeVisible()
+  await userEvent.click(screen.getByRole('link', { name: /Xử lý/ }))
+  expect(await screen.findByRole('link', { name: detail.ticket.vietgoTrackingCode ?? '41' })).toHaveAttribute('href', '/admin/van-don/41')
   expect(screen.queryByText(/Chưa xác minh quyền GHN/)).not.toBeInTheDocument()
   if (forwardingStatus === 'SENT') {
     expect(screen.queryByLabelText('Thao tác')).not.toBeInTheDocument()
@@ -97,3 +103,151 @@ it.each(['FAILED', 'UNKNOWN', 'SENT'] as const)('limits GHTK manual actions afte
     expect(screen.getByRole('button', { name: forwardingStatus === 'UNKNOWN' ? 'Lưu xác minh' : 'Lưu chuyển tiếp' })).toBeDisabled()
   }
 })
+
+it('searches every page by Shop name or exact owner id and rejects incomplete results', async () => {
+  const request = vi.spyOn(apiClient, 'request').mockImplementation(async path => {
+    if (path.startsWith('/admin/complaints')) {
+      const page = Number(new URL(path, 'http://test').searchParams.get('page'))
+      return { page, total: 2, pageSize: 1, items: [{ id: String(page), shipmentId: String(page), code: 'VG-C-' + page, subject: page === 1 ? 'Đồ gỗ' : 'Hỏng', vietgoTrackingCode: 'SKU-' + page }] } as never
+    }
+    const second = path.includes('/2')
+    return { ownerUserId: second ? '21' : '2', ownerName: second ? 'Đồ gỗ' : 'Shop A' } as never
+  })
+  const search = (term: string) => adminComplaints(1, undefined, '', term, new AbortController().signal)
+  expect((await search('do go')).items.map(row => row.id)).toEqual(['2'])
+  expect((await search('#2')).items.map(row => row.id)).toEqual(['1'])
+  const combined = (q: string, page = 1) => adminComplaints(page, 'OPEN', q, '', new AbortController().signal)
+  expect(await combined('  ĐO   GO ')).toMatchObject({ total: 2, items: [{ id: '1' }] })
+  expect(await combined('do go', 2)).toMatchObject({ total: 2, items: [{ id: '2' }] })
+  for (const q of ['hong', 'vg-c-2', 'sku-2', '#21', '21']) {
+    expect((await combined(q)).items.map(row => row.id)).toEqual(['2'])
+  }
+  expect(await adminComplaints(1, 'OPEN', 'hong', '#2', new AbortController().signal)).toMatchObject({ total: 0 })
+  request.mockResolvedValueOnce({ pageSize: 1, items: [{ id: '1', shipmentId: '1' }], total: 1 })
+    .mockRejectedValueOnce(new Error('missing owner'))
+  await expect(search('test')).rejects.toThrow('missing owner')
+})
+
+it('links incident references to their own domain and distinguishes errors from timeouts and uncertainty', async () => {
+  const items = ['CARRIER_ERROR', 'CARRIER_TIMEOUT', 'BOOKING_UNKNOWN'].map((code, index) => ({
+    code, operation: index === 0 ? 'COMPLAINT' : 'BOOKING', referenceId: String(index + 1),
+    occurredAt: '2026-12-01T00:00:00Z', carrier: 'GHN', message: 'Fixture',
+  }))
+  vi.spyOn(apiClient, 'request').mockResolvedValue({ items, page: 1, pageSize: 20, total: 3, timeoutCount: 1, errorCount: 1 })
+  mount(<AdminIntegrationPage session={session} />)
+  const table = within(await screen.findByRole('table'))
+  expect(table.getByRole('link', { name: 'Khiếu nại #1' })).toHaveAttribute('href', '/admin/khieu-nai/1')
+  expect(table.getByRole('link', { name: 'Vận đơn #2' })).toHaveAttribute('href', '/admin/van-don/2')
+  expect(table.getByText('Lỗi tích hợp')).toHaveStyle({ color: '#B91C1C' })
+  expect(table.getByText('Hết thời gian chờ')).toHaveStyle({ color: '#92400E' })
+  expect(table.getByText('Chưa xác định')).toHaveStyle({ color: '#92400E' })
+})
+
+it('requires a reason before confirming rejection after a carrier response', async () => {
+  const detail = demoComplaints.detail('83')
+  const forwarded = detail.history.find(item => item.eventType === 'FORWARDED_MANUAL')!
+  detail.history.push({ ...forwarded, id: 'response', eventType: 'CARRIER_RESPONSE', actorType: 'CARRIER',
+    occurredAt: forwarded.occurredAt, toStatus: null, message: 'TEST' })
+  vi.spyOn(apiClient, 'request').mockImplementation(async path => path === '/complaints/83' ? detail as never : {} as never)
+  mount(<Routes><Route path="/admin/khieu-nai/:complaintId" element={<AdminComplaintsPage session={session} />} /></Routes>, '/admin/khieu-nai/83')
+  // The fixture uses the same detail route as a direct Admin link.
+  await userEvent.click(await screen.findByRole('button', { name: 'Ghi nhận từ chối' }))
+  const confirm = screen.getByRole('button', { name: 'Xác nhận thao tác' })
+  expect(confirm).toBeDisabled()
+  await userEvent.type(screen.getByLabelText('Nội dung hoặc căn cứ xử lý'), 'Chưa đủ căn cứ')
+  expect(confirm).toBeEnabled()
+})
+
+function mountAdminRoute(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const user = { id: '3', role: 'ADMIN' as const, fullName: 'Admin', email: 'test@example.invalid', phone: null }
+  const auth = { session: { user, expiresAt: Date.now() + 60000, accessToken: 'fixture' }, loading: false, login: vi.fn(), logout: vi.fn() }
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <SessionContext.Provider value={auth}><RouterProvider router={router} /></SessionContext.Provider>
+  </QueryClientProvider>)
+  return router
+}
+
+it('opens a complaint through the actual protected Admin router and retains the combined filter', async () => {
+  const user = userEvent.setup()
+  const detail = demoComplaints.detail('81')
+  detail.ticket.id = '2'
+  vi.spyOn(apiClient, 'request').mockImplementation(async path => {
+    if (path === '/complaints/2') return detail as never
+    if (path.startsWith('/admin/complaints?')) return { items: [detail.ticket], page: 1, pageSize: 20, total: 1 } as never
+    return { ownerName: 'Thử nghiệm', ownerUserId: '2', carrier: 'GHTK' } as never
+  })
+  const router = mountAdminRoute('/admin/khieu-nai?status=OPEN&page=3')
+  const form = await screen.findByRole('search')
+  await user.type(within(form).getByRole('searchbox'), '#2{Enter}')
+  expect(router.state.location.search).toBe('?status=OPEN&q=%232')
+  await user.click(await screen.findByRole('link', { name: /Xử lý/ }))
+  expect(await screen.findByRole('region', { name: 'Chi tiết khiếu nại' })).toBeVisible()
+  expect(router.state.location.pathname).toBe('/admin/khieu-nai/2')
+  await user.click(screen.getByRole('link', { name: 'Quay lại danh sách khiếu nại' }))
+  expect(await screen.findByRole('searchbox')).toHaveValue('#2')
+  await user.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }))
+  expect(router.state.location.search).toBe('')
+})
+
+it.each([[404, 'Không tìm thấy khiếu nại'], [403, 'Bạn không có quyền xem khiếu nại này']] as const)(
+  'distinguishes HTTP %s on a direct detail URL from a missing route', async (status, message) => {
+    vi.spyOn(apiClient, 'request').mockRejectedValue(new ApiError('http', 'fixture', status))
+    mountAdminRoute('/admin/khieu-nai/2')
+    expect(await screen.findByText(message)).toBeVisible()
+    expect(screen.queryByText('Không tìm thấy trang')).not.toBeInTheDocument()
+  })
+
+it.each(['unavailable', 'legacy', 'PENDING', 'UNKNOWN', 'SENT', 'FAILED', 'NOT_SENT'] as const)(
+  'uses Admin GET eligibility and prevents duplicate API forwarding for %s', async state => {
+    const detail = demoComplaints.detail('81')
+    const available = state === 'NOT_SENT' || state === 'FAILED'
+    detail.ticket.status = state === 'SENT' ? 'WAITING_CARRIER' : 'IN_REVIEW'
+    detail.ticket.forwardingMethod = 'GHN_API'
+    detail.ticket.forwardingStatus = state === 'unavailable' || state === 'legacy' ? 'NOT_SENT' : state
+    if (state !== 'legacy') detail.apiForwarding = { available, reasons: available ? [] : ['TEST gateway unavailable'] }
+    let finish!: () => void
+    const pending = new Promise<void>(resolve => { finish = resolve })
+    let submitted = false
+    const request = vi.spyOn(apiClient, 'request').mockImplementation(async path => {
+      if (path === '/admin/complaints/81/forward') {
+        await pending
+        submitted = true
+        return { ...detail.ticket, forwardingStatus: 'UNKNOWN' } as never
+      }
+      if (path === '/complaints/81') return (submitted ? { ...detail, ticket: { ...detail.ticket, forwardingStatus: 'UNKNOWN' },
+        apiForwarding: { available: false, reasons: ['TEST verify'] } } : detail) as never
+      return { ownerName: 'TEST', ownerUserId: '2', carrier: 'GHN' } as never
+    })
+    mountAdminRoute('/admin/khieu-nai/81')
+    const button = await screen.findByRole('button', { name: 'Chuyển tiếp qua GHN API' })
+    if (!available) {
+      expect(button).toBeDisabled()
+      if (state === 'unavailable') expect(screen.getByText('TEST gateway unavailable')).toBeVisible()
+      if (state === 'legacy') expect(screen.getByText(/Máy chủ chưa cung cấp/)).toBeVisible()
+      if (state === 'UNKNOWN') expect(screen.getByRole('button', { name: 'Lưu xác minh' })).toBeDisabled()
+      return
+    }
+    await waitFor(() => expect(button).toBeEnabled())
+    const modal = HTMLDialogElement.prototype
+    const polyfill = !('showModal' in modal)
+    if (polyfill) {
+      Object.defineProperty(modal, 'showModal', { configurable: true, value(this: HTMLDialogElement) { this.open = true } })
+      Object.defineProperty(modal, 'close', { configurable: true, value(this: HTMLDialogElement) { this.open = false } })
+    }
+    try {
+      const sends = () => request.mock.calls.filter(([path]) => path.endsWith('/forward'))
+      await userEvent.click(button)
+      expect(sends()).toHaveLength(0)
+      await userEvent.dblClick(screen.getByRole('button', { name: 'Xác nhận gửi GHN' }))
+      expect(button).toBeDisabled()
+      expect(screen.getByLabelText('Kết quả chuyển tiếp')).toBeDisabled()
+      finish()
+      expect(await screen.findByText('TEST verify')).toBeVisible()
+      expect(button).toBeDisabled()
+      expect(sends()).toEqual([['/admin/complaints/81/forward', { method: 'POST' }]])
+    } finally {
+      finish()
+      if (polyfill) { Reflect.deleteProperty(modal, 'showModal'); Reflect.deleteProperty(modal, 'close') }
+    }
+  })

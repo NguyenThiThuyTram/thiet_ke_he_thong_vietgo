@@ -7,6 +7,8 @@ import { AccountPage, AuthPage, ProtectedPortal } from '@/features/auth/AuthPage
 import { AdminComplaintsPage } from '@/features/admin/AdminComplaintsPage'
 import { AdminIntegrationPage } from '@/features/admin/AdminIntegrationPage'
 import { AdminShipmentsPage } from '@/features/admin/AdminShipmentsPage'
+import { CreateComplaintPage } from '@/features/complaints/CreateComplaintPage'
+import { ShopComplaintDetail } from '@/features/complaints/ShopComplaintDetail'
 import { ComplaintsPage } from '@/features/complaints/ComplaintsPage'
 import { CreateShipmentPage, ShipmentBrowser } from '@/features/shipments/ShipmentRoutes'
 import { TrackingPage } from '@/features/tracking/TrackingPage'
@@ -31,6 +33,8 @@ export const routes = [
     { path: 'cod', element: <TrackingPage cod key="cod"/> },
     { path: 'repeatbox', element: <RepeatBoxPage/> },
     { path: 'khieu-nai', element: <OperationsPage page={ComplaintsPage}/> },
+    { path: 'khieu-nai/tao-moi', element: <OperationsPage page={CreateComplaintPage}/> },
+    { path: 'khieu-nai/:complaintId', element: <OperationsPage page={ShopComplaintDetail}/> },
     { path: 'cai-dat', element: <AccountPage/> },
     { path: '*', element: <NotFoundPage/> },
   ]},
@@ -39,7 +43,7 @@ export const routes = [
     { path: 'van-don', element: <OperationsPage page={AdminShipmentsPage}/> },
     { path: 'van-don/:shipmentId', element: <OperationsPage page={AdminShipmentsPage}/> },
     { path: 'tich-hop', element: <OperationsPage page={AdminIntegrationPage}/> },
-    { path: 'khieu-nai', element: <OperationsPage page={AdminComplaintsPage}/> },
+    { id: 'admin-complaints', path: 'khieu-nai/:complaintId?', element: <OperationsPage page={AdminComplaintsPage}/> },
     { path: '*', element: <NotFoundPage/> },
   ]},
 ]

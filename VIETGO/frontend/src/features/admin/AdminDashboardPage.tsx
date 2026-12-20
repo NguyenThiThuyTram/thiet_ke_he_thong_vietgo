@@ -1,3 +1,4 @@
+import { StatusBar, StatusMark } from '../complaints/status'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, ArrowUpRight, CircleHelp, Clock3, Headphones, RefreshCw, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -32,12 +33,12 @@ function Dashboard({ scope }: { scope: FeatureScope }) {
         <Card className="space-y-5">
           <h2 className="flex items-center gap-2 font-bold"><Truck size={19} className="text-brand-dark" />Booking cần theo dõi</h2>
           {[
-            { label: 'Đang xử lý', status: 'PENDING', value: data.pendingBookingCount, color: 'bg-brand-dark' },
-            { label: 'Chưa xác định', status: 'UNKNOWN', value: data.unknownBookingCount, color: 'bg-warning-foreground' },
+            { label: 'Đang xử lý', status: 'PENDING' as const, value: data.pendingBookingCount },
+            { label: 'Chưa xác định', status: 'UNKNOWN' as const, value: data.unknownBookingCount },
           ].map(item => <Link key={item.status} to={'/admin/van-don?bookingStatus=' + item.status} className="block rounded-lg p-2 text-sm hover:bg-muted focus-visible:ring-2">
-            <span className="flex items-center gap-2">{item.label}<strong className="ml-auto">{displayCount(item.value)}</strong><ArrowUpRight size={16} /></span>
+            <span className="flex items-center gap-2"><StatusMark status={item.status} label={item.label} /><strong className="ml-auto">{displayCount(item.value)}</strong><ArrowUpRight size={16} /></span>
             {Number.isFinite(item.value) && data.shipmentCount > 0 && <span role="progressbar" aria-label={item.label} aria-valuemin={0} aria-valuenow={item.value} aria-valuemax={data.shipmentCount} className="mt-3 block h-2 overflow-hidden rounded-full bg-muted">
-              <span className={'block h-full rounded-full ' + item.color} style={{ width: (item.value / data.shipmentCount * 100) + '%' }} />
+              <StatusBar status={item.status} percent={item.value / data.shipmentCount * 100} />
             </span>}
           </Link>)}
           <p className="text-xs text-muted-foreground">{data.unknownBookingCount > 0 ? 'Ưu tiên xác minh booking chưa có kết quả trước khi xử lý tiếp.' : 'Tỷ lệ được tính trên tổng số vận đơn.'}</p>
@@ -45,11 +46,11 @@ function Dashboard({ scope }: { scope: FeatureScope }) {
         <Card className="space-y-3">
           <h2 className="flex items-center gap-2 font-bold"><Headphones size={19} className="text-brand-dark" />Khiếu nại cần theo dõi</h2>
           {[
-            { status: 'OPEN', label: 'Chờ CSKH tiếp nhận', count: data.openComplaintCount },
-            { status: 'IN_REVIEW', label: 'Đang xem xét', count: data.reviewComplaintCount },
-            { status: 'WAITING_CARRIER', label: 'Chờ hãng phản hồi', count: data.waitingCarrierCount },
+            { status: 'OPEN' as const, label: 'Mới tiếp nhận', count: data.openComplaintCount },
+            { status: 'IN_REVIEW' as const, label: 'Đang xem xét', count: data.reviewComplaintCount },
+            { status: 'WAITING_CARRIER' as const, label: 'Chờ hãng vận chuyển', count: data.waitingCarrierCount },
           ].map(item => <Link key={item.status} to={'/admin/khieu-nai?status=' + item.status} className="flex items-center gap-2 rounded-lg bg-muted/60 p-3 text-sm hover:bg-accent focus-visible:ring-2">
-            {item.label}<strong className="ml-auto text-brand-dark">{displayCount(item.count)}</strong><ArrowUpRight size={16} />
+            <StatusMark status={item.status} label={item.label} /><strong className="ml-auto text-brand-dark">{displayCount(item.count)}</strong><ArrowUpRight size={16} />
           </Link>)}
         </Card>
       </section>

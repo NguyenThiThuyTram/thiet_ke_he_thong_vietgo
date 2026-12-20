@@ -84,7 +84,7 @@ try {
   process.env.VITE_API_BASE_URL = application.base;
   // A labelled delivered GHN fixture, independent of the UNKNOWN booking under verification.
   await application.db.shipmentStatuses.create({ data: { status_code: 'DELIVERED', status_name: 'Đã giao', is_final: true } });
-  if (process.env.UC06_CAPTURE !== 'final') await application.db.shipments.update({ where: { shipment_id: -12n }, data: {
+  if (!['final', 'tablet'].includes(process.env.UC06_CAPTURE)) await application.db.shipments.update({ where: { shipment_id: -12n }, data: {
     user_id: -11n, booking_status: 'SUCCESS', shipment_status: 'DELIVERED', carrier_tracking_code: 'TEST-GHN-12',
   } });
   const resolveFrontend = createRequire(join(frontendRoot, 'package.json'));
@@ -103,6 +103,7 @@ try {
   cdp = await devtools();
   const { send } = cdp;
   await send('Page.enable');
+  cdp.on('Page.javascriptDialogOpening', () => void send('Page.handleJavaScriptDialog', { accept: true }));
   await send('Network.enable');
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
   const phase = process.env.UC06_CAPTURE;
@@ -134,15 +135,19 @@ try {
       return true;
     }, label));
   };
-  const chooseTicket = (code) => waitFor(`ticket ${code}`, () => read((value) => {
-    const row = [...document.querySelectorAll('main section[aria-label="Danh sách khiếu nại"] button')].find((button) => button.textContent.includes(value));
-    if (!row) return false;
-    row.click();
+  const chooseTicket = (id) => waitFor('ticket ' + id, () => read(value => {
+    const link = [...document.querySelectorAll('main a')].find(a => a.pathname.endsWith('/khieu-nai/' + value));
+    if (!link) return false;
+    link.click();
     return true;
-  }, code));
+  }, String(id)));
   async function fill(label, value) {
+    if (label === 'Thao tác') return click({
+      ASSIGN: 'Phân công ADMIN', START_REVIEW: 'Tiếp nhận / tiếp tục xử lý',
+      REQUEST_INFORMATION: 'Yêu cầu bổ sung', MARK_RESOLVED: 'Đánh dấu đã giải quyết', CLOSE: 'Đóng khiếu nại',
+    }[value]);
     await waitFor(`field: ${label}`, () => read((name, content) => {
-      const control = [...document.querySelectorAll('label')].find((item) => item.textContent.trim() === name)?.control;
+      const control = [...document.querySelectorAll('input[aria-label]')].find(i => i.ariaLabel === name) ?? [...document.querySelectorAll('label')].find((item) => item.textContent.trim() === name)?.control;
       if (!control || control.disabled) return false;
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value').set.call(control, content);
       control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
@@ -172,7 +177,7 @@ try {
   const stage = async (name, run) => { await run(); passed++; console.log(`PASS ${name}`); };
 
   async function capture(name, mobile = false) {
-    if (!['before', 'after'].includes(phase)) return;
+    if (!['before', 'after', 'refine'].includes(phase)) return;
     const dir = join(dirname(fileURLToPath(import.meta.url)), '../acceptance', phase);
     await mkdir(dir, { recursive: true });
     await send('Emulation.setDeviceMetricsOverride', { width: mobile ? 390 : 1440, height: mobile ? 844 : 930, mobile, deviceScaleFactor: 1 });
@@ -182,18 +187,29 @@ try {
     const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { ...cssContentSize, scale: 1 } });
     await writeFile(join(dir, name + '.png'), Buffer.from(data, 'base64'));
     console.log('Capture', name, cssContentSize.width, cssContentSize.height);
-    if (phase === 'after') assert.ok(cssContentSize.width <= (mobile ? 390 : 1440));
+    if (phase !== 'before') assert.ok(cssContentSize.width <= (mobile ? 390 : 1440));
     await send('Emulation.clearDeviceMetricsOverride');
   }
-  if (phase === 'final') {
+  if (phase === 'final' || phase === 'tablet') {
     const { finalAcceptance } = await import('./final-acceptance.mjs');
     await finalAcceptance({ application, open, send, waitFor, read, waitText, waitDetail, fill, chooseTicket, stage });
   } else {
+  const pdf = '%PDF-1.4\nxref\n0 1\n0000000000 65535 f\nstartxref\n9\n%%EOF\n';
+  async function attach(name) {
+    await read((contents, filename) => {
+      const input = document.querySelector('main input[type=file]');
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([contents], filename, { type: 'application/pdf' }));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, pdf, name);
+  }
   let ticket;
   await stage('USER creates, loses the response, then replays the same key after page reload', async () => {
     await open('shipment', '-11', application.owner, 'Tạo khiếu nại');
     await read(() => document.querySelector('a[href="/app/khieu-nai?shipmentId=-12"]').click());
     await waitText('Mô tả khiếu nại');
+    await capture('create');
     let dropped = false;
     const errors = [];
     cdp.on('Fetch.requestPaused', ({ request, requestId, responseStatusCode }) => {
@@ -212,17 +228,23 @@ try {
     assert.equal(errors.length, 0);
     ticket = await application.db.complaintTickets.findFirstOrThrow({ where: { description } });
     assert.equal(ticket.shipment_id, -12n);
+    await read(() => { document.body.dataset.beforeReload = 'yes'; });
     await send('Page.reload');
+    await waitFor('fresh form', () => read(() => !document.body.dataset.beforeReload && !!document.querySelector('main input[type=file]')));
     await waitText('Có lần gửi cần đối chiếu');
     await fill('Mô tả khiếu nại', description);
+    await attach('phieu-gui-test.pdf');
+    await waitText('1/5 tệp');
+    await capture('selected');
     await click('Gửi khiếu nại');
     await waitText('Đã lưu khiếu nại');
+    assert.match(await read(() => document.querySelector('main [role=status]').innerText), /Đã tải lên: phieu-gui-test.pdf/);
     assert.ok(responses.some((item) => item.url === `${application.base}/complaints` && item.status === 200));
     assert.equal(await application.db.complaintTickets.count({ where: { description } }), 1);
     assert.equal(await application.db.complaintHistory.count({ where: { complaint_id: ticket.complaint_id, event_type: 'CREATED' } }), 1);
   });
 
-  const pdf = '%PDF-1.4\nxref\n0 1\n0000000000 65535 f\nstartxref\n9\n%%EOF\n';
+
   let evidence;
   await stage('USER uploads and downloads the original bytes through authenticated HTTP and private storage', async () => {
     await waitFor('evidence upload field', () => read((contents) => {
@@ -244,7 +266,8 @@ try {
 
   await stage('another USER sees no ticket and is denied evidence and ADMIN routes', async () => {
     await open('shop', '-12', application.stranger, 'Khiếu nại');
-    await waitText('Không có khiếu nại');
+    await waitText('Bạn chưa có khiếu nại nào');
+    await capture('empty');
     const denied = await read(async (url, token) => (await fetch(url, { headers: { Authorization: `Bearer ${token}` } })).status,
       `${application.base}/complaints/${ticket.complaint_id}/evidence/${evidence.evidence_id}`, application.stranger);
     assert.equal(denied, 404);
@@ -254,7 +277,30 @@ try {
 
   await stage('ADMIN accepts and requests information, then USER supplements with history', async () => {
     await open('complaints', '-13', application.admin, 'Quản lý khiếu nại');
-    await chooseTicket(ticket.complaint_code);
+    await waitText('complaint-track-12');
+    await capture('admin-list');
+    await fill('Tìm khiếu nại hoặc Shop', '#-11');
+    await read(() => document.querySelector('main form[role=search]').requestSubmit());
+    await waitFor('Shop filter', () => read(() =>
+      new URLSearchParams(location.search).get('q') === '#-11' &&
+      new URLSearchParams(document.querySelector('main tbody a')?.search).get('q') === '#-11'));
+    await waitText('complaint-track-12');
+    await capture('admin-filter');
+    await chooseTicket(ticket.complaint_id);
+    await waitDetail('Nội dung khiếu nại');
+    await read(() => { document.body.dataset.beforeReload = 'yes'; });
+    await send('Page.reload');
+    await waitFor('fresh detail', () => read(() => !document.body.dataset.beforeReload));
+    await waitDetail('Nội dung khiếu nại');
+    await waitFor('filtered back link', () => read(() => {
+      const back = document.querySelector('main a[href="/admin/khieu-nai?q=%23-11"]');
+      if (!back || document.readyState !== 'complete') return false;
+      back.click();
+      return true;
+    }));
+    await waitText('complaint-track-12');
+    assert.equal(await read(() => location.search), '?q=%23-11');
+    await chooseTicket(ticket.complaint_id);
     await fill('Thao tác', 'ASSIGN');
     await click('Xác nhận thao tác');
     await waitDetail('Phân công CSKH');
@@ -267,10 +313,15 @@ try {
     await click('Xác nhận thao tác');
     await waitText('Cần bổ sung thông tin vận đơn');
     await open('shop', '-11', application.owner, 'Khiếu nại');
-    await chooseTicket(ticket.complaint_code);
+    await waitText('complaint-track-12');
+    await capture('shop-list');
+    await chooseTicket(ticket.complaint_id);
     await waitDetail('Cần bổ sung thông tin vận đơn');
     await capture('shop');
     await capture('shop-mobile', true);
+    await attach('bo-sung-test.pdf');
+    await click('Tải chứng từ lên');
+    await waitText('bo-sung-test.pdf');
     await fill('Nội dung bổ sung', 'Bổ sung E2E từ người gửi');
     await click('Gửi bổ sung');
     await waitText('Đã ghi nhận nội dung bổ sung');
@@ -280,10 +331,12 @@ try {
 
   await stage('ADMIN records verified carrier evidence, resolves and closes the ticket', async () => {
     await open('complaints', '-13', application.admin, 'Quản lý khiếu nại');
-    await chooseTicket(ticket.complaint_code);
+    await chooseTicket(ticket.complaint_id);
     await fill('Thao tác', 'START_REVIEW');
     await click('Xác nhận thao tác');
     await waitText('Ghi nhận chuyển tiếp thủ công');
+    await waitText('Chưa kết nối hoặc chưa xác minh quyền GHN Ticket API.');
+    assert.equal(await read(() => document.querySelector('button[aria-describedby="ghn-availability"]')?.disabled), true);
     await capture('admin');
     await capture('admin-mobile', true);
     await fill('Kết quả chuyển tiếp', 'SENT');
@@ -293,12 +346,13 @@ try {
     await read(() => document.querySelector('main input[type=checkbox]').click());
     await click('Lưu chuyển tiếp');
     await waitText('Kênh thực tế: Kênh chứng cứ E2E');
-    assert.equal(await read(() => !!document.querySelector('option[value=MARK_RESOLVED]')), false);
+    assert.equal(await read(() => [...document.querySelectorAll('main button')].some(el => el.textContent.includes('Đánh dấu đã giải quyết'))), false);
     await fill('Nguồn xác minh', 'Nguồn hãng xác minh E2E');
     await fill('Thời điểm phản hồi (giờ Việt Nam)', localTime());
     await fill('Nội dung phản hồi đã xác minh', 'Hãng xác nhận kết quả E2E');
     await click('Lưu phản hồi hãng');
     await waitText('Hãng xác nhận kết quả E2E');
+    await capture('forwarded');
     await fill('Thao tác', 'MARK_RESOLVED');
     await fill('Nội dung hoặc căn cứ xử lý', 'Đã đối chiếu phản hồi có căn cứ');
     await click('Xác nhận thao tác');
@@ -312,9 +366,10 @@ try {
     assert.equal(closed.status, 'CLOSED');
     assert.ok(closed.resolved_at && closed.closed_at);
     await open('shop', '-11', application.owner, 'Khiếu nại');
-    await chooseTicket(ticket.complaint_code);
+    await chooseTicket(ticket.complaint_id);
     await waitDetail('Đã đóng');
     await waitDetail('Đã đối chiếu phản hồi có căn cứ');
+    await capture('closed');
   });
 
   await stage('ADMIN dashboard, shipments and integration monitoring read real database totals', async () => {

@@ -162,6 +162,12 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     const actions = `/admin/complaints/${complaintId}/actions`;
     const updates = `/admin/complaints/${complaintId}/carrier-updates`;
     const path = `/admin/complaints/${complaintId}`;
+    const detail = '/complaints/' + complaintId;
+    const { apiForwarding } = await (await request(detail, admin)).json();
+    assert.equal(apiForwarding.available, false);
+    assert.match(apiForwarding.reasons.join(' '), /GHN Ticket API/);
+    assert.equal((await (await request(detail, owner)).json()).apiForwarding, undefined);
+    assert.equal((await request(path + '/forward', owner, {})).status, 403);
     assert.equal((await request(path + '/forward', admin, {})).status, 422);
     const manual = { outcome: 'SENT', channel: 'TEST fixture', reference: 'TEST-1', message: 'TEST confirmed', contactedAt: new Date().toISOString() };
     const sends = await Promise.all([1, 2].map(() => request(path + '/manual-forward', admin, manual)));
@@ -221,7 +227,7 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
 
   await t.test('TEST gateway fixture: atomic claim, timeout, no UNKNOWN retry, rejection and verified acceptance', async () => {
     await db.shipments.update({ where: { shipment_id: -12n }, data: {
-      booking_status: 'SUCCESS', carrier_tracking_code: 'TEST-FIXTURE-GHN',
+      booking_status: 'SUCCESS', carrier_tracking_code: 'FIXTURE12',
     } });
     async function review(key: string) {
       const res = await request('/complaints', stranger, { ...payload, shipmentId: '-12' }, key);
@@ -236,9 +242,18 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     let signalStarted!: () => void, signalFinish!: () => void;
     const started = new Promise<void>(resolve => { signalStarted = resolve; });
     const finish = new Promise<void>(resolve => { signalFinish = resolve; });
-    const timeout = new ComplaintService(repository, { async submitGHNTicket() {
+    const timeout = new ComplaintService(repository, { ticketPermissionVerified: true, async submitGHNTicket() {
       calls++; signalStarted(); await finish; throw new Error('TEST timeout');
     } });
+    const ready = await repository.findDetailForAdmin(timeoutId);
+    assert.ok(ready);
+    assert.equal(timeout.apiForwarding(ready).available, true);
+    const shipment = ready.relation_shipment_id;
+    for (const code of [null, ' ', 'DEMO-GHN', 'X'.repeat(33)]) {
+      assert.equal(timeout.apiForwarding({ ...ready, relation_shipment_id: { ...shipment, carrier_tracking_code: code } }).available, false);
+    }
+    const unverified = new ComplaintService(repository, { ticketPermissionVerified: false, submitGHNTicket: async () => assert.fail('blocked') });
+    await assert.rejects(unverified.forward(timeoutId, -13n), { status: 422 });
     const pending = timeout.forward(timeoutId, -13n);
     await Promise.race([started, pending]);
     try {
@@ -252,7 +267,7 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     });
     assert.deepEqual([verifiedFailure.status, verifiedFailure.forwarding_status, calls], ['IN_REVIEW', 'FAILED', 1]);
     const id = await review('TEST-reject');
-    const service = new ComplaintService(repository, { async submitGHNTicket() {
+    const service = new ComplaintService(repository, { ticketPermissionVerified: true, async submitGHNTicket() {
       const sent = ++calls === 3;
       return { status: sent ? 'SENT' : 'FAILED', carrierTicketId: sent ? 'TEST-ID' : null,
         carrierReference: 'TEST-REF', rawStatus: null };

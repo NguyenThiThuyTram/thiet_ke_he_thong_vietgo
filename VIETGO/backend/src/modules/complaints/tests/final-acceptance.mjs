@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 // Only invoked by complaint.browser.mjs after the disposable DB and browser guards.
 export async function finalAcceptance({ application, open, send, waitFor, read, waitText, waitDetail, fill, chooseTicket, stage }) {
   const { db, owner, admin, base } = application;
-  const dir = new URL('../acceptance/final/', import.meta.url);
+  const dir = new URL(process.env.UC06_CAPTURE === 'tablet' ? '../acceptance/refine/tablet/' : '../acceptance/final/', import.meta.url);
   await mkdir(dir, { recursive: true });
   const tablet = () => send('Emulation.setDeviceMetricsOverride', { width: 820, height: 1180, mobile: true, deviceScaleFactor: 1 });
   async function capture(name) {
@@ -76,8 +76,10 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await waitText('Mô tả khiếu nại');
     await fill('Mô tả khiếu nại', 'TEST GHTK · đối chiếu giao hàng');
     await checkLabels();
+    if (process.env.UC06_CAPTURE === 'tablet') await capture('shop-create');
     await activate('Gửi khiếu nại');
     await waitText('Đã lưu khiếu nại');
+    await read(() => document.querySelector('main details summary').click());
     await waitDetail('Kênh hỗ trợ GHTK');
     await checkLabels();
     const ticket = await db.complaintTickets.findFirstOrThrow({ where: { shipment_id: -14n } });
@@ -85,10 +87,11 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     const path = '/admin/complaints/' + id;
     await open('complaints', '-13', admin, 'Quản lý khiếu nại');
     await tablet();
-    await chooseTicket(ticket.complaint_code);
+    await chooseTicket(ticket.complaint_id);
     await fill('Thao tác', 'START_REVIEW');
     await activate('Xác nhận thao tác');
     await waitText('Ghi nhận chuyển tiếp thủ công');
+    if (process.env.UC06_CAPTURE === 'tablet') await capture('admin-actions');
     await checkLabels();
     const log = outcome => ({ outcome, channel: 'GHTK TEST', contactedAt: new Date().toISOString(), message: 'TEST ' + outcome });
     const failed = log('FAILED');
@@ -101,7 +104,7 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await request(path + '/manual-forward', verified, 409);
     await open('complaints', '-13', admin, 'Quản lý khiếu nại');
     await tablet();
-    await chooseTicket(ticket.complaint_code);
+    await chooseTicket(ticket.complaint_id);
     await waitText('Ghi nhận phản hồi hãng');
     await checkLabels();
     await sleep(1100); // UI time has second precision, manual-forward retains milliseconds.
@@ -114,8 +117,14 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await fill('Nội dung hoặc căn cứ xử lý', 'TEST đối chiếu phản hồi');
     await activate('Xác nhận thao tác');
     await waitFor('dialog focus', () => read(() => !!document.activeElement.closest('dialog[open]')));
+    // Native Escape removes the open attribute before the asynchronous close event.
+    await read(() => {
+      document.querySelector('dialog[open]').addEventListener('close', () => {
+        requestAnimationFrame(() => { document.body.dataset.cancelled = 'yes'; });
+      }, { once: true });
+    });
     await key('Escape');
-    await waitFor('cancel', () => read(() => !document.querySelector('dialog[open]')));
+    await waitFor('cancel', () => read(() => document.body.dataset.cancelled && !document.querySelector('dialog[open]')));
     assert.equal(await read(() => document.activeElement.textContent.trim()), 'Xác nhận thao tác');
     await key('Enter');
     await activate('Xác nhận lưu');
@@ -123,7 +132,7 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await fill('Thao tác', 'CLOSE');
     await activate('Xác nhận thao tác');
     await activate('Xác nhận lưu');
-    await waitText('Ticket đã đóng');
+    await waitText('Khiếu nại đã đóng');
     const detail = await request('/complaints/' + id, undefined, 200, owner);
     assert.deepEqual([detail.ticket.status, detail.ticket.forwardingMethod, detail.ticket.forwardingStatus, detail.ticket.carrierTicketId],
       ['CLOSED', 'GHTK_MANUAL', 'SENT', null]);

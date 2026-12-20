@@ -5999,6 +5999,17 @@ components:
     ComplaintDetail:
       type: object
       properties:
+        apiForwarding:
+          description: Chỉ trả trong GET chi tiết của ADMIN. Kiểm tra lại khi POST forward.
+          type: object
+          required: [available, reasons]
+          properties:
+            available:
+              type: boolean
+            reasons:
+              type: array
+              items:
+                type: string
         ticket:
           $ref: '#/components/schemas/Complaint'
         history:

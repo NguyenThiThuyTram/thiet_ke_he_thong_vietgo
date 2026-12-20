@@ -2,15 +2,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/services/api-client'
 import { availableActions } from '../admin/complaint-actions'
+import { CreateComplaintPage } from './CreateComplaintPage'
+import { ShopComplaintDetail } from './ShopComplaintDetail'
 import { ComplaintsPage } from './ComplaintsPage'
 import { demoComplaints, demoPage, demoShipments } from './demo'
 import { complaintService } from './service'
 import { finishAttempt, reserveAttempt, validDbId, validateEvidence } from './submission'
-import type { ComplaintInput } from './types'
+import { selectFiles, uploadBatch } from './upload-batch'
+import { StatusMark } from './status'
+import type { ComplaintInput, Evidence } from './types'
 
 const configuration = vi.hoisted(() => ({ apiBaseUrl: 'http://localhost:3000/api/v1' }))
 vi.mock('@/config/env', () => ({ env: configuration }))
@@ -22,6 +26,16 @@ function mount(element: ReactElement, path = '/app/khieu-nai') {
   const wrapper = (child: ReactElement) => <QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>{child}</MemoryRouter></QueryClientProvider>
   const result = render(wrapper(element))
   return { ...result, replace: (child: ReactElement) => result.rerender(wrapper(child)) }
+}
+
+function mountRoutes(path: string) {
+  const router = createMemoryRouter([
+    { path: '/app/khieu-nai', element: <ComplaintsPage session={session} /> },
+    { path: '/app/khieu-nai/tao-moi', element: <CreateComplaintPage session={session} /> },
+    { path: '/app/khieu-nai/:complaintId', element: <ShopComplaintDetail session={session} /> },
+  ], { initialEntries: [path] })
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>)
+  return router
 }
 
 beforeEach(() => {
@@ -101,8 +115,8 @@ describe('Complaint service and submission', () => {
       throw new ApiError('http', 'fixture validation', 422)
     })
     const user = userEvent.setup()
-    mount(<ComplaintsPage session={session} />, '/app/khieu-nai?shipmentId=41')
-    await user.type(screen.getByLabelText('Mô tả khiếu nại'), 'Hàng giao quá hẹn')
+    mountRoutes('/app/khieu-nai?shipmentId=41')
+    await user.type(await screen.findByLabelText('Mô tả khiếu nại'), 'Hàng giao quá hẹn')
     await user.click(screen.getByRole('button', { name: 'Gửi khiếu nại' }))
     expect(await screen.findByText(/Chưa thể xác nhận tạo khiếu nại/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Gửi khiếu nại' }))
@@ -129,10 +143,157 @@ describe('Complaint service and submission', () => {
     expect(screen.getByText('Cần đăng nhập')).toBeVisible()
     expect(request).not.toHaveBeenCalled()
     view.replace(<ComplaintsPage session={session} />)
-    expect(await screen.findByText('Không có khiếu nại')).toBeVisible()
+    expect(await screen.findByText('Bạn chưa có khiếu nại nào')).toBeVisible()
     view.replace(<ComplaintsPage session={{ ...session, sessionKey: 'session-2' }} />)
     expect(await screen.findByText(/Phiên đã hết hạn/)).toBeVisible()
-    expect(screen.queryByText('Không có khiếu nại')).not.toBeInTheDocument()
+    expect(screen.queryByText('Bạn chưa có khiếu nại nào')).not.toBeInTheDocument()
     expect(request).toHaveBeenCalledTimes(2)
   })
+})
+
+describe('Shop complaint routes', () => {
+  beforeEach(() => {
+    // jsdom has no native modal API. Focus and Escape are checked separately in Edge.
+    const proto = HTMLDialogElement.prototype
+    if ('showModal' in proto) return
+    Object.defineProperty(proto, 'showModal', { configurable: true, value(this: HTMLDialogElement) { this.open = true } })
+    return () => { Reflect.deleteProperty(proto, 'showModal') }
+  })
+
+  it('retains the query, status and pagination across detail and back', async () => {
+    const user = userEvent.setup()
+    const detail = demoComplaints.detail('84')
+    const request = vi.spyOn(apiClient, 'request').mockImplementation(async path => {
+      if (path === '/complaints/84') return detail as never
+      return { items: [detail.ticket], total: 21, pageSize: 20, page: 2 } as never
+    })
+    const router = mountRoutes('/app/khieu-nai?q=hang&status=CLOSED&page=2')
+    await user.click(await screen.findByRole('link', { name: /Khác/ }))
+    expect(await screen.findByRole('heading', { name: 'Khác' })).toBeVisible()
+    expect(screen.queryByRole('search')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Tệp chứng từ')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Nội dung bổ sung')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/app/khieu-nai/84')
+    await user.click(screen.getByRole('link', { name: 'Quay lại khiếu nại' }))
+    expect(await screen.findByText('Trang 2 / 2')).toBeVisible()
+    expect(screen.getByRole('searchbox')).toHaveValue('hang')
+    expect(screen.getByLabelText('Trạng thái khiếu nại')).toHaveValue('CLOSED')
+    expect(request.mock.lastCall?.[0]).toBe('/complaints?page=2&pageSize=20&q=hang&status=CLOSED')
+  })
+
+  it('distinguishes a filtered result from an empty account and guards a dirty form', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(apiClient, 'request').mockResolvedValue({ items: [], page: 1, pageSize: 20, total: 0 })
+    const router = mountRoutes('/app/khieu-nai?q=missing')
+    await user.click(await screen.findByRole('button', { name: 'Xóa bộ lọc' }))
+    expect(await screen.findByText('Bạn chưa có khiếu nại nào')).toBeVisible()
+    expect(screen.queryByRole('search')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Tạo khiếu nại đầu tiên' }))
+    expect(router.state.location.pathname).toBe('/app/khieu-nai/tao-moi')
+    await user.type(screen.getByLabelText('Mô tả khiếu nại'), 'Hàng hỏng')
+    await user.click(screen.getByRole('link', { name: 'Hủy' }))
+    expect(await screen.findByText('Rời trang tạo khiếu nại?')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Hủy' }))
+    expect(screen.getByLabelText('Mô tả khiếu nại')).toHaveValue('Hàng hỏng')
+    await user.click(screen.getByRole('link', { name: 'Quay lại khiếu nại' }))
+    await user.click(await screen.findByRole('button', { name: 'Rời trang' }))
+    expect(await screen.findByText('Bạn chưa có khiếu nại nào')).toBeVisible()
+  })
+
+  it('locks the submit button until the same single creation completes', async () => {
+    const detail = demoComplaints.detail('81')
+    let complete!: (ticket: typeof detail.ticket) => void
+    const creation = new Promise<typeof detail.ticket>(resolve => { complete = resolve })
+    vi.spyOn(complaintService, 'shipments').mockResolvedValue(demoPage(demoShipments, 1, 10))
+    vi.spyOn(complaintService, 'detail').mockResolvedValue(detail)
+    const create = vi.spyOn(complaintService, 'create').mockReturnValue(creation)
+    const router = mountRoutes('/app/khieu-nai/tao-moi?shipmentId=41')
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Mô tả khiếu nại'), 'Hàng giao chậm')
+    const form = screen.getByLabelText('Mô tả khiếu nại').closest('form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(await screen.findByRole('button', { name: 'Đang gửi…' })).toBeDisabled()
+    expect(create).toHaveBeenCalledTimes(1)
+    complete(detail.ticket)
+    expect(await screen.findByText('Đã lưu khiếu nại')).toBeVisible()
+    expect(router.state.location.pathname).toBe('/app/khieu-nai/81')
+    expect(router.state.location.search).toBe('')
+  })
+
+  it('shows loading and retry on a failed detail without offering write actions', async () => {
+    const data = demoComplaints.detail('82')
+    vi.spyOn(complaintService, 'detail').mockRejectedValueOnce(new ApiError('http', 'denied', 403)).mockResolvedValueOnce(data)
+    mountRoutes('/app/khieu-nai/82')
+    expect(screen.getByText('Đang tải')).toBeVisible()
+    expect(await screen.findByText(/Bạn không có quyền/)).toBeVisible()
+    expect(screen.queryByLabelText('Tệp chứng từ')).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByLabelText('Nội dung bổ sung')).toBeVisible()
+    expect(screen.getByLabelText('Tệp chứng từ')).toBeVisible()
+  })
+
+  it('rejects a malformed direct link before requesting private data', () => {
+    const request = vi.spyOn(apiClient, 'request')
+    mountRoutes('/app/khieu-nai/invalid')
+    expect(screen.getByText('Mã khiếu nại không hợp lệ')).toBeVisible()
+    expect(request).not.toHaveBeenCalled()
+  })
+})
+
+const proof = (name: string) => new File(['pdf'], name + '.pdf', { type: 'application/pdf' })
+
+it('validates the attachment queue and skips a committed file after a lost response', async () => {
+  const files = Array.from({ length: 6 }, (_, i) => proof(String(i)))
+  const batch = selectFiles([], [files[0]!, ...files, new File(['x'], 'bad.exe')])
+  expect(batch.files).toHaveLength(5)
+  expect(batch.errors).toHaveLength(3)
+  const upload = vi.spyOn(complaintService, 'upload')
+  const result = await uploadBatch('81', [files[0]!], [{ fileName: '0.pdf', fileSizeBytes: '3' } as Evidence], vi.fn())
+  expect(upload).not.toHaveBeenCalled()
+  expect(result.sent).toEqual(['0.pdf'])
+})
+
+it('requires shipment and description and retries only failed uploads, never the ticket', async () => {
+  const detail = demoComplaints.detail('81')
+  detail.ticket.status = 'OPEN'
+  const user = userEvent.setup()
+  vi.spyOn(complaintService, 'shipments').mockResolvedValue(demoPage(demoShipments, 1, 10))
+  vi.spyOn(complaintService, 'detail').mockResolvedValue(detail)
+  const create = vi.spyOn(complaintService, 'create').mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(detail.ticket)
+  const upload = vi.spyOn(complaintService, 'upload').mockResolvedValueOnce({} as Evidence)
+    .mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({} as Evidence)
+  mountRoutes('/app/khieu-nai/tao-moi')
+  const submit = screen.getByRole('button', { name: 'Gửi khiếu nại' })
+  expect(submit).toBeDisabled()
+  await user.type(screen.getByLabelText('Mô tả khiếu nại'), 'Giao hàng chậm')
+  expect(submit).toBeDisabled()
+  await user.selectOptions(screen.getByLabelText('Vận đơn'), '41')
+  await user.upload(screen.getByLabelText('Chọn chứng từ'), [proof('a'), proof('b'), proof('c')])
+  await user.click(screen.getByLabelText('Xóa c.pdf'))
+  expect(screen.getByText('2/5 tệp')).toBeVisible()
+  await user.click(submit)
+  expect(await screen.findByText(/Chưa thể xác nhận tạo khiếu nại/)).toBeVisible()
+  expect(upload).not.toHaveBeenCalled()
+  await user.click(submit)
+  expect(await screen.findByText(/Chưa xác nhận tải lên b.pdf/)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Thử lại các tệp lỗi' }))
+  expect(await screen.findByText('Đã tải lên: a.pdf, b.pdf')).toBeVisible()
+  expect(upload.mock.calls.map(([id, file]) => [id, file.name])).toEqual([['81', 'a.pdf'], ['81', 'b.pdf'], ['81', 'b.pdf']])
+  expect(create).toHaveBeenCalledTimes(2)
+})
+
+it.each([
+  ['OPEN', '#DBEAFE', '#1D4ED8'], ['IN_REVIEW', '#E0E7FF', '#4338CA'],
+  ['WAITING_CUSTOMER', '#FEF3C7', '#92400E'], ['WAITING_CARRIER', '#FFEDD5', '#C2410C'],
+  ['RESOLVED', '#DCFCE7', '#15803D'], ['REJECTED', '#FEE2E2', '#B91C1C'],
+  ['CLOSED', '#E2E8F0', '#475569'], ['NOT_SENT', '#F1F5F9', '#475569'],
+  ['SENT', '#DCFCE7', '#15803D'], ['FAILED', '#FEE2E2', '#B91C1C'],
+  ['UNKNOWN', '#FEF3C7', '#92400E'], ['PENDING', '#DBEAFE', '#1D4ED8'],
+  ['SUCCESS', '#DCFCE7', '#15803D'],
+] as const)('matches the label and timeline dot palette for %s', (status, bg, fg) => {
+  render(<StatusMark status={status} label={status} />)
+  const badge = screen.getByText(status)
+  expect(badge).toHaveStyle({ backgroundColor: bg, color: fg })
+  expect(badge.firstElementChild).toHaveStyle({ backgroundColor: fg })
 })

@@ -2,6 +2,133 @@
 
 Nhánh `feat/complaints-admin` · OpenAPI v1.0.0. Phạm vi Backend gồm `complaints`, `admin` và `dashboard`. Phạm vi Frontend gồm `features/complaints` và `features/admin`.
 
+## Chuyển tiếp GHN từ trang Admin · cập nhật sau đợt sửa bộ lọc
+
+**PASS thực tế trên local, không gửi đến hãng.** Edge mở /admin/khieu-nai/2 với Admin. GET /api/v1/complaints/2 trả 200, RESOLVED, SENT, apiForwarding.available=false. Nút API bị khóa. Đây là trạng thái quan sát được ở lượt này, thay cho mốc OPEN bên dưới. Không POST vào dữ liệu DEMO. Không dùng SENT thủ công để xác nhận kết nối thật.
+
+**Cách sử dụng.** Trong Chi tiết khiếu nại GHN, mục Chuyển tiếp qua API hãng nằm cạnh phần thông tin chuyển tiếp, trước biểu mẫu thủ công. Khi đủ điều kiện, chọn Chuyển tiếp qua GHN API rồi xác nhận. Không tạo thêm endpoint. UI gọi POST /admin/complaints/{complaintId}/forward và đọc lại chi tiết kể cả khi lỗi. Không gửi qua cả hai kênh. GHTK vẫn dùng thủ công. Phản hồi hãng tiếp tục do CSKH ghi nhận có căn cứ qua carrier-updates.
+
+**Điều kiện phía máy chủ.** GET chi tiết của ADMIN có trường tùy chọn apiForwarding gồm available và reasons. USER không nhận trường này. Bản frontend gặp backend cũ sẽ khóa gửi. Cùng hàm kiểm tra được chạy lại dưới khóa bản ghi khi POST, endpoint yêu cầu ADMIN. Chỉ cho phép hãng GHN, GHN_API, IN_REVIEW, NOT_SENT hoặc FAILED, không có mã ticket đã lưu, booking SUCCESS có mã hãng không rỗng tối đa 32 ký tự, loại dữ liệu mock/DEMO, giới hạn mô tả 2.000 ký tự. Provider complaintGateway phải có submitGHNTicket và xác nhận ticketPermissionVerified=true sau khi xác minh quyền. Không suy ra quyền từ token hay việc báo giá thành công.
+
+- PENDING lưu trước khi gọi gateway, chặn yêu cầu đồng thời. Nếu tiến trình dừng cần đối soát thủ công, không tự gửi lại.
+- SENT có ID hợp lệ lưu mã hãng, thời gian, lịch sử và chuyển WAITING_CARRIER. FAILED trả 502 và lưu thất bại. Timeout hoặc thiếu ID xác nhận trả 202 UNKNOWN, chỉ xác minh kết quả trước khi cân nhắc gửi lại.
+- [GHN Create Ticket](https://developer.ghn.vn/en/docs/ticket/create) yêu cầu form với order_code thực thuộc shop, category và description. Tạo ticket không có bảo đảm idempotency phía hãng. [GHN Get Ticket](https://developer.ghn.vn/en/docs/ticket/detail) cần quyền Ticket và ticket_id thuộc tài khoản để đọc hội thoại công khai.
+
+**BLOCKED.** Cấu hình hiện có trỏ Sandbox nhưng truy vấn chỉ đọc không có đơn GHN thật tạo thành công hoặc mã ticket GHN để kiểm tra quyền. Không thử tạo, không dò ID. Chưa đăng ký adapter thật và chưa đồng bộ phản hồi. Cần đối soát đơn Sandbox, xác nhận quyền, sau đó triển khai và đăng ký provider thật, kiểm thử theo tài liệu và chỉ gửi khi được phê duyệt. Giữ nguyên 3 BLOCKED của ma trận trước.
+
+**PASS fixture.** PostgreSQL riêng và backend 43/43, gồm gateway kiểm thử, không có gateway, thiếu quyền, 403, mã không hợp lệ, chuyển đồng thời, mất phản hồi, xác minh, từ chối và thành công. Frontend Admin và Complaint 46/46, gồm xác nhận, khóa gửi trùng, backend cũ, trạng thái API và thủ công. Backend typecheck, frontend typecheck, lint và build đạt. Vite còn cảnh báo chunk trên 500 kB. Edge E2E 6/6 trên PostgreSQL tạm, 0 lỗi console và 0 ngoại lệ JS. Đã cập nhật selector bộ lọc chung, chờ link được cập nhật và xác minh nút GHN bị khóa trong khi tiếp tục được luồng thủ công. Các mục bên dưới mô tả những lần kiểm tra trước.
+
+**Tệp đợt này** trong VIETGO
+
+- backend/src/modules/complaints/ gồm application/complaint.service.ts, infrastructure/complaint.repository.ts, presentation/complaint.controller.ts, tests/complaint.application.test.ts, tests/complaint.integration.test.ts, tests/complaint.browser.mjs và HANDOVER.md.
+- frontend/src/features/ gồm admin/AdminComplaintsPage.tsx, admin/admin.test.tsx, complaints/service.ts và complaints/types.ts.
+- docs/D08-architecture-api/openapi.yaml bổ sung trường tùy chọn cho ComplaintDetail. Không thay đổi schema database hay cấu hình bí mật.
+
+## Mốc trước · Chi tiết Admin và tìm kiếm chung
+
+Đã mở [khiếu nại 2](http://127.0.0.1:5173/admin/khieu-nai/2) trên Edge với tài khoản Admin hiện có. Vận đơn VG-DEMO-UC06-002 của USER 2 đã có khiếu nại OPEN và một chứng từ từ trước lượt kiểm tra này. Dùng chính khiếu nại 2 để tiếp tục thực hành, không tạo lại theo kịch bản cũ bên dưới. Đối chiếu chỉ đọc trước và sau trên vietgo_demo cho cùng 9 vận đơn, 3 khiếu nại, 4 chứng từ, 18 sự kiện. Phiên bản dòng của cả ba khiếu nại giữ nguyên, ID 2 có xmin 1338.
+
+- Đối chiếu bằng matchRoutes cho thấy bản 6034da1 thiếu route con chi tiết, nên URL /admin/khieu-nai/2 khớp * và hiển thị trang 404. Bản local chưa commit đã có route và trả HTTP 200 trên tab mới trước khi sửa. Không tái hiện được lỗi trên tab mới nên chưa thể xác nhận bản frontend trong tab cũ. Nếu còn mở tab trước khi cập nhật router, tải lại bằng Ctrl+F5.
+- Trong frontend/src/routes/router.tsx, gom danh sách và chi tiết dưới cùng route con `khieu-nai/:complaintId?` của ProtectedPortal Admin. Trong frontend/src/features/admin/AdminComplaintsPage.tsx, phân biệt ID sai, HTTP 404 của khiếu nại và 403 với trang không khớp router. Giữ trang chi tiết độc lập, các thao tác và lịch sử.
+- [Danh sách](http://127.0.0.1:5173/admin/khieu-nai) có ô tìm chung, trạng thái và Xóa bộ lọc. Enter áp dụng từ khóa, đổi trạng thái áp dụng ngay và về trang 1. frontend/src/features/admin/complaint-shops.ts lọc trạng thái ở server, khi có từ khóa thì duyệt mọi trang, ghép chủ vận đơn, so khớp OR mã khiếu nại, mã vận đơn, tiêu đề, tên hoặc ID Shop, rồi phân trang. Chuẩn hóa dấu, hoa thường và khoảng trắng. Dùng [#2](http://127.0.0.1:5173/admin/khieu-nai?q=%232) để tìm theo ID, số trần còn được đối chiếu với văn bản. URL cũ có shop giữ điều kiện Shop riêng kết hợp q. Chi phí truy vấn tăng theo số vận đơn, không đổi API.
+- Edge local đã kiểm tra 3 ID 2, 1, -1, vào trực tiếp, Xử lý, reload, Back và Quay lại danh sách giữ bộ lọc. Đủ 7 trạng thái kết hợp tìm kiếm, xóa lọc, Dashboard OPEN, chiều rộng 390/820/1440 px. Trên desktop cả ba ô cao 40 px. Không có tham chiếu COMPLAINT trên trang Integration local khi kiểm tra, đã xác minh liên kết bằng fixture frontend.
+- frontend/src/features/admin/admin.test.tsx dùng routes thật với phiên giả lập, kiểm tra cả 403/404 và tìm kiếm nhiều trang. Admin và foundation đạt 16/16. Lint, typecheck và build đạt. Vite cảnh báo chunk lớn hơn 500 kB.
+- Ảnh thực tế đã che thông tin riêng tư nằm ngoài Git trong `%USERPROFILE%\Documents\VietGo-UC06-DEMO\Minh-chung-Admin`, gồm `admin-list.png` và `admin-detail-2.png`. Kịch bản Edge cũ trong backend còn tham chiếu ô Shop và nút Tìm kiếm đã bỏ. Không sửa backend trong lượt này. Ba BLOCKED GHN giữ nguyên. Các mục sau phản ánh mốc trước khi có khiếu nại 2.
+
+## UC-06 · Hoàn thiện giao diện và dữ liệu thực hành ngày 20/12/2026
+
+Bản local trên `feat/complaints-admin`, tiếp nối Draft PR #16. Kết quả 24 tiêu chí vẫn là **20 PASS, 0 FAIL, 3 BLOCKED, 1 NOT APPLICABLE**. Đủ để Hân thực hành nội bộ. Ba mục 21–23 còn chặn nghiệm thu với hãng gồm xác nhận tạo đơn GHN Sandbox, quyền GHN Ticket API, chuyển tiếp và nhận phản hồi thật. Không gửi yêu cầu đến hãng. Vận đơn ID 3 vẫn UNKNOWN, không đặt lại.
+
+### Dữ liệu và quyền xem
+
+Đối chiếu chỉ đọc trên `vietgo_demo`, container `vietgo-demo-postgres`, cổng 5434. Trước và sau chuẩn bị có 4 → 9 vận đơn, 2 → 2 khiếu nại, 3 → 3 chứng từ, 16 → 16 sự kiện. USER 2 sở hữu vận đơn 1 và khiếu nại 1 (VG-DEMO-UC06-001). USER 1, VietGo Demo Customer, sở hữu vận đơn −1 và khiếu nại −1 (VIETGO-FOUNDATION-DEMO). Admin thấy cả hai. USER 2 đọc khiếu nại 1 được 200, đọc −1 nhận 404, gọi danh sách Admin nhận 403. Giữ nguyên phân quyền, tài khoản và dữ liệu cũ.
+
+Năm dòng sau thuộc USER 2, được kiểm tra trong [Quản lý vận đơn](http://127.0.0.1:5173/app/van-don) và danh sách chọn khiếu nại. Tất cả có booking SUCCESS mô phỏng, chưa có khiếu nại. Quote đánh dấu mock, có rate, kiện và mặt hàng, booking attempt và lịch sử vận chuyển tương ứng. Hai dịch vụ DEMO mới ở trạng thái tắt để tách khỏi báo giá thực. Không dùng mã DEMO để tra cứu tại hãng.
+
+| ID | Vận đơn | Hãng | Trạng thái | Thực hành | PDF |
+|---|---|---|---|---|---|
+| 4 | [VG-DEMO-UC06-002](http://127.0.0.1:5173/app/van-don/4) | GHN | IN_TRANSIT | Trễ hẹn 17/12 | 01, 02, 07 |
+| 5 | [VG-DEMO-UC06-003](http://127.0.0.1:5173/app/van-don/5) | GHN | DELIVERED | Hư hỏng | 03 |
+| 6 | [VG-DEMO-UC06-004](http://127.0.0.1:5173/app/van-don/6) | GHN | IN_TRANSIT | Nghi thất lạc | 04 |
+| 7 | [VG-DEMO-UC06-005](http://127.0.0.1:5173/app/van-don/7) | GHTK | DELIVERED | Chênh lệch COD | 05 |
+| 8 | [VG-DEMO-UC06-006](http://127.0.0.1:5173/app/van-don/8) | GHTK | IN_TRANSIT | Trễ hẹn 16/12 | 06 |
+
+PDF nằm ngoài Git tại `%USERPROFILE%\Documents\VietGo-UC06-DEMO`. Bảy tệp đã qua kiểm tra PDF, dung lượng 55.801–58.631 byte, có nhãn DEMO. Không tải lên local. Tên tương ứng là `01-Phieu-gui-002.pdf`, `02-Giao-cham-002.pdf`, `03-Hu-hong-003.pdf`, `04-Chua-nhan-004.pdf`, `05-Doi-chieu-COD-005.pdf`, `06-Bo-sung-CSKH-006.pdf`, `07-Bo-sung-CSKH-002.pdf`.
+
+### Quyết định giao diện theo feedback nhóm trưởng
+
+- Tách bố cục ghép danh sách và chi tiết. Shop dùng `/app/khieu-nai`, `/app/khieu-nai/tao-moi`, `/app/khieu-nai/:complaintId`. Giữ liên kết cũ có shipmentId, cảnh báo khi rời biểu mẫu, phân biệt tài khoản trống và tìm kiếm không khớp.
+- Admin dùng `/admin/khieu-nai` và `/admin/khieu-nai/:complaintId`. Danh sách không tự chọn. Nút Xử lý mở trang riêng có chủ vận đơn, phân công, nội dung, chứng từ, hành động hợp lệ, chuyển tiếp, kết quả và lịch sử. Dashboard lọc theo trạng thái. Sự cố COMPLAINT có ID hợp lệ liên kết đến chi tiết. Quay lại danh sách giữ q, status, shop và page.
+- Tìm chủ vận đơn theo tên không phân biệt dấu hoặc ID chính xác. API danh sách chưa có bộ lọc Shop. Khi lọc, đọc các trang sau bộ lọc q/status, ghép thông tin qua GET shipment và monitoring theo nhóm tối đa 4 vận đơn, rồi phân trang lại. Báo lỗi nếu thiếu thông tin hoặc phát hiện tổng thay đổi. Có thể chậm với tập lớn, không có ảnh chụp nhất quán nếu dữ liệu thay đổi đồng thời. Không lọc Shop thì chỉ ghép trang đang xem. Không đổi hợp đồng API.
+- Form nhận kéo thả, chọn và bỏ tệp. Giữ trong RAM, tối đa 5 PDF/JPG/JPEG/PNG, mỗi tệp tối đa 5.000.000 byte. Khóa gửi trùng, tạo bằng khóa idempotency, sau khi có ID mới tải tuần tự, báo tiến trình và kết quả từng tệp. Tạo thất bại thì chưa tải. Nếu một phần lỗi, giữ khiếu nại và thử lại riêng tệp lỗi sau khi đối chiếu trạng thái và chứng từ. Đối chiếu theo tên và số byte nên hai tệp khác nội dung trùng cả hai thuộc tính cần đổi tên. Sau reload mất tệp trong RAM, kiểm tra danh sách rồi chọn lại tệp còn thiếu ở chi tiết khi OPEN hoặc WAITING_CUSTOMER.
+- `status.tsx` dùng chung nhãn và chấm màu. OPEN/PENDING xanh dương, IN_REVIEW chàm, WAITING_CUSTOMER/UNKNOWN/timeout hổ phách, WAITING_CARRIER cam, RESOLVED/SENT/SUCCESS xanh lá, REJECTED/FAILED/lỗi tích hợp đỏ, CLOSED xám, NOT_SENT và sự kiện không trạng thái trung tính. Trạng thái vận chuyển dùng component domain có sẵn.
+
+### Kịch bản thực hành có nhãn DEMO
+
+1. Shop mở [tạo trên đơn 002](http://127.0.0.1:5173/app/khieu-nai/tao-moi?shipmentId=4), chọn giao hàng chậm, mô tả quá hạn 17/12, chọn PDF 01 và 02 rồi gửi. Kiểm tra hai tệp tại chi tiết.
+2. Admin mở [bộ lọc #2](http://127.0.0.1:5173/admin/khieu-nai?shop=%232), chọn Xử lý, phân công cho mình, tiếp nhận rồi yêu cầu bổ sung xác nhận chưa nhận hàng.
+3. Shop tải PDF 07, gửi nội dung bổ sung. Admin tiếp tục xử lý. Chỉ mô phỏng trên DEMO, dùng kênh và căn cứ ghi rõ “DEMO – mô phỏng”, không liên hệ hãng. Ghi nhận thủ công SENT, phản hồi mô phỏng sau thời điểm chuyển, giải quyết và đóng. Shop mở lại xem kết quả. Nếu UNKNOWN, xác minh trước, không gửi lại.
+
+### Kiểm thử và minh chứng
+
+- Edge local trên 5173/3000 với Shop và Admin hiện có. Admin thấy ID 1 và −1. Tìm `hong han` hoặc `#2` trả 1, tìm `1` trả −1. Đã mở chi tiết 1 rồi quay lại, URL giữ `?shop=%232` với một kết quả. Không lưu ảnh người dùng thật.
+- Edge trên PostgreSQL tạm tách biệt, `UC06_CAPTURE=refine` đạt 6/6. Mất phản hồi sau tạo, reload và gửi cùng khóa vẫn có đúng một khiếu nại. Kiểm tra tệp lúc gửi, bổ sung, tải đúng byte, quyền truy cập, phân công, yêu cầu thông tin, phản hồi Shop, chuyển tiếp thủ công, phản hồi mô phỏng, giải quyết, đóng, Shop xem kết quả và giám sát Admin.
+- `UC06_CAPTURE=tablet` đạt 3/3. HTTP từ chối sai kiểu, thiếu trường, enum và độ dài. GHTK_MANUAL kiểm tra FAILED → UNKNOWN → xác minh SENT, chặn lặp 409 qua API fixture, ghi phản hồi và đóng trên UI. Kiểm tra 4 trạng thái booking, bằng chứng, người xác minh, thời gian và số attempt không tăng. Tab, Enter, Escape, nhãn, focus hộp thoại và ngăn chi tiết đã kiểm tra trên Edge. Test chờ sự kiện close thực khi mở lại hộp thoại. Không phải kiểm toán toàn bộ WCAG.
+- 1440/820/390 px, không có ngoại lệ JS, lỗi console hay HTTP bất thường thuộc UC-06 trong hai lượt E2E đạt. Có 403/404 chủ đích khi thử quyền và 404 ngoài UC-06 do fixture không dựng Tracking/RepeatBox. Kho chứng từ của bài thử phải nằm ngoài repository, kể cả khi chuyển cache sang D. Đã giữ cơ chế bảo vệ này và dùng thư mục tạm ngoài dự án cho Edge E2E.
+- Tái sử dụng H5–H10 cho kiểm tra byte, cô lập, từ chối và đóng. Không chạy lại backend nghiệp vụ. Tám cặp màu có tỷ lệ tương phản chữ/nền tính được từ 4,52 đến 6,92. Kiểm thử nhãn/chấm cho 13 giá trị khác nhau, bao gồm PENDING dùng chung.
+- Regression frontend 15/15 file, 140/140 test với một worker. Sau khi nối tham chiếu COMPLAINT, điều chỉnh thông báo đóng và thêm hai ca, chạy lại riêng Admin đạt 10/10, gồm màu lỗi tích hợp, liên kết và yêu cầu căn cứ khi từ chối. Typecheck (tsc -b trong build), lint và build đạt. Vite cảnh báo gói index 789,08 kB sau minify vượt ngưỡng 500 kB. Không thay đổi cấu hình build chung.
+
+Ảnh chỉ dùng dữ liệu kiểm thử riêng. Xem [Shop trước](../../../../frontend/src/features/complaints/acceptance/shop-after/) và [Admin trước](acceptance/after/). Bản mới có 29 ảnh trong [refine](acceptance/refine/).
+
+| Nhóm | Minh chứng mới |
+|---|---|
+| Shop | [Danh sách](acceptance/refine/shop-list.png) · [Trống](acceptance/refine/empty.png) · [Tạo](acceptance/refine/create.png) · [Tệp đã chọn](acceptance/refine/selected.png) · [Chi tiết](acceptance/refine/shop.png) · [Timeline](acceptance/refine/closed.png) |
+| Admin | [Danh sách](acceptance/refine/admin-list.png) · [Lọc Shop](acceptance/refine/admin-filter.png) · [Xử lý, chứng từ và lịch sử](acceptance/refine/admin.png) · [Chuyển tiếp](acceptance/refine/forwarded.png) |
+| Giám sát | [Dashboard](acceptance/refine/dashboard.png) · [Vận đơn](acceptance/refine/shipments.png) · [Tích hợp](acceptance/refine/issues.png) · [Đang tải](acceptance/refine/loading.png) · [Lỗi](acceptance/refine/error.png) |
+| Responsive | [Shop mobile](acceptance/refine/shop-mobile.png) · [Admin mobile](acceptance/refine/admin-mobile.png) · [Shop tablet](acceptance/refine/tablet/shop-create.png) · [Admin tablet](acceptance/refine/tablet/admin-actions.png) · [GHTK](acceptance/refine/tablet/ghtk-closed.png) · [Booking](acceptance/refine/tablet/four-states.png) |
+
+### Tệp local tính cả phần Shop chưa commit từ trước
+
+- `frontend/src/features/complaints/` gồm `ComplaintsPage.tsx`, `CreateComplaintPage.tsx`, `ShopComplaintDetail.tsx`, `ComplaintAttachments.tsx`, `upload-batch.ts`, `status.tsx`, `shop-ui.tsx`, `complaint-view.tsx`, `submission.ts`, `types.ts`, `complaints.test.tsx`, `acceptance/shop-before/` và `acceptance/shop-after/`.
+- `frontend/src/features/admin/` gồm `AdminComplaintsPage.tsx`, `complaint-shops.ts`, `AdminDashboardPage.tsx`, `AdminShipmentsPage.tsx`, `AdminIntegrationPage.tsx` và `admin.test.tsx`. File dùng chung `frontend/src/routes/router.tsx` chỉ thêm import và ba route UC-06.
+- `backend/src/modules/complaints/` gồm `HANDOVER.md`, `tests/complaint.browser.mjs`, `tests/final-acceptance.mjs` và `acceptance/refine/`. Không sửa nghiệp vụ backend, schema, migration hay module thành viên khác.
+
+---
+
+Các mục dưới đây lưu kết quả theo từng mốc trước đợt hoàn thiện này. Số liệu và ảnh ở đầu tài liệu áp dụng cho bản local hiện tại.
+
+## Cập nhật sau Draft PR #16 · Khiếu nại phía Shop
+
+Bản chỉnh sửa tại local trên nhánh `feat/complaints-admin`. Các bảng nghiệm thu GHN và danh sách 82 file ở dưới thuộc commit `6034da1`. Kết quả nghiệp vụ vẫn là **20 PASS, 0 FAIL, 3 BLOCKED, 1 NOT APPLICABLE**. Các mục 21–23 về xác nhận vận đơn, quyền GHN Ticket và chuyển tiếp thật giữ nguyên. Không phát lại booking, không ghi vào DEMO.
+
+### Kiểm tra giao diện
+
+1. Đăng nhập Shop, mở [Khiếu nại](http://127.0.0.1:5173/app/khieu-nai). Khi chưa có yêu cầu, trang chỉ hướng dẫn tạo lần đầu. Khi có dữ liệu, nhập từ khóa, chọn trạng thái và chuyển trang nếu có trên 20 bản ghi. Thử từ khóa không khớp rồi xóa bộ lọc.
+2. Chọn [Tạo khiếu nại](http://127.0.0.1:5173/app/khieu-nai/tao-moi). Liên kết cũ từ vận đơn có `?shipmentId=…` tự chuyển sang trang tạo với đơn đã chọn. Thử Hủy, Quay lại, Escape khi có nội dung chưa lưu. Khi tải lại hoặc đóng tab, cảnh báo phụ thuộc trình duyệt. Không lưu nội dung nháp vào bộ nhớ trình duyệt.
+3. Chỉ thử gửi trên dữ liệu kiểm thử. Khi thành công, trang tạo được thay bằng `/app/khieu-nai/:complaintId`. Mở lại URL trực tiếp, kiểm tra lịch sử, thông tin bổ sung và liên kết vận đơn. Tải tệp lên khi OPEN hoặc WAITING_CUSTOMER, phản hồi khi WAITING_CUSTOMER. Quay lại danh sách giữ `q`, `status` và `page`. Mã đầy đủ nằm trong Thông tin bổ sung.
+
+### Ảnh Edge trên dữ liệu kiểm thử riêng
+
+| Màn hình | Trước, bố cục chung | Sau, desktop | Tablet | Mobile |
+|---|---|---|---|---|
+| Danh sách | [Trước](../../../../frontend/src/features/complaints/acceptance/shop-before/list.png) | [1440 px](../../../../frontend/src/features/complaints/acceptance/shop-after/list.png) | [820 px](../../../../frontend/src/features/complaints/acceptance/shop-after/list-tablet.png) | [390 px](../../../../frontend/src/features/complaints/acceptance/shop-after/list-mobile.png) |
+| Tạo khiếu nại | [Trước](../../../../frontend/src/features/complaints/acceptance/shop-before/create.png) | [1440 px](../../../../frontend/src/features/complaints/acceptance/shop-after/create.png) | [820 px](../../../../frontend/src/features/complaints/acceptance/shop-after/create-tablet.png) | [390 px](../../../../frontend/src/features/complaints/acceptance/shop-after/create-mobile.png) |
+| Chi tiết | [Trước](../../../../frontend/src/features/complaints/acceptance/shop-before/detail.png) | [1440 px](../../../../frontend/src/features/complaints/acceptance/shop-after/detail.png) | [820 px](../../../../frontend/src/features/complaints/acceptance/shop-after/detail-tablet.png) | [390 px](../../../../frontend/src/features/complaints/acceptance/shop-after/detail-mobile.png) |
+
+[Shop chưa có khiếu nại](../../../../frontend/src/features/complaints/acceptance/shop-after/empty.png) · [Bộ lọc không có kết quả](../../../../frontend/src/features/complaints/acceptance/shop-after/no-results.png) · [Truy cập chi tiết của Shop khác](../../../../frontend/src/features/complaints/acceptance/shop-after/error.png)
+
+### Phạm vi thay đổi
+
+- Trong `frontend/src/features/complaints/`, các file `ComplaintsPage.tsx`, `CreateComplaintPage.tsx`, `ShopComplaintDetail.tsx` và `shop-ui.tsx` đảm nhận ba màn hình, điều hướng và hiển thị trạng thái. `complaint-view.tsx` tách phần lịch sử và chứng từ để tái sử dụng, giữ giao diện Admin. `complaints.test.tsx` bổ sung hồi quy theo route.
+- `frontend/src/routes/router.tsx` thêm hai route con trong cổng Shop có sẵn. Tài liệu cập nhật tại `backend/src/modules/complaints/HANDOVER.md`. Ảnh lưu trong hai thư mục `acceptance/shop-before` và `acceptance/shop-after` dưới thư mục tính năng frontend.
+
+### Kết quả hồi quy giao diện
+
+- `npm.cmd test -- --maxWorkers=3` đạt 124/124 trong 15 file. Bộ Shop kiểm tra phân trang, chuyển route, lỗi quyền, tải lại khi lỗi, giới hạn tệp, giữ khiếu nại khi upload lỗi, chặn nhấn gửi lặp và dùng lại khóa khi mất phản hồi. `npm.cmd run build` gồm typecheck và `npm.cmd run lint` đạt. Vite cảnh báo gói JS chính 781,89 kB sau minify.
+- Edge đạt 4/4 nhóm, không có exception hay console error. Lượt kiểm tra dùng Vite thử nghiệm ở cổng 5187, ứng dụng Nest kiểm thử có guard, PostgreSQL 16 tạm và tài khoản fixture. Đã tạo khiếu nại qua liên kết vận đơn, giả lập mất phản hồi 201 sau khi server ghi thành công, tải lại và gửi cùng khóa nhận 200. DB chỉ có một khiếu nại và một sự kiện tạo tương ứng. Upload và download PDF khớp từng byte.
+- Shop khác nhận 404 khi xem chi tiết hoặc tải chứng từ, API Admin trả 403. Link giao diện quản trị bị chuyển hướng. ADMIN yêu cầu thông tin, Shop bổ sung thành công. Đã kiểm tra tìm kiếm, trạng thái, điều hướng và giữ bộ lọc sau reload, focus, Tab, Enter, Escape và xác nhận bỏ nội dung. Các ảnh đã đo ở 390, 820 và 1440 px không tràn ngang. Chưa đánh giá bằng trình đọc màn hình hoặc thiết bị di động thật.
+- Phần chạy Edge tái sử dụng các bước E1–E4 của `tests/complaint.browser.mjs` với bộ chọn và điều hướng Shop điều chỉnh trong bộ nhớ. Không sửa runner backend theo giới hạn phạm vi. Runner cũ vẫn tìm nút trong danh sách cạnh chi tiết và thông báo rỗng cũ. Để tái lập trên UI mới, chọn liên kết theo tiêu đề thay cho nút theo mã và đối chiếu thông báo “Bạn chưa có khiếu nại nào”. Các 404 của tracking và repeatbox/plans do ứng dụng thử không đăng ký các module đó. Kết quả E2E cũ phía dưới là của bản trước refactor.
+
 ## Đối chiếu nghiệm thu cuối · 20/12/2026
 
 Đã đọc [Giai đoạn 2, tab công việc nhóm](https://docs.google.com/document/d/1NfIGOOmhMyGV90BfcIVQ2AHN7OzHu8fsv3ESDERLzIo/edit?tab=t.upkjxrxz7vq4) phần Hân, TEAM_HANDOVER.md, BAO_CAO_DU_AN.md, docs/00-project/BAN_GIAO_TASK_DEMO.md, D01 requirements và scope, D02 UC-06, D03, D04, WF-03, D06, SEQ-03, D08 và các test trong module. Tham khảo [GoShip](https://goship.io/) ở mức luồng vận hành đa hãng trên trang công khai. Không truy cập khu vực quản trị riêng của GoShip.
@@ -234,7 +361,9 @@ Các đường dẫn dùng prefix `/api/v1`. `HTTP` là Nest test app với guar
 
 | Route | Export | Điểm tích hợp |
 |---|---|---|
-| `/app/khieu-nai` | `features/complaints/ComplaintsPage.tsx` → `ComplaintsPage` | PASS tạo, retry, chứng từ, bổ sung và xem kết quả. Đọc `?shipmentId=<DbId>` từ màn hình vận đơn hoặc dùng `GET /shipments` khi module Shipment được đăng ký. E2E dùng `shipmentId` từ liên kết và vận đơn thật trong fixture. |
+| `/app/khieu-nai` | ComplaintsPage | Danh sách, tìm kiếm, lọc và phân trang. Nhận liên kết cũ từ vận đơn. |
+| `/app/khieu-nai/tao-moi` | CreateComplaintPage | Chọn vận đơn, hủy có cảnh báo, chống gửi lặp và chuyển đến chi tiết sau khi tạo. |
+| `/app/khieu-nai/:complaintId` | ShopComplaintDetail | Lịch sử, phản hồi, chứng từ, bổ sung và quay lại đúng bộ lọc. |
 | `/admin/khieu-nai` | `features/admin/AdminComplaintsPage.tsx` → `AdminComplaintsPage` | PASS tiếp nhận, bổ sung, chuyển thủ công, ghi phản hồi, giải quyết và đóng. REJECTED kiểm qua HTTP. |
 | `/admin` | `features/admin/AdminDashboardPage.tsx` → `AdminDashboardPage` | PASS bốn liên kết KPI, điều hướng PENDING/UNKNOWN, phân biệt số 0, chờ tải và lỗi. |
 | `/admin/van-don` | `features/admin/AdminShipmentsPage.tsx` → `AdminShipmentsPage` | PASS bộ lọc URL, rỗng, phân trang và mở chi tiết. Dùng `GET /admin/shipments/{id}` và `POST /admin/shipments/{id}/booking-verifications` của Giang. |
@@ -317,7 +446,7 @@ Theo [GHN Get Ticket](https://developer.ghn.vn/en/docs/ticket/detail), cần tic
 2. Shop mở ticket đã nghiệm thu và liên kết vận đơn. ADMIN đối chiếu bốn thẻ với tổng kết quả, thử thẻ số 0, đổi trang, tìm mã hãng, mở chi tiết, F5 và quay lại. Kiểm tra drawer QUOTE không dẫn sang vận đơn.
 3. Chỉ dùng DB test riêng cho thay đổi dữ liệu. Tạo ticket, thêm chứng từ, yêu cầu bổ sung và tiếp tục xử lý. Ghi FAILED rồi UNKNOWN với thời gian tăng dần. Xác minh SENT, nhập phản hồi, kết luận rồi đóng. Kiểm tra lịch sử và nút bị khóa. Dùng runner bên trên để tái lập gồm xác minh booking UNKNOWN.
 
-## File trong bản bàn giao
+## File trong bản bàn giao trước refactor Shop (6034da1)
 
 Hai file dùng chung thuộc phạm vi bàn giao gồm D08 OpenAPI cho các hợp đồng Complaint và Admin, cùng router để mở chi tiết /admin/van-don/:shipmentId và quay lại danh sách theo bộ lọc. Không thay đổi cấu hình runtime trong Git.
 

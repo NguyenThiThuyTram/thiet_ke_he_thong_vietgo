@@ -71,7 +71,12 @@ test('Maps only contract fields, converts bigint, and extracts actual forwarding
     evidence_note: null, uploaded_at: date, storage_key: 'private', checksum_sha256: 'private',
   };
   const result = complaintDetailDto({
-    updated_at: date, relation_shipment_id: { vietgo_tracking_code: 'VG' }, relation_assigned_to_user_id: null,
+    updated_at: date, relation_shipment_id: {
+      vietgo_tracking_code: 'VG', carrier_tracking_code: null, booking_status: 'PENDING',
+      relation_rate_id_carrier_id: { relation_quote_attempt_id_carrier_id: {
+        is_mock: true, relation_carrier_id: { carrier_code: 'GHN' },
+      } },
+    }, relation_assigned_to_user_id: null,
     complaint_id: -1n, shipment_id: -11n, created_by_user_id: -2n, assigned_to_user_id: -2n, complaint_code: 'C1',
     category: 'OTHER', subject: 'sub', description: 'description', status: 'WAITING_CARRIER', forwarding_method: 'GHN_API',
     forwarding_status: 'SENT', carrier_ticket_id: null, created_at: date,
