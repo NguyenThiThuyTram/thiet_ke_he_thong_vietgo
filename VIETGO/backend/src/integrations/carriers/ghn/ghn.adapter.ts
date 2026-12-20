@@ -3,7 +3,7 @@ import { UnavailableCarrierAdapter } from '../unavailable-carrier.adapter.js';
 import { EnvService } from '../../../config/env.service.js';
 import { CarrierHttpClient, CarrierTransportError } from '../carrier-http.client.js';
 import { CarrierQuoteCatalog, QuoteMappingError, type AddressMapping, type QuoteCatalog } from '../quote-catalog.js';
-import type { BookingPreparation, CarrierBookingResult, CarrierRateResult, NormalizedBookingRequest, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
+import type { BookingPreparation, CarrierBookingResult, CarrierRateResult, CarrierTrackingResult, NormalizedBookingRequest, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, requestAmount, result } from '../quote-transport.js';
 import { bookingPayload, bookingResult, lookupBookingResult, unresolvedBooking, validClientOrderCode } from './ghn-booking.js';
 import { createOrderDiagnostic } from './ghn-booking-diagnostics.js';
@@ -142,6 +142,27 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
     } catch {
       return null;
     }
+  }
+
+  override async getTracking(trackingCode: string): Promise<CarrierTrackingResult> {
+    const credentials = this.sandboxCredentials();
+    if (!credentials || !trackingCode) throw new Error('GHN tracking unavailable');
+    const query = new URLSearchParams({ order_code: trackingCode });
+    const order = object(data(await this.http.requestJson(
+      `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/detail?${query}`,
+      { method: 'GET', headers: credentials.headers },
+    )));
+    if (order.order_code !== trackingCode || Number(order.shop_id) !== credentials.shopId
+      || typeof order.status !== 'string' || !order.status.trim()) {
+      throw new Error('Invalid GHN tracking response');
+    }
+    const rawStatus = order.status.trim();
+    const date = typeof order.updated_date === 'string' ? new Date(order.updated_date) : null;
+    const eventTime = date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+    return {
+      carrierTrackingCode: trackingCode, rawStatus,
+      events: [{ carrierEventId: null, rawStatus, eventTime, description: null }],
+    };
   }
 
   override async getRates(input: NormalizedRateRequest): Promise<CarrierRateResult> {
