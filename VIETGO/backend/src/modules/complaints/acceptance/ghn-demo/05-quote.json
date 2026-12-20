@@ -1,0 +1,49 @@
+{
+  "time": "2026-12-19T19:27:39.166Z",
+  "path": "/api/v1/quotes",
+  "method": "POST",
+  "request": {
+    "sender": {
+      "name": "VietGo Demo",
+      "phone": "[redacted]",
+      "address": "12 Lê Lợi",
+      "provinceCode": "sb-o-p-202",
+      "wardCode": "sb-o-w-1442-20101"
+    },
+    "receiver": {
+      "name": "VietGo Test",
+      "phone": "[redacted]",
+      "address": "10 Trường Sa",
+      "provinceCode": "sb-o-p-202",
+      "wardCode": "sb-o-w-1444-20312"
+    },
+    "parcel": {
+      "description": "TEST UC06 DEMO",
+      "weightGrams": 500,
+      "lengthCm": 20,
+      "widthCm": 15,
+      "heightCm": 10,
+      "declaredValue": "50000",
+      "items": [
+        {
+          "name": "Sổ tay TEST",
+          "quantity": 1,
+          "price": "50000",
+          "code": null
+        }
+      ]
+    },
+    "payer": "SHOP",
+    "codAmount": "0"
+  },
+  "http": 503,
+  "requestId": "72b8b7e6-3d2f-4890-9407-90eab8c862d1",
+  "response": {
+    "error": {
+      "code": "CARRIERS_UNAVAILABLE",
+      "message": "Yêu cầu không thể hoàn tất",
+      "details": [],
+      "requestId": "72b8b7e6-3d2f-4890-9407-90eab8c862d1"
+    }
+  }
+}

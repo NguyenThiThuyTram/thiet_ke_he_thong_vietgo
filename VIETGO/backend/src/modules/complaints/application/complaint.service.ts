@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import type { CarrierSupportGateway, SupportResult } from '../../../integrations/carriers/interfaces/carrier-support-gateway.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { ApiException } from '../../../common/filters/api-exception.filter.js';
 import type { AuthenticatedUser } from '../../../common/guards/jwt-auth.guard.js';
@@ -30,9 +31,15 @@ export function requireComplaint<T>(result: T | null): T {
   return result;
 }
 
+// Bind only a gateway with verified GHN Ticket capability. Booking credentials do not grant it.
+export const complaintGateway = Symbol('GHN_TICKET_GATEWAY');
+
 @Injectable()
 export class ComplaintService {
-  constructor(@Inject(ComplaintRepository) private readonly repository: ComplaintRepository) {}
+  constructor(
+    @Inject(ComplaintRepository) private readonly repository: ComplaintRepository,
+    @Optional() @Inject(complaintGateway) private readonly gateway?: Pick<CarrierSupportGateway, 'submitGHNTicket'>,
+  ) {}
 
   async create(user: AuthenticatedUser, idempotencyKey: string, input: {
     shipmentId: bigint; category: ComplaintCategory; subject?: string; description: string;
@@ -66,11 +73,11 @@ export class ComplaintService {
     throw new Error('Could not allocate a unique complaint code');
   }
 
-  listForUser(ownerId: bigint, page: { page?: number; pageSize?: number }) {
+  listForUser(ownerId: bigint, page: { page?: number; pageSize?: number; q?: string; status?: ComplaintStatus }) {
     return this.repository.listForUser(ownerId, page);
   }
 
-  listForAdmin(query: { page?: number; pageSize?: number; status?: ComplaintStatus }) {
+  listForAdmin(query: { page?: number; pageSize?: number; q?: string; status?: ComplaintStatus }) {
     return this.repository.listForAdmin(query);
   }
 
@@ -81,10 +88,11 @@ export class ComplaintService {
   }
 
   async addCustomerUpdate(complaintId: bigint, ownerId: bigint, message: string) {
-    return requireComplaint(await this.repository.withLockedTicket(complaintId, ownerId, (tx, ticket) => {
+    return requireComplaint(await this.repository.withLockedTicket(complaintId, ownerId, async (tx, ticket) => {
       if (ticket.status !== 'WAITING_CUSTOMER') {
         throw new ApiException(422, 'BUSINESS_RULE_VIOLATION', 'Ticket chưa ở trạng thái chờ bổ sung');
       }
+      await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: { updated_at: new Date() } });
       return tx.complaintHistory.create({
         data: {
           complaint_id: complaintId, actor_user_id: ownerId, actor_type: 'CUSTOMER',
@@ -101,7 +109,8 @@ export class ComplaintService {
     return requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx, ticket) => {
       const { action, assignedToUserId, message } = input;
       const status = action === 'ASSIGN' ? null : nextStatus[action];
-      if (status !== null && !canTransitionComplaintStatus(ticket.status, status)) {
+      if (ticket.status === 'CLOSED' || ticket.forwarding_status === 'PENDING'
+        || (status !== null && !canTransitionComplaintStatus(ticket.status, status))) {
         throw new ApiException(422, 'INVALID_COMPLAINT_TRANSITION', 'Không thể chuyển trạng thái khiếu nại');
       }
       if (action === 'ASSIGN') {
@@ -113,11 +122,31 @@ export class ComplaintService {
       if (action === 'REQUEST_INFORMATION' && !message) {
         throw new ApiException(400, 'VALIDATION_ERROR', 'Cần nêu thông tin hoặc chứng từ phải bổ sung');
       }
+      if (ticket.status === 'WAITING_CUSTOMER' && status === 'IN_REVIEW') {
+        const request = await tx.complaintHistory.findFirst({
+          where: { complaint_id: complaintId, to_status: 'WAITING_CUSTOMER' }, orderBy: { history_id: 'desc' },
+        });
+        const supplement = request && await tx.complaintHistory.findFirst({ where: {
+          complaint_id: complaintId, history_id: { gt: request.history_id }, actor_type: 'CUSTOMER',
+          event_type: { in: ['CUSTOMER_UPDATE', 'EVIDENCE_ADDED'] },
+        } });
+        if (!supplement) throw new ApiException(422, 'INVALID_COMPLAINT_TRANSITION', 'Chưa có bổ sung từ Shop');
+      }
+      // Review of a supplement can resume an already confirmed send without contacting the carrier again.
+      const resume = status === 'IN_REVIEW' && ticket.status === 'WAITING_CUSTOMER' && ticket.forwarding_status === 'SENT';
+      if (resume && !ticket.last_forwarded_at) {
+        throw new ApiException(422, 'INVALID_COMPLAINT_TRANSITION', 'Thiếu xác nhận lần chuyển trước');
+      }
       const isOutcome = status === 'RESOLVED' || status === 'REJECTED';
-      const response = isOutcome && ticket.forwarding_status === 'SENT' ? await tx.complaintHistory.findFirst({
+      const resumed = isOutcome ? await tx.complaintHistory.findFirst({
+        where: { complaint_id: complaintId, event_type: 'CARRIER_WAIT_RESUMED' },
+        orderBy: { history_id: 'desc' }, select: { occurred_at: true, history_id: true },
+      }) : null;
+      const response = isOutcome && ticket.forwarding_status === 'SENT' && ticket.last_forwarded_at ? await tx.complaintHistory.findFirst({
         where: {
           complaint_id: complaintId, event_type: 'CARRIER_RESPONSE',
-          occurred_at: ticket.last_forwarded_at ? { gte: ticket.last_forwarded_at } : undefined,
+          history_id: resumed ? { gt: resumed.history_id } : undefined,
+          occurred_at: { gte: resumed && resumed.occurred_at > ticket.last_forwarded_at ? resumed.occurred_at : ticket.last_forwarded_at, lte: new Date() },
         },
         orderBy: [{ occurred_at: 'desc' }, { history_id: 'desc' }], select: { history_id: true },
       }) : null;
@@ -137,26 +166,109 @@ export class ComplaintService {
         complaint_id: complaintId, actor_user_id: adminId, actor_type: 'ADMIN',
         event_type: eventTypes[action], from_status: status === null ? null : ticket.status, to_status: status,
         message, occurred_at: now,
-        event_metadata: response ? { carrier_response_history_id: response.history_id.toString() } : undefined,
+        event_metadata: action === 'ASSIGN' ? { assigned_to_user_id: String(assignedToUserId) } : response ? { carrier_response_history_id: response.history_id.toString() } : undefined,
       } });
+      if (resume) {
+        await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: { status: 'WAITING_CARRIER' } });
+        await tx.complaintHistory.create({ data: {
+          complaint_id: complaintId, actor_user_id: adminId, actor_type: 'ADMIN', event_type: 'CARRIER_WAIT_RESUMED',
+          from_status: 'IN_REVIEW', to_status: 'WAITING_CARRIER', occurred_at: now,
+        } });
+      }
       return this.repository.readDetailInTransaction(tx, complaintId);
     }));
   }
 
-  async recordManualForward(complaintId: bigint, adminId: bigint, input: {
-    channel: string; reference?: string; message: string; contactedAt: Date;
-  }) {
-    return requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx, ticket) => {
-      if (ticket.status !== 'IN_REVIEW' || !['NOT_SENT', 'FAILED'].includes(ticket.forwarding_status)) {
-        throw new ApiException(422, 'FORWARDING_NOT_ALLOWED', 'Ticket phải đang xử lý và chưa được chuyển hãng');
+  async forward(complaintId: bigint, adminId: bigint) {
+    const gateway = this.gateway;
+    const claim = requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx, ticket) => {
+      if (ticket.forwarding_status === 'PENDING') {
+        throw new ApiException(409, 'FORWARDING_ALREADY_IN_PROGRESS', 'Đang chuyển tiếp');
       }
+      if (!gateway || ticket.forwarding_method !== 'GHN_API' || ticket.status !== 'IN_REVIEW'
+        || !['NOT_SENT', 'FAILED'].includes(ticket.forwarding_status)) {
+        throw new ApiException(422, 'FORWARDING_NOT_ALLOWED', 'Chưa có quyền GHN Ticket API hoặc ticket không thể chuyển tiếp');
+      }
+      const shipment = await tx.shipments.findUniqueOrThrow({
+        where: { shipment_id: ticket.shipment_id }, select: { carrier_tracking_code: true },
+      });
+      const code = shipment.carrier_tracking_code?.trim();
+      if (!code) throw new ApiException(422, 'FORWARDING_NOT_ALLOWED', 'Thiếu mã vận đơn GHN');
+      const now = new Date();
       await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: {
-        status: 'WAITING_CARRIER', forwarding_status: 'SENT', last_forwarded_at: input.contactedAt, updated_at: new Date(),
+        forwarding_status: 'PENDING', updated_at: now,
       } });
       await tx.complaintHistory.create({ data: {
-        complaint_id: complaintId, actor_user_id: adminId, actor_type: 'ADMIN', event_type: 'FORWARDED_MANUAL',
-        from_status: 'IN_REVIEW', to_status: 'WAITING_CARRIER', message: input.message, occurred_at: input.contactedAt,
-        event_metadata: { actual_forwarding_channel: input.channel, reference: input.reference || null },
+        complaint_id: complaintId, actor_user_id: adminId, actor_type: 'ADMIN', event_type: 'FORWARD_PENDING',
+        message: ticket.description, occurred_at: now, event_metadata: { actual_forwarding_channel: 'GHN_API' },
+      } });
+      return { gateway, input: { complaintId: String(complaintId), carrierTrackingCode: code,
+        category: ticket.category as ComplaintCategory, description: ticket.description, idempotencyKey: ticket.complaint_code } };
+    }));
+
+    // Release the row lock before the external call. A lost response must never trigger a resend.
+    let result: SupportResult;
+    try {
+      result = await claim.gateway.submitGHNTicket(claim.input);
+    } catch {
+      result = { status: 'UNKNOWN', carrierTicketId: null, carrierReference: null, rawStatus: null };
+    }
+    const id = result.carrierTicketId?.trim();
+    const sent = result.status === 'SENT' && !!id && id.length <= 100;
+    const outcome = sent ? 'SENT' : result.status === 'FAILED' ? 'FAILED' : 'UNKNOWN';
+    const detail = requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx, ticket) => {
+      if (ticket.forwarding_status !== 'PENDING') throw new ApiException(409, 'FORWARDING_ALREADY_IN_PROGRESS', 'Kết quả đã thay đổi');
+      const now = new Date();
+      await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: {
+        forwarding_status: outcome, updated_at: now, status: sent ? 'WAITING_CARRIER' : undefined,
+        last_forwarded_at: sent ? now : undefined, carrier_ticket_id: sent ? id : undefined,
+      } });
+      await tx.complaintHistory.create({ data: {
+        complaint_id: complaintId, actor_user_id: adminId, actor_type: 'ADMIN', occurred_at: now,
+        event_type: sent ? 'FORWARDED' : 'FORWARD_' + outcome, message: ticket.description,
+        from_status: sent ? 'IN_REVIEW' : null, to_status: sent ? 'WAITING_CARRIER' : null,
+        event_metadata: { actual_forwarding_channel: 'GHN_API', reference: result.carrierReference,
+          carrier_ticket_id: sent ? id : null, error_code: sent ? null : 'CARRIER_ERROR' },
+      } });
+      return this.repository.readDetailInTransaction(tx, complaintId);
+    }));
+    if (outcome === 'FAILED') throw new ApiException(502, 'CARRIER_ERROR', 'Hãng từ chối chuyển tiếp');
+    return detail;
+  }
+
+  async recordManualForward(complaintId: bigint, adminId: bigint, input: {
+    outcome: 'SENT' | 'FAILED' | 'UNKNOWN'; verification?: boolean; channel: string; reference?: string; message: string; contactedAt: Date;
+  }) {
+    return requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx, ticket) => {
+      if (input.contactedAt < ticket.created_at || input.contactedAt > new Date()) {
+        throw new ApiException(400, 'VALIDATION_ERROR', 'Thời điểm liên hệ phải từ lúc tạo ticket đến hiện tại');
+      }
+      const { outcome, contactedAt } = input;
+      const verifying = ticket.forwarding_status === 'UNKNOWN';
+      if (ticket.status !== 'IN_REVIEW' || !['NOT_SENT', 'FAILED', 'UNKNOWN'].includes(ticket.forwarding_status)
+        || verifying !== Boolean(input.verification) || (verifying && outcome === 'UNKNOWN')) {
+        throw new ApiException(409, 'CONFLICT', 'Kiểm tra lại trạng thái chuyển tiếp. Chỉ xác minh khi chưa rõ kết quả');
+      }
+      // A stale form or replay must not become a new attempt after a failure.
+      const previous = await tx.complaintHistory.findFirst({
+        where: { complaint_id: complaintId, event_type: { in: ['FORWARD_FAILED', 'FORWARD_UNKNOWN'] } },
+        orderBy: { history_id: 'desc' }, select: { occurred_at: true },
+      });
+      if (previous && contactedAt <= previous.occurred_at) {
+        throw new ApiException(409, 'CONFLICT', 'Thời điểm liên hệ phải sau lần ghi nhận trước');
+      }
+      const sent = outcome === 'SENT';
+      await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: {
+        status: sent ? 'WAITING_CARRIER' : undefined, forwarding_status: outcome,
+        last_forwarded_at: sent ? contactedAt : undefined, updated_at: new Date(),
+      } });
+      await tx.complaintHistory.create({ data: {
+        complaint_id: complaintId, actor_user_id: adminId, actor_type: 'ADMIN',
+        event_type: sent ? 'FORWARDED_MANUAL' : 'FORWARD_' + outcome,
+        from_status: sent ? 'IN_REVIEW' : null, to_status: sent ? 'WAITING_CARRIER' : null,
+        message: input.message, occurred_at: contactedAt,
+        event_metadata: { actual_forwarding_channel: input.channel, contacted_at: contactedAt.toISOString(),
+          reference: input.reference || null, outcome, verification: verifying },
       } });
       return this.repository.readDetailInTransaction(tx, complaintId);
     }));
@@ -167,12 +279,17 @@ export class ComplaintService {
   }) {
     const reference = input.reference || null;
     const key = createHash('sha256').update(JSON.stringify([input.source, reference, input.occurredAt, input.message])).digest('hex');
-    return requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx) => {
+    return requireComplaint(await this.repository.withLockedTicket(complaintId, undefined, async (tx, ticket) => {
+      if (ticket.status !== 'WAITING_CARRIER' || ticket.forwarding_status !== 'SENT' || !ticket.last_forwarded_at
+        || input.occurredAt < ticket.last_forwarded_at || input.occurredAt > new Date()) {
+        throw new ApiException(400, 'VALIDATION_ERROR', 'Phản hồi phải thuộc lần chuyển hãng hiện tại và không ở tương lai');
+      }
       const existing = await tx.complaintHistory.findFirst({
         where: { complaint_id: complaintId, event_type: 'CARRIER_RESPONSE', event_metadata: { path: ['dedup_key'], equals: key } },
         select: { history_id: true },
       });
       if (existing) throw new ApiException(409, 'CONFLICT', 'Phản hồi hãng đã được ghi nhận');
+      await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: { updated_at: new Date() } });
       return tx.complaintHistory.create({
         data: {
           complaint_id: complaintId, actor_user_id: adminId, actor_type: 'CARRIER',

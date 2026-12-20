@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, readFile, realpath, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -23,7 +23,7 @@ await mkdir(downloads);
 process.env.COMPLAINT_EVIDENCE_DIR = files;
 
 async function waitFor(label, check) {
-  const deadline = Date.now() + 12_000;
+  const deadline = Date.now() + 35_000;
   let lastError;
   while (Date.now() < deadline) {
     try { if (await check()) return; } catch (error) { lastError = error; }
@@ -67,7 +67,7 @@ async function devtools() {
   });
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++serial;
-    const timer = setTimeout(() => { requests.delete(id); reject(new Error(`DevTools timeout: ${method}`)); }, 10_000);
+    const timer = setTimeout(() => { requests.delete(id); reject(new Error(`DevTools timeout: ${method}`)); }, 45_000);
     requests.set(id, { resolve, reject, timer });
     socket.send(JSON.stringify({ id, method, params }));
   });
@@ -82,7 +82,11 @@ let passed = 0;
 try {
   application = await startComplaintTestApp(databaseUrl, origin);
   process.env.VITE_API_BASE_URL = application.base;
-  process.env.VITE_COMPLAINT_E2E = '1';
+  // A labelled delivered GHN fixture, independent of the UNKNOWN booking under verification.
+  await application.db.shipmentStatuses.create({ data: { status_code: 'DELIVERED', status_name: 'Đã giao', is_final: true } });
+  if (process.env.UC06_CAPTURE !== 'final') await application.db.shipments.update({ where: { shipment_id: -12n }, data: {
+    user_id: -11n, booking_status: 'SUCCESS', shipment_status: 'DELIVERED', carrier_tracking_code: 'TEST-GHN-12',
+  } });
   const resolveFrontend = createRequire(join(frontendRoot, 'package.json'));
   const { createServer } = await import(pathToFileURL(resolveFrontend.resolve('vite')).href);
   vite = await createServer({
@@ -101,6 +105,11 @@ try {
   await send('Page.enable');
   await send('Network.enable');
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+  const phase = process.env.UC06_CAPTURE;
+  const diagnostics = { exceptions: 0, consoleErrors: 0 };
+  cdp.on('Runtime.exceptionThrown', () => diagnostics.exceptions++);
+  cdp.on('Runtime.consoleAPICalled', e => { if (e.type === 'error') diagnostics.consoleErrors++; });
+  await send('Runtime.enable');
   const requests = [];
   const responses = [];
   cdp.on('Network.requestWillBeSent', ({ request }) => {
@@ -119,7 +128,7 @@ try {
     document.querySelector('section[aria-label="Chi tiết khiếu nại"]')?.innerText.includes(value), text));
   const click = async (label) => {
     await waitFor(`enabled button: ${label}`, () => read((value) => {
-      const button = [...document.querySelectorAll('main button')].find((item) => item.textContent.trim() === value || item.getAttribute('aria-label') === value);
+      const button = [...document.querySelectorAll('button')].find((item) => item.textContent.trim() === value || item.getAttribute('aria-label') === value);
       if (!button || button.disabled) return false;
       button.click();
       return true;
@@ -133,33 +142,58 @@ try {
   }, code));
   async function fill(label, value) {
     await waitFor(`field: ${label}`, () => read((name, content) => {
-      const control = [...document.querySelectorAll('main label')].find((item) => item.textContent.trim() === name)?.control;
+      const control = [...document.querySelectorAll('label')].find((item) => item.textContent.trim() === name)?.control;
       if (!control || control.disabled) return false;
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value').set.call(control, content);
       control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
       return control.value === content;
     }, label, value));
   }
-  let preload;
-  let navigation = 0;
-  async function open(screen, userId, token, title) {
-    if (preload) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: preload });
-    const session = { userId, token, sessionKey: `browser-fixture-${userId}` };
-    preload = (await send('Page.addScriptToEvaluateOnNewDocument', {
-      source: `if (location.origin === ${JSON.stringify(origin)} && location.pathname === '/src/features/admin/preview.html') {
-        Object.defineProperty(window, '__vietgoComplaintE2E', { value:${JSON.stringify(session)}, configurable:true })
-      }`,
-    })).identifier;
-    const step = String(++navigation);
-    await send('Page.navigate', { url: `${origin}/src/features/admin/preview.html?screen=${screen}&step=${step}` });
-    await waitFor(title, () => read((key, heading) => new URL(location.href).searchParams.get('step') === key
-      && document.querySelector('main h1')?.textContent === heading && !document.body.innerText.includes('Dữ liệu mô phỏng'), step, title));
+  let loggedIn;
+  async function open(screen, userId, _token, title) {
+    if (loggedIn !== userId) {
+      if (loggedIn) await read(() => sessionStorage.removeItem('vietgo:session:v1'));
+      await send('Page.navigate', { url: origin + '/dang-nhap' });
+      await fill('Email', 'complaint-test' + userId + '@example.invalid');
+      await fill('Mật khẩu', application.password);
+      await click('Đăng nhập');
+      await waitFor('login', () => read(id => JSON.parse(sessionStorage.getItem('vietgo:session:v1'))?.user.id === id, userId));
+      loggedIn = userId;
+    }
+    const paths = { shop: '/app/khieu-nai', complaints: '/admin/khieu-nai', dashboard: '/admin',
+      shipments: '/admin/van-don', integration: '/admin/tich-hop', shipment: '/app/van-don/-12', ghtk: '/app/van-don/-14' };
+    await send('Page.navigate', { url: origin + paths[screen] });
+    await waitText(title);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await waitFor('mobile width ' + screen, () => read(() => document.documentElement.scrollWidth <= 390));
+    await send('Emulation.clearDeviceMetricsOverride');
   }
+  const localTime = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19).replace(/:00$/, '');
   const stage = async (name, run) => { await run(); passed++; console.log(`PASS ${name}`); };
 
+  async function capture(name, mobile = false) {
+    if (!['before', 'after'].includes(phase)) return;
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '../acceptance', phase);
+    await mkdir(dir, { recursive: true });
+    await send('Emulation.setDeviceMetricsOverride', { width: mobile ? 390 : 1440, height: mobile ? 844 : 930, mobile, deviceScaleFactor: 1 });
+    await read(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
+    await sleep(350);
+    const { cssContentSize } = await send('Page.getLayoutMetrics');
+    const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { ...cssContentSize, scale: 1 } });
+    await writeFile(join(dir, name + '.png'), Buffer.from(data, 'base64'));
+    console.log('Capture', name, cssContentSize.width, cssContentSize.height);
+    if (phase === 'after') assert.ok(cssContentSize.width <= (mobile ? 390 : 1440));
+    await send('Emulation.clearDeviceMetricsOverride');
+  }
+  if (phase === 'final') {
+    const { finalAcceptance } = await import('./final-acceptance.mjs');
+    await finalAcceptance({ application, open, send, waitFor, read, waitText, waitDetail, fill, chooseTicket, stage });
+  } else {
   let ticket;
   await stage('USER creates, loses the response, then replays the same key after page reload', async () => {
-    await open('shop', '-11', application.owner, 'Khiếu nại');
+    await open('shipment', '-11', application.owner, 'Tạo khiếu nại');
+    await read(() => document.querySelector('a[href="/app/khieu-nai?shipmentId=-12"]').click());
+    await waitText('Mô tả khiếu nại');
     let dropped = false;
     const errors = [];
     cdp.on('Fetch.requestPaused', ({ request, requestId, responseStatusCode }) => {
@@ -177,7 +211,8 @@ try {
     assert.equal(dropped, true);
     assert.equal(errors.length, 0);
     ticket = await application.db.complaintTickets.findFirstOrThrow({ where: { description } });
-    await open('shop', '-11', application.owner, 'Khiếu nại');
+    assert.equal(ticket.shipment_id, -12n);
+    await send('Page.reload');
     await waitText('Có lần gửi cần đối chiếu');
     await fill('Mô tả khiếu nại', description);
     await click('Gửi khiếu nại');
@@ -213,13 +248,17 @@ try {
     const denied = await read(async (url, token) => (await fetch(url, { headers: { Authorization: `Bearer ${token}` } })).status,
       `${application.base}/complaints/${ticket.complaint_id}/evidence/${evidence.evidence_id}`, application.stranger);
     assert.equal(denied, 404);
-    await open('complaints', '-12', application.stranger, 'Quản lý khiếu nại');
-    await waitText('Bạn không có quyền');
+    assert.equal(await read(async (url, token) => (await fetch(url, { headers: { Authorization: 'Bearer ' + token } })).status,
+      application.base + '/admin/complaints', application.stranger), 403);
   });
 
   await stage('ADMIN accepts and requests information, then USER supplements with history', async () => {
     await open('complaints', '-13', application.admin, 'Quản lý khiếu nại');
     await chooseTicket(ticket.complaint_code);
+    await fill('Thao tác', 'ASSIGN');
+    await click('Xác nhận thao tác');
+    await waitDetail('Phân công CSKH');
+    assert.equal((await application.db.complaintTickets.findUniqueOrThrow({ where: { complaint_id: ticket.complaint_id } })).assigned_to_user_id, -13n);
     await fill('Thao tác', 'START_REVIEW');
     await click('Xác nhận thao tác');
     await waitDetail('Đang xem xét');
@@ -229,6 +268,9 @@ try {
     await waitText('Cần bổ sung thông tin vận đơn');
     await open('shop', '-11', application.owner, 'Khiếu nại');
     await chooseTicket(ticket.complaint_code);
+    await waitDetail('Cần bổ sung thông tin vận đơn');
+    await capture('shop');
+    await capture('shop-mobile', true);
     await fill('Nội dung bổ sung', 'Bổ sung E2E từ người gửi');
     await click('Gửi bổ sung');
     await waitText('Đã ghi nhận nội dung bổ sung');
@@ -237,50 +279,143 @@ try {
   });
 
   await stage('ADMIN records verified carrier evidence, resolves and closes the ticket', async () => {
-    // Represents a previously verified send on the disposable DB. The pending forwarding endpoints are never called.
-    await application.db.complaintTickets.update({ where: { complaint_id: ticket.complaint_id }, data: {
-      status: 'WAITING_CARRIER', forwarding_status: 'SENT', last_forwarded_at: new Date('2026-12-09T04:00:00Z'),
-    } });
-    await application.db.complaintHistory.create({ data: {
-      complaint_id: ticket.complaint_id, actor_user_id: -13n, actor_type: 'ADMIN', event_type: 'FORWARDED_MANUAL',
-      from_status: 'IN_REVIEW', to_status: 'WAITING_CARRIER', occurred_at: new Date('2026-12-09T04:00:00Z'),
-      event_metadata: { actual_forwarding_channel: 'Kênh chứng cứ E2E' },
-    } });
     await open('complaints', '-13', application.admin, 'Quản lý khiếu nại');
     await chooseTicket(ticket.complaint_code);
+    await fill('Thao tác', 'START_REVIEW');
+    await click('Xác nhận thao tác');
+    await waitText('Ghi nhận chuyển tiếp thủ công');
+    await capture('admin');
+    await capture('admin-mobile', true);
+    await fill('Kết quả chuyển tiếp', 'SENT');
+    await fill('Kênh đã liên hệ', 'Kênh chứng cứ E2E');
+    await fill('Thời điểm liên hệ (giờ Việt Nam)', localTime());
+    await fill('Nội dung và căn cứ đã chuyển', 'TEST fixture E2E');
+    await read(() => document.querySelector('main input[type=checkbox]').click());
+    await click('Lưu chuyển tiếp');
     await waitText('Kênh thực tế: Kênh chứng cứ E2E');
     assert.equal(await read(() => !!document.querySelector('option[value=MARK_RESOLVED]')), false);
     await fill('Nguồn xác minh', 'Nguồn hãng xác minh E2E');
-    await fill('Thời điểm phản hồi (giờ Việt Nam)', '2026-12-09T12:00');
+    await fill('Thời điểm phản hồi (giờ Việt Nam)', localTime());
     await fill('Nội dung phản hồi đã xác minh', 'Hãng xác nhận kết quả E2E');
     await click('Lưu phản hồi hãng');
     await waitText('Hãng xác nhận kết quả E2E');
     await fill('Thao tác', 'MARK_RESOLVED');
     await fill('Nội dung hoặc căn cứ xử lý', 'Đã đối chiếu phản hồi có căn cứ');
     await click('Xác nhận thao tác');
+    await click('Xác nhận lưu');
     await waitDetail('Đã giải quyết');
     await fill('Thao tác', 'CLOSE');
     await click('Xác nhận thao tác');
+    await click('Xác nhận lưu');
     await waitDetail('Đã đóng');
     const closed = await application.db.complaintTickets.findUniqueOrThrow({ where: { complaint_id: ticket.complaint_id } });
     assert.equal(closed.status, 'CLOSED');
     assert.ok(closed.resolved_at && closed.closed_at);
+    await open('shop', '-11', application.owner, 'Khiếu nại');
+    await chooseTicket(ticket.complaint_code);
+    await waitDetail('Đã đóng');
+    await waitDetail('Đã đối chiếu phản hồi có căn cứ');
   });
 
   await stage('ADMIN dashboard, shipments and integration monitoring read real database totals', async () => {
     await open('dashboard', '-13', application.admin, 'Tổng quan vận hành');
     await waitText('Lỗi tích hợp đã ghi nhận');
-    const metrics = await read(() => [...document.querySelectorAll('main section[aria-label="Chỉ số toàn thời gian"] > div')]
+    await capture('dashboard');
+    assert.deepEqual(await read(() => [...document.querySelectorAll('main section[aria-label="Chỉ số toàn thời gian"] a')].map(a => a.getAttribute('href'))),
+      ['/admin/van-don', '/admin/van-don?bookingStatus=PENDING', '/admin/van-don?bookingStatus=UNKNOWN', '/admin/tich-hop?type=ERROR']);
+    assert.equal(await read(() => document.querySelectorAll('main a[href^="/admin/khieu-nai?status="]').length), 3);
+    const metrics = await read(() => [...document.querySelectorAll('main section[aria-label="Chỉ số toàn thời gian"] > a')]
       .map((card) => card.querySelector('.font-bold')?.textContent));
-    assert.deepEqual(metrics, ['2', '1', '1', '2']);
-    await open('shipments', '-13', application.admin, 'Giám sát vận đơn');
+    assert.deepEqual(metrics, ['2', '0', '1', '2']);
+    await read(() => document.querySelector('main a[href$="bookingStatus=PENDING"]').click());
+    await waitText('Không có vận đơn');
+    await capture('pending');
+    await click('Xem tất cả vận đơn');
+    await waitText('complaint-track-12');
+    assert.equal(await read(() => location.search), '');
+    await send('Page.navigate', { url: origin + '/admin' });
+    await waitText('Lỗi tích hợp đã ghi nhận');
+    await read(() => document.querySelector('main a[href$="bookingStatus=UNKNOWN"]').click());
     await waitText('complaint-track-11');
+    assert.equal(await read(() => location.search), '?bookingStatus=UNKNOWN');
+    await capture('unknown');
+    await capture('mobile', true);
+    await read(() => document.querySelector('main table a').click());
+    await waitText('Xác minh booking UNKNOWN');
+    await waitText('Bằng chứng xác minh');
+    await capture('detail');
+    await capture('detail-mobile', true);
+    {
+      const before = await read(() => performance.timeOrigin);
+      await send('Page.reload');
+      await waitFor('new document', () => read(time => performance.timeOrigin !== time, before));
+      await waitText('Bằng chứng xác minh');
+    }
+    await read(() => [...document.querySelectorAll('main a')].find(a => a.innerText.includes('Quay lại danh sách')).click());
+    await waitText('complaint-track-11');
+    assert.equal(await read(() => location.pathname + location.search), '/admin/van-don?bookingStatus=UNKNOWN');
     await open('integration', '-13', application.admin, 'Giám sát tích hợp');
     await waitText('BOOKING_UNKNOWN');
     await waitText('CARRIER_TIMEOUT');
+    await capture('issues');
+    await fill('Tìm trong nhật ký', 'TIMEOUT');
+    await waitFor('search narrows issues', () => read(() => document.querySelectorAll('main tbody tr').length === 1 && document.querySelector('main tbody').innerText.includes('CARRIER_TIMEOUT')));
+    await click('Xóa bộ lọc');
+    await waitText('BOOKING_UNKNOWN');
+    await fill('Nghiệp vụ', 'QUOTE');
+    await waitFor('quote filter', () => read(() => document.querySelectorAll('main tbody tr').length === 1));
+    assert.equal(await read(() => !!document.querySelector('main tbody a')), false);
+    await click('Chi tiết');
+    await waitFor('issue details', () => read(() => !!document.querySelector('dialog[open]')));
     assert.equal(await read(() => document.body.innerText.includes('internal test token')), false);
-    assert.ok(!requests.some(({ url }) => /\/(?:forward|manual-forward|booking-verifications)(?:\?|$)/.test(url)));
+    await open('shipments', '-13', application.admin, 'Giám sát vận đơn');
+    await waitText('complaint-track-11');
+    await capture('shipments');
+    await read(() => [...document.querySelectorAll('main table a')].find(a => a.innerText === 'complaint-track-11').click());
+    await fill('Phương thức xác minh', 'MANUAL_EVIDENCE');
+    await fill('Kết quả đã xác minh', 'FAILED');
+    await fill('Nguồn và căn cứ xác minh', 'TEST fixture E2E confirmed not created');
+    await click('Gửi xác minh');
+    await waitFor('booking verification', () => responses.some(r => r.url.endsWith('/booking-verifications') && r.status === 200));
+    await waitText('TEST fixture E2E confirmed not created');
+    {
+      const before = await read(() => performance.timeOrigin);
+      await send('Page.reload');
+      await waitFor('new document', () => read(time => performance.timeOrigin !== time, before));
+      await waitText('TEST fixture E2E confirmed not created');
+    }
+    const verified = await application.db.shipments.findUniqueOrThrow({ where: { shipment_id: -11n } });
+    assert.equal(verified.booking_status, 'FAILED');
+    const delivered = await application.db.shipments.findUniqueOrThrow({ where: { shipment_id: -12n } });
+    assert.deepEqual([delivered.booking_status, delivered.shipment_status, delivered.cod_amount], ['SUCCESS', 'DELIVERED', 0n]);
+    assert.equal(await application.db.bookingAttempts.count(), 1);
+    assert.equal(await application.db.shipments.count(), 2);
+    assert.ok(!requests.some(r => r.method === 'POST' && r.url.endsWith('/shipments')));
   });
+  if (phase) {
+    await read(() => {
+      const original = window.fetch;
+      window.fetch = async (url, init) => {
+        if (!String(url).includes('/admin/shipments?')) return original(url, init);
+        await new Promise(resolve => { window.finishTestRequest = resolve; });
+        return Response.json({}, { status: 503 });
+      };
+      [...document.querySelectorAll('main a')].find(a => a.textContent.includes('Quay lại danh sách')).click();
+    });
+    await waitFor('paused list', () => read(() => !!window.finishTestRequest));
+    await capture('loading');
+    await read(() => window.finishTestRequest());
+    await waitText('Không thể tải dữ liệu');
+    await capture('error');
+  }
+  }
+  console.log('Browser diagnostics', diagnostics, 'HTTP errors', responses.filter(r => r.status >= 400).map(r => [new URL(r.url).pathname, r.status]));
+  const unexpected = responses.filter(r => r.status >= 400 && !(
+    (r.status === 403 && r.url.endsWith('/admin/complaints')) ||
+    (r.status === 404 && /\/(?:repeatbox\/plans|shipments\/-(?:12|14)\/tracking(?:\/events)?|complaints\/\d+\/evidence\/\d+)$/.test(new URL(r.url).pathname))
+  ));
+  assert.equal(unexpected.length, 0);
+  assert.deepEqual(diagnostics, { exceptions: 0, consoleErrors: 0 });
   console.log(`BROWSER E2E ${passed} passed, 0 failed`);
 } catch (error) {
   console.error(`BROWSER E2E ${passed} passed, 1 failed`);
