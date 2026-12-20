@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch, type FieldPath } from 'react-hook-form'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Button, Card, Input, Label, Select, Spinner } from '@/components/ui'
 import { ApiError } from '@/services/api-client'
 import { inputFingerprint, quoteInputSchema, type BookingSelection, type QuoteInput, type QuoteResult } from './schema'
 import { useCreateQuote } from './useQuotes'
 import { AddressSelector } from './AddressSelector'
-import { addressCatalogKey, catalogAddress, loadAddressCatalog, type AddressCatalog } from './address-catalog'
+import { catalogAddress, useAddressCatalog, type AddressCatalog } from './address-catalog'
 import { QuoteComparison } from './QuoteComparison'
 
 const emptyContact = { name: '', phone: '', address: '', provinceCode: '', wardCode: '' }
@@ -15,13 +15,13 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
   initialInput?: QuoteInput; onSelectRate?: (selection: BookingSelection) => void; onInvalidateSelection?: () => void;
   catalog?: AddressCatalog; save?: { title: string; button: string; submit(input: QuoteInput): Promise<void> };
 }) {
-  const catalogQuery = useQuery({ queryKey: addressCatalogKey, queryFn: () => loadAddressCatalog(true), enabled: !suppliedCatalog, retry: false, staleTime: 86_400_000 })
-  const catalog = suppliedCatalog ?? catalogQuery.data
   const form = useForm<QuoteInput>({ resolver: zodResolver(quoteInputSchema), defaultValues: initialInput ?? {
     sender: { ...emptyContact }, receiver: { ...emptyContact }, parcel: { weightGrams: 500, description: '', items: [] }, payer: 'SHOP', codAmount: '0',
   } })
   const items = useFieldArray({ control: form.control, name: 'parcel.items' })
   const currentInput = useWatch({ control: form.control })
+  const catalogQuery = useAddressCatalog(suppliedCatalog, currentInput.sender, currentInput.receiver)
+  const { catalog } = catalogQuery
   const mutation = useCreateQuote()
   const saveMutation = useMutation({ mutationFn: async (input: QuoteInput) => { await save?.submit(input) } })
   const pending = mutation.isPending || saveMutation.isPending
@@ -73,7 +73,7 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
     if (requestRunning.current) return
     const requestId = ++generation.current
     setRequestedVersion(requestId)
-    if (!catalog) { form.setError('root', { message: 'Danh mục địa chỉ chưa sẵn sàng.' }); return }
+    if (!catalog || catalogQuery.loading || catalogQuery.isError) { form.setError('root', { message: 'Danh mục địa chỉ chưa sẵn sàng.' }); return }
     const missingSide = (['sender', 'receiver'] as const).find(side => {
       const contact = input[side]
       const location = catalogAddress(catalog, contact.provinceCode, contact.wardCode)
@@ -117,14 +117,15 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
   return <div className="min-w-0 max-w-full space-y-6">
     <div><h1 className="text-2xl font-bold">{save?.title ?? 'So sánh giá vận chuyển'}</h1>
       <p className="text-muted-foreground">{save ? 'Trường * là bắt buộc.' : 'Nhập thông tin gửi hàng, so sánh GHN và GHTK. Trường * là bắt buộc.'}</p></div>
-    {catalogQuery.isError && <Alert tone="warning" title="Chưa cập nhật được danh mục">{catalog ? 'Đang giữ bản đã xác minh gần nhất.' : 'Không có danh mục hợp lệ để chọn địa chỉ.'}<Button type="button" variant="outline" onClick={() => { void catalogQuery.refetch() }}>Tải lại danh mục</Button></Alert>}
+    {catalogQuery.loading && <p role="status">Đang tải danh mục địa chỉ…</p>}
+    {catalogQuery.isError && <Alert tone="warning" title="Chưa cập nhật được danh mục">{'Vui lòng tải lại danh mục địa chỉ.'}<Button type="button" variant="outline" onClick={catalogQuery.retry}>Tải lại danh mục</Button></Alert>}
     <form onSubmit={event => { onInvalidateSelection?.(); void form.handleSubmit(submit, onInvalidSubmit)(event) }} className="space-y-5" noValidate>
       <fieldset className="space-y-5">
         {(['sender', 'receiver'] as const).map((side, index) => <Card key={side} className="p-4 sm:p-6"><details open><summary className="cursor-pointer border-b border-border pb-4 text-lg font-semibold">{index + 1}. {side === 'sender' ? 'Người gửi' : 'Người nhận'}<span className="ml-3 inline-block text-sm font-normal text-muted-foreground">{side === 'sender' ? 'Địa chỉ lấy hàng' : 'Địa chỉ giao hàng'}</span></summary>
           <div className="my-5 space-y-5 [&>div]:sm:grid [&>div]:sm:grid-cols-[11rem_minmax(0,1fr)] [&>div]:sm:items-center [&>div]:sm:gap-x-5 [&>div>p]:sm:col-start-2">{field(`${side}.name`, 'Họ tên')}{field(`${side}.phone`, 'Điện thoại', 'tel')}{field(`${side}.address`, 'Địa chỉ chi tiết')}</div>
           {!save && catalog?.environment === 'SANDBOX' && catalog.provinces.some(p => p.model === 'new' && p.code === currentInput[side]?.provinceCode) &&
             <p className="mb-3 text-sm text-muted-foreground">Nếu biết địa giới cũ, bạn có thể ghi thêm “, phường cũ, quận hoặc huyện cũ” cuối địa chỉ chi tiết. Nếu GHN Sandbox lỗi chuyển đổi, VietGo chỉ dùng mã cũ đã xác minh để thử lại báo giá. Địa chỉ đã chọn vẫn được giữ nguyên.</p>}
-          <AddressSelector side={side} catalog={catalog} value={currentInput[side] ?? {}} invalid={!!(errors[side]?.provinceCode || errors[side]?.wardCode)} onChange={location => {
+          <AddressSelector side={side} loading={catalogQuery.busy[side]} onDistrictChange={catalogQuery[side]} catalog={catalog} value={currentInput[side] ?? {}} invalid={!!(errors[side]?.provinceCode || errors[side]?.wardCode)} onChange={location => {
             form.setValue(`${side}.provinceCode`, location.provinceCode, { shouldDirty: true, shouldValidate: true })
             form.setValue(`${side}.wardCode`, location.wardCode, { shouldDirty: true, shouldValidate: true })
           }}/>
@@ -147,7 +148,7 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
             </Button>
           </Alert>
         )}
-        <Button type="submit" disabled={pending || !catalog}>{pending ? 'Đang xử lý…' : save?.button ?? 'Lấy báo giá mới'}</Button>
+        <Button type="submit" disabled={pending || !catalog || catalogQuery.loading || catalogQuery.isError}>{pending ? 'Đang xử lý…' : save?.button ?? 'Lấy báo giá mới'}</Button>
       </fieldset>
       {errors.occurrenceId && <p role="alert">{errors.occurrenceId.message}</p>}
       {errors.root && <p role="alert">{errors.root.message}</p>}
@@ -155,6 +156,6 @@ export function QuotesPage({ initialInput, onSelectRate, onInvalidateSelection, 
     {saveMutation.isError && <Alert title="Chưa lưu được thông tin gửi hàng" tone="error" />}
     {mutation.isPending && <Spinner label="Đang lấy báo giá độc lập từ GHN/GHTK" />}
     {mutation.isError && <Alert tone="error" title={mutation.error instanceof ApiError && mutation.error.status === 503 ? 'Hai hãng hiện không khả dụng' : 'Không lấy được báo giá'}>Vui lòng kiểm tra thông tin, phiên đăng nhập hoặc thử lấy báo giá mới.</Alert>}
-    {!save && <QuoteComparison quote={quote} input={result?.input} now={now} pending={mutation.isPending} failed={mutation.isError} changed={changed} outdated={!!result && result.requestId !== requestedVersion} onSelectRate={onSelectRate}/>}
+    {!save && <QuoteComparison quote={quote} input={result?.input} now={now} pending={mutation.isPending} failed={mutation.isError} changed={changed} outdated={!!result && result.requestId !== requestedVersion} onSelectRate={onSelectRate && (selection => { catalogQuery.remember(); onSelectRate(selection) })}/>}
   </div>
 }

@@ -1,7 +1,6 @@
-import type { AddressMapping, QuoteCatalog } from '../quote-catalog.js';
+import { QuoteMappingError, catalogIndex, legacyAreaKey, normalizedArea as key, type AddressMapping, type QuoteCatalog } from '../quote-catalog.js';
 import { verifiedLegacyTarget } from '../ghtk/ghtk-legacy-crosswalk.js';
 
-const key = (value: string) => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
 const isSandboxLegacy = (a: AddressMapping) => a.ghn && 'districtId' in a.ghn &&
   a.wardCode === `sb-o-w-${a.ghn.districtId}-${a.ghn.wardCode}`;
 
@@ -14,9 +13,12 @@ export function legacyQuoteAddress(catalog: QuoteCatalog, current: AddressMappin
   if (!district || !ward || !parts.some(Boolean)) return undefined;
   const target = verifiedLegacyTarget(current.provinceName, district, ward);
   if (!target || key(target.newWard) !== key(current.wardName)) return undefined;
-  const matches = catalog.addresses.filter(a => isSandboxLegacy(a) &&
-    a.provinceName === current.provinceName && key(a.districtName ?? '') === district && key(a.wardName) === ward);
-  return matches.length === 1 ? matches[0] : undefined;
+  try {
+    return catalogIndex(catalog).legacyAreas.get(legacyAreaKey(current.provinceName, district, ward)) ?? undefined;
+  } catch (error) {
+    if (error instanceof QuoteMappingError) return undefined;
+    throw error;
+  }
 }
 
 export function sandboxConversionFailure(status: number, body: unknown): boolean {

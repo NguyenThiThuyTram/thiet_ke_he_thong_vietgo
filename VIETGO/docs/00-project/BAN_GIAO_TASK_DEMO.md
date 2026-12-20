@@ -39,8 +39,11 @@ Tài liệu này tổng hợp tình trạng mã nguồn hiện tại, hướng d
    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\local.ps1 database
    cd backend; npm run db:deploy; npm run db:seed; cd ..
 
+   # Nếu đã nhận catalog hybrid đúng phiên bản thì bỏ qua bước này.
    # Đồng bộ danh mục 34 tỉnh mới + 63 tỉnh cũ từ GHN Sandbox (tạo backend/.env.hybrid-catalog.json)
    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\local.ps1 sync-sandbox
+   # Chỉ dùng khi DB phát triển mới đã seed và cần thêm dịch vụ báo giá
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\local.ps1 quote-services
    ```
 
 3. **Chạy Backend và Frontend (mở 2 cửa sổ PowerShell tại `VIETGO/`):**
@@ -72,7 +75,7 @@ Tài liệu này tổng hợp tình trạng mã nguồn hiện tại, hướng d
 - **Nhánh đề xuất:** `main` / `chore/quotes-integration`
 - **Code đã có:**
   - Backend: `backend/src/modules/quotes/`, `backend/src/integrations/carriers/ghn/ghn.adapter.ts`, `ghtk/`, `backend/src/modules/quotes/catalog/sync-sandbox.mjs`
-  - Frontend: `frontend/src/features/quotes/` (`QuotesPage.tsx`, `AddressSelector.tsx`, `QuoteComparison.tsx`, `catalog.snapshot.json`)
+  - Frontend: `frontend/src/features/quotes/` (`QuotesPage.tsx`, `AddressSelector.tsx`, `QuoteComparison.tsx`, `address-catalog.ts` qua API /address-catalog/{level})
 - **Công việc cần làm:**
   - **Backend:** Giữ ổn định `GhnAdapter.getRates`, `GhtkAdapter`, `sync-sandbox.mjs`; hỗ trợ thành viên khi dùng chung `GhnAdapter`.
   - **Frontend:** Rà soát UI-04/UI-05 (hiển thị lệch giá/hết hạn 15 phút, validation SĐT VN `0/+84`, xử lý trường hợp 1 hãng lỗi / 2 hãng lỗi / mixed lỗi + không có dịch vụ, ẩn/cảnh báo rõ GHTK chỉ dùng để báo giá trong demo).

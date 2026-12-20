@@ -144,7 +144,7 @@ node --import tsx src/modules/quotes/next/handoff.mts --run
 node --import tsx src/modules/quotes/next/handoff.mts --serve
 ```
 
-Frontend Demo riêng: VITE_API_MODE=api, VITE_API_BASE_URL=http://127.0.0.1:3024/api/v1, VITE_CARRIER_DEMO=1, VITE_QUOTES_LOCAL_SESSION_URL và VITE_QUOTE_ADDRESS_CATALOG_URL để rỗng; Vite bind127.0.0.1:5184. Mở http://127.0.0.1:5184/dang-ky, dùng tài khoản synthetic mới; `/app/tao-van-don` là luồng thật của main với **carrier Demo**, không broker USER cũ. Server tự đóng và drop DB riêng sau30phút; không dùng dữ liệu demo làm nơi lưu lâu dài. Có thể chạy lại --serve để tạo DB mới; không sửa/xóa database khác để dọn test.
+Demo hiện hành dùng API địa chỉ cùng backend với Quotes. Xem [LIVE_SETUP.md](LIVE_SETUP.md#catalog-api).
 
 Production Quotes giữ hướng dẫn LIVE_SETUP và catalog đã nghiệm thu: CARRIER_MODE=live, production hosts/tokens ở backend/.env, frontend API mode và VITE_CARRIER_DEMO tắt. Chỉ gọi account/compare/Quotes API đọc/tính phí; **không xác nhận Booking khi đang dùng production**. Việc main đã có wrapper Booking không phải cho phép tạo vận đơn production trong test. Để test xác nhận, dùng môi trường cô lập Demo nói trên hoặc Sandbox sau khi Giang hoàn thiện.
 
