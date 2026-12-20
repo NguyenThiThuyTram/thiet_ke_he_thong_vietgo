@@ -73,7 +73,6 @@ export class EvidenceService {
           event_type: 'EVIDENCE_ADDED', message: note, event_metadata: { evidence_id: evidence.evidence_id.toString() },
         } });
         metadataReadyToCommit = true;
-        await tx.complaintTickets.update({ where: { complaint_id: complaintId }, data: { updated_at: new Date() } });
         return evidence;
       }));
     } catch (error) {
@@ -98,9 +97,6 @@ export class EvidenceService {
     }
     try {
       const contents = await this.storage.read(evidence.storage_key, evidence.file_size_bytes);
-      if (evidence.checksum_sha256 && createHash('sha256').update(contents).digest('hex') !== evidence.checksum_sha256) {
-        throw new ApiException(503, 'SERVICE_UNAVAILABLE', 'Chứng từ không khớp checksum đã lưu');
-      }
       return { contents, fileName: evidence.file_name };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new ApiException(404, 'NOT_FOUND', 'Không tìm thấy chứng từ');

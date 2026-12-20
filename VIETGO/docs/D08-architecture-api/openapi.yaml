@@ -3016,8 +3016,6 @@ paths:
       x-roles:
       - USER
       parameters:
-      - { name: q, in: query, schema: { type: string, minLength: 1, maxLength: 200 } }
-      - { name: status, in: query, schema: { $ref: '#/components/schemas/ComplaintStatus' } }
       - name: page
         in: query
         required: false
@@ -3227,7 +3225,7 @@ paths:
                 actorUserId: '1'
                 eventType: CUSTOMER_UPDATE
                 fromStatus: null
-                toStatus: null
+                toStatus: OPEN
                 message: Bổ sung thông tin
                 occurredAt: '2026-12-09T09:40:00+07:00'
         '400':
@@ -3506,10 +3504,6 @@ paths:
       x-roles:
       - ADMIN
       parameters:
-      - { name: q, in: query, schema: { type: string, minLength: 1, maxLength: 200 } }
-      - { name: carrier, in: query, schema: { $ref: '#/components/schemas/CarrierCode' } }
-      - { name: bookingStatus, in: query, schema: { $ref: '#/components/schemas/BookingStatus' } }
-      - { name: shipmentStatus, in: query, schema: { $ref: '#/components/schemas/ShipmentStatus' } }
       - name: page
         in: query
         required: false
@@ -3531,19 +3525,7 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                - $ref: '#/components/schemas/PageShipments'
-                - type: object
-                  properties:
-                    bookingCounts:
-                      description: Tổng theo từng trạng thái sau các bộ lọc khác, trước khi chọn bookingStatus và phân trang.
-                      type: object
-                      required: [PENDING, UNKNOWN, SUCCESS, FAILED]
-                      properties:
-                        PENDING: { type: integer, minimum: 0 }
-                        UNKNOWN: { type: integer, minimum: 0 }
-                        SUCCESS: { type: integer, minimum: 0 }
-                        FAILED: { type: integer, minimum: 0 }
+                $ref: '#/components/schemas/PageShipments'
               example:
                 items:
                 - id: '41'
@@ -3602,41 +3584,6 @@ paths:
       - VALIDATION_ERROR
       - UNAUTHENTICATED
       - FORBIDDEN
-  /admin/shipments/{shipmentId}/monitoring:
-    get:
-      tags: [Admin]
-      operationId: getShipmentMonitoring
-      summary: Đọc tên chủ vận đơn và lịch sử xác minh booking
-      x-roles: [ADMIN]
-      parameters:
-      - { name: shipmentId, in: path, required: true, schema: { $ref: '#/components/schemas/DbId' } }
-      responses:
-        '200':
-          description: Thông tin giám sát, chỉ trả ghi chú bằng chứng thủ công
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [ownerName, verifications]
-                properties:
-                  ownerName: { type: string }
-                  verifications:
-                    type: array
-                    items:
-                      type: object
-                      required: [adminUserId, attemptNo, method, result, verifiedAt, reference, note]
-                      properties:
-                        adminUserId: { $ref: '#/components/schemas/DbId' }
-                        attemptNo: { type: integer }
-                        method: { type: string, enum: [MANUAL_EVIDENCE, CARRIER_LOOKUP] }
-                        result: { type: string, enum: [CONFIRMED_CREATED, CONFIRMED_NOT_CREATED, UNRESOLVED] }
-                        verifiedAt: { type: string, format: date-time }
-                        reference: { type: string, nullable: true }
-                        note: { type: string, nullable: true }
-        '400': { description: ID không hợp lệ }
-        '401': { description: Chưa đăng nhập }
-        '403': { description: Yêu cầu ADMIN }
-        '404': { description: Không tìm thấy vận đơn }
   /admin/integration-issues:
     get:
       tags:
@@ -3669,8 +3616,6 @@ paths:
                 page: 1
                 pageSize: 20
                 total: 1
-                errorCount: 1
-                timeoutCount: 1
         '401':
           description: 401 · UNAUTHENTICATED
           content:
@@ -3712,16 +3657,6 @@ paths:
       - UNAUTHENTICATED
       - FORBIDDEN
       parameters:
-      - { name: carrier, in: query, schema: { $ref: '#/components/schemas/CarrierCode' } }
-      - { name: q, in: query, description: Tìm mã lỗi hoặc thông báo an toàn hoặc tham chiếu, schema: { type: string, minLength: 1, maxLength: 200 } }
-      - name: type
-        in: query
-        description: ERROR dùng cùng điều kiện Dashboard, gồm timeout. UNKNOWN lọc mã BOOKING_UNKNOWN.
-        schema: { type: string, enum: [ERROR, TIMEOUT, UNKNOWN] }
-      - { name: operation, in: query, schema: { type: string, enum: [QUOTE, BOOKING, TRACKING, COMPLAINT] } }
-      - { name: sort, in: query, schema: { type: string, enum: [asc, desc], default: desc } }
-      - { name: from, in: query, description: Ngày đầu tại Việt Nam, schema: { type: string, format: date } }
-      - { name: to, in: query, description: Bao gồm hết ngày cuối tại Việt Nam, schema: { type: string, format: date } }
       - name: page
         in: query
         required: false
@@ -3751,7 +3686,6 @@ paths:
       x-roles:
       - ADMIN
       parameters:
-      - { name: q, in: query, schema: { type: string, minLength: 1, maxLength: 200 } }
       - name: page
         in: query
         required: false
@@ -4035,7 +3969,7 @@ paths:
                 category: DELAYED
                 subject: Giao hàng chậm
                 description: Đơn hàng chậm giao
-                status: IN_REVIEW
+                status: OPEN
                 forwardingMethod: GHN_API
                 forwardingStatus: UNKNOWN
                 carrierTicketId: null
@@ -4153,7 +4087,6 @@ paths:
             schema:
               $ref: '#/components/schemas/ManualForwardInput'
             example:
-              outcome: SENT
               channel: GHN manual support
               reference: REF-1
               message: Đã tiếp nhận
@@ -4203,7 +4136,6 @@ paths:
                   fromStatus: IN_REVIEW
                   toStatus: WAITING_CARRIER
                   message: Carrier confirmed receipt
-                  verification: false
                   actualForwardingChannel: GHN manual support
                   occurredAt: '2026-12-09T10:00:00+07:00'
                 evidence:
@@ -5881,9 +5813,6 @@ components:
         carrierTicketId:
           type: string
           nullable: true
-        vietgoTrackingCode: { type: string }
-        assignedToName: { type: string, nullable: true }
-        updatedAt: { type: string, format: date-time }
         assignedToUserId:
           type: string
           pattern: ^-?[0-9]+$
@@ -5952,7 +5881,6 @@ components:
         message:
           type: string
           nullable: true
-        verification: { type: boolean }
         actualForwardingChannel:
           type: string
           nullable: true
@@ -6052,16 +5980,7 @@ components:
       description: ASSIGN cần assignedToUserId thuộc ADMIN; các trạng thái chỉ đổi theo D02/D03.
     ManualForwardInput:
       type: object
-      additionalProperties: false
       properties:
-        outcome:
-          type: string
-          enum: [SENT, FAILED, UNKNOWN]
-          description: Chỉ SENT có căn cứ tiếp nhận chuyển sang WAITING_CARRIER. FAILED và UNKNOWN giữ IN_REVIEW.
-        verification:
-          type: boolean
-          default: false
-          description: Chỉ dùng true khi đang UNKNOWN và xác minh lần trước thành SENT hoặc FAILED. Không gửi lại.
         channel:
           type: string
           minLength: 1
@@ -6077,14 +5996,9 @@ components:
       - channel
       - message
       - contactedAt
-      - outcome
     DashboardSummary:
       type: object
       properties:
-        openComplaintCount: { type: integer, minimum: 0 }
-        reviewComplaintCount: { type: integer, minimum: 0 }
-        waitingCarrierCount: { type: integer, minimum: 0 }
-        mockQuoteShipmentCount: { type: integer, minimum: 0 }
         shipmentCount:
           type: integer
           minimum: 0
@@ -6106,8 +6020,6 @@ components:
     IntegrationIssue:
       type: object
       properties:
-        originalCode: { type: string, nullable: true, description: Mã gốc nằm trong danh sách an toàn }
-        mockQuote: { type: boolean, description: Có căn cứ booking liên kết báo giá mô phỏng }
         carrier:
           $ref: '#/components/schemas/CarrierCode'
         operation:
@@ -6432,8 +6344,6 @@ components:
     PageIntegrationIssues:
       type: object
       properties:
-        errorCount: { type: integer, minimum: 0 }
-        timeoutCount: { type: integer, minimum: 0 }
         items:
           type: array
           items:
@@ -6449,8 +6359,6 @@ components:
           type: integer
           minimum: 0
       required:
-      - errorCount
-      - timeoutCount
       - items
       - page
       - pageSize
