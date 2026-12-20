@@ -71,6 +71,7 @@ test('Maps only contract fields, converts bigint, and extracts actual forwarding
     evidence_note: null, uploaded_at: date, storage_key: 'private', checksum_sha256: 'private',
   };
   const result = complaintDetailDto({
+    updated_at: date, relation_shipment_id: { vietgo_tracking_code: 'VG' }, relation_assigned_to_user_id: null,
     complaint_id: -1n, shipment_id: -11n, created_by_user_id: -2n, assigned_to_user_id: -2n, complaint_code: 'C1',
     category: 'OTHER', subject: 'sub', description: 'description', status: 'WAITING_CARRIER', forwarding_method: 'GHN_API',
     forwarding_status: 'SENT', carrier_ticket_id: null, created_at: date,
@@ -81,4 +82,14 @@ test('Maps only contract fields, converts bigint, and extracts actual forwarding
   assert.equal(result.history[0].actualForwardingChannel, 'GHN support');
   assert.equal(result.evidence[0].fileSizeBytes, '99');
   assert.doesNotMatch(JSON.stringify(result), /private|do not expose|created_by_user_id/);
+});
+
+test('Accepts matching PNG and both JPEG extensions, rejects mismatched bytes', () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z', 'base64');
+  for (const originalname of ['claim.jpg', 'claim.jpeg']) {
+    assert.equal(validateEvidence({ originalname, mimetype: 'image/jpeg', buffer: jpeg }).mimeType, 'image/jpeg');
+    assert.throws(() => validateEvidence({ originalname, mimetype: 'image/jpeg', buffer: png }));
+  }
+  assert.equal(validateEvidence({ originalname: 'test.png', mimetype: 'image/png', buffer: png }).mimeType, 'image/png');
 });
