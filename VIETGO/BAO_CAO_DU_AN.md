@@ -18,7 +18,7 @@ VietGo là ứng dụng trung gian để shop nhập thông tin kiện hàng, xe
 
 **Một file cấu hình đang dùng:** [`.env.local`](./.env.local) ở thư mục gốc, được Git bỏ qua. Hai file `backend/.env.example` và `frontend/.env.example` chỉ là mẫu công khai, không chứa cấu hình đang dùng. Không chép token vào frontend, báo cáo, ảnh hoặc Git.
 
-Catalog backend hiện là `backend/.env.hybrid-catalog.json` (file dữ liệu local, Git bỏ qua). Giao diện đọc `frontend/public/verified-addresses-hybrid.json`, chỉ gồm tên/mã khu vực công khai. Có **một** khu vực GHN sandbox được xác minh trong catalog: Phường Linh Trung, TP.HCM, mã GHN huyện 3695/phường 90737. Có **ba** khu vực GHTK production từ catalog cũ. Chưa có tuyến gửi–nhận chung được xác minh cho **cả hai hãng** trong cấu hình trộn này; không dùng số liệu ở hai tuyến khác nhau để kết luận so sánh giá.
+UC-01 dùng duy nhất `backend/.env.hybrid-catalog.json` (Git bỏ qua). Giao diện gọi API theo cấp sau đăng nhập. Xem [hướng dẫn catalog và kiểm thử](backend/src/modules/quotes/LIVE_SETUP.md#catalog-api) và [kết quả demo](backend/src/modules/quotes/ADDRESS_MODEL_FIX.md).
 
 Danh sách này không phải địa chỉ toàn quốc hay danh sách địa chỉ người dùng từng nhập. Chọn khu vực chỉ cung cấp mã hành chính cho adapter; người dùng vẫn phải nhập số nhà/đường ở ô địa chỉ chi tiết. Phản hồi báo giá không xác nhận kho, địa chỉ lấy hàng hay khả năng tạo đơn.
 
@@ -89,7 +89,7 @@ VIETGO/
 │  ├─ src/routes/router.tsx           # Route của ứng dụng
 │  ├─ src/features/                   # Màn hình theo nghiệp vụ
 │  ├─ src/services/api-client.ts      # HTTP client
-│  └─ public/verified-addresses-hybrid.json # Danh sách chọn khu vực local
+│  └─ src/features/quotes/address-catalog.ts # React Query theo cấp
 ├─ docs/                              # D01–D08: đặc tả nghiệp vụ, dữ liệu và API
 ├─ references/                        # Tài liệu tham chiếu
 ├─ tests/                             # Kịch bản kiểm tra ngoài module

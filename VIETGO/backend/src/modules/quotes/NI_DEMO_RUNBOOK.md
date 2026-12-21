@@ -34,7 +34,6 @@ $env:VITE_QUOTES_ACCEPTANCE_MODE='1'
 $env:VITE_API_BASE_URL='http://127.0.0.1:3025/api/v1'
 $env:VITE_CARRIER_DEMO=''
 $env:VITE_QUOTES_LOCAL_SESSION_URL=''
-$env:VITE_QUOTE_ADDRESS_CATALOG_URL=''
 node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5185 --strictPort --bypass-lock
 ```
 

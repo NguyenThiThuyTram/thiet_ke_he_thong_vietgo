@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { UnavailableCarrierAdapter } from '../unavailable-carrier.adapter.js';
 import { EnvService } from '../../../config/env.service.js';
 import { CarrierHttpClient, CarrierTransportError } from '../carrier-http.client.js';
-import { CarrierQuoteCatalog, QuoteMappingError, type QuoteCatalog } from '../quote-catalog.js';
+import { catalogIndex, CarrierQuoteCatalog, QuoteMappingError, type QuoteCatalog } from '../quote-catalog.js';
 import type { CarrierRateResult, CarrierTrackingResult, ContactAddress, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
 import { GhtkResolutionCache, resolveGhtkAddress, type ParsedAddress } from './ghtk-address-resolver.js';
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, result } from '../quote-transport.js';
@@ -24,7 +24,6 @@ class AddressResolutionError extends Error {
 export class GhtkAdapter extends UnavailableCarrierAdapter {
   readonly carrier = 'GHTK' as const;
   private readonly resolutionCache = new GhtkResolutionCache();
-  private readonly revisions = new WeakMap<QuoteCatalog, string>();
   constructor(@Inject(EnvService) private readonly env: EnvService,
     @Inject(CarrierHttpClient) private readonly http: CarrierHttpClient,
     @Inject(CarrierQuoteCatalog) private readonly catalog: CarrierQuoteCatalog) { super(); }
@@ -79,8 +78,7 @@ export class GhtkAdapter extends UnavailableCarrierAdapter {
       const base = baseUrl(this.env.ghtkBaseUrl, ['https://services.giaohangtietkiem.vn', 'https://services-staging.ghtklab.com']);
       if (!this.env.ghtkToken) throw new CarrierBusinessError();
       const catalog = this.catalog.load();
-      let revision = this.revisions.get(catalog);
-      if (!revision) { revision = createHash('sha256').update(JSON.stringify(catalog)).digest('hex'); this.revisions.set(catalog, revision); }
+      const { revision } = catalogIndex(catalog);
       const account = createHash('sha256').update(this.env.ghtkToken + '\0' + (this.env.ghtkPartnerCode ?? '')).digest('hex');
       const scope = `${base}:${account}:${revision}`;
       const [sender, receiver] = await Promise.all([
