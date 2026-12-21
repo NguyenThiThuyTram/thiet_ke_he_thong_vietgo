@@ -20,7 +20,7 @@ export const complaintStatuses = {
 } satisfies Record<ComplaintStatus, string>
 export const forwardingStatuses = {
   NOT_SENT: 'Chưa chuyển tiếp', PENDING: 'Đang chuyển tiếp', SENT: 'Đã chuyển tiếp',
-  UNKNOWN: 'Chưa rõ kết quả chuyển tiếp', FAILED: 'Chuyển tiếp thất bại',
+  UNKNOWN: 'Chưa xác định kết quả', FAILED: 'Chuyển tiếp thất bại',
 } as const
 export interface ComplaintInput { shipmentId: DbId; category: Category; subject?: string; description: string }
 export interface Complaint extends Required<ComplaintInput> {
@@ -36,7 +36,10 @@ export interface Evidence {
   id: DbId; fileName: string; mimeType: 'application/pdf' | 'image/jpeg' | 'image/png'
   fileSizeBytes: string; note: string | null; uploadedAt: string
 }
-export interface ComplaintDetail { ticket: Complaint; history: History[]; evidence: Evidence[] }
+export interface ComplaintDetail {
+  ticket: Complaint; history: History[]; evidence: Evidence[]
+  apiForwarding?: { available: boolean; reasons: string[] }
+}
 export type ComplaintAction = 'ASSIGN' | 'START_REVIEW' | 'REQUEST_INFORMATION' | 'MARK_RESOLVED' | 'MARK_REJECTED' | 'CLOSE'
 export interface ActionInput { action: ComplaintAction; assignedToUserId?: DbId; message?: string }
 export interface CarrierUpdate { message: string; source: string; reference?: string; occurredAt: string }

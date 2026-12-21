@@ -40,8 +40,18 @@ export const evidenceSelect = {
   uploaded_at: true,
 } satisfies Prisma.ComplaintEvidenceSelect;
 
+// Fetch the same eligibility inputs for the Admin view and the locked POST.
+const forwardingShipment = { select: {
+  vietgo_tracking_code: true, carrier_tracking_code: true, booking_status: true,
+  relation_rate_id_carrier_id: { select: {
+    relation_quote_attempt_id_carrier_id: { select: {
+      is_mock: true, relation_carrier_id: { select: { carrier_code: true } },
+    } },
+  } },
+} };
+
 const detailSelect = {
-  ...ticketSelect,
+  ...ticketSelect, relation_shipment_id: forwardingShipment,
   complaint_history_complaint_id: {
     orderBy: [{ occurred_at: 'asc' }, { history_id: 'asc' }],
     select: historySelect,
@@ -52,7 +62,9 @@ const detailSelect = {
   },
 } satisfies Prisma.ComplaintTicketsSelect;
 
-const lockedTicketSelect = { ...ticketSelect, last_forwarded_at: true } satisfies Prisma.ComplaintTicketsSelect;
+export type ForwardingTicket = Prisma.ComplaintTicketsGetPayload<{ select: typeof lockedTicketSelect }>;
+
+const lockedTicketSelect = { ...ticketSelect, relation_shipment_id: forwardingShipment, last_forwarded_at: true } satisfies Prisma.ComplaintTicketsSelect;
 
 interface ComplaintPageOptions {
   page?: number;

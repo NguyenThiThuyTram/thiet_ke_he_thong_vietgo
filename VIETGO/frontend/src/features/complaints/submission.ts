@@ -49,7 +49,7 @@ export function finishAttempt(scope: string, key: string) {
 
 const acceptedTypes: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' }
 export function validateEvidence(file: File, existingCount: number) {
-  if (existingCount >= 5) throw new Error('Ticket đã đạt giới hạn 5 chứng từ.')
+  if (existingCount >= 5) throw new Error('Khiếu nại đã đạt giới hạn 5 chứng từ.')
   if (file.size === 0 || file.size > 5_000_000) throw new Error('File phải có dung lượng từ 1 đến 5.000.000 byte.')
   const name = file.name.normalize('NFKC')
   if ([...name].length > 255 || /[\p{C}<>:"/\\|?*]/u.test(name) || /^[.\s]|\s$/.test(name)) throw new Error('Tên chứng từ không hợp lệ.')

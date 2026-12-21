@@ -3,6 +3,8 @@ import { mkdtemp, readdir, rmdir, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { ComplaintService } from '../application/complaint.service.js';
+import { ComplaintRepository } from '../infrastructure/complaint.repository.js';
 import { startComplaintTestApp } from './complaint-test-app.js';
 
 const databaseUrl = process.env.COMPLAINT_TEST_DATABASE_URL;
@@ -40,6 +42,9 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.equal((await request('/complaints', admin, payload, 'admin-create')).status, 403);
     assert.equal((await request('/complaints', owner, { ...payload, category: 'BAD' }, 'invalid')).status, 400);
     assert.equal((await request('/complaints', owner, { ...payload, shipmentId: '9223372036854775808' }, 'invalid')).status, 400);
+    assert.equal((await request('/admin/shipments?bookingStatus=OTHER', admin)).status, 400);
+    assert.equal((await request('/admin/shipments/abc/monitoring', admin)).status, 400);
+    assert.equal((await request('/admin/complaints/1/actions', admin, { action: 'CLOSE', status: 'CLOSED' })).status, 400);
     assert.equal((await request('/admin/shipments?pageSize=101', admin)).status, 400);
     assert.equal((await request('/complaints', stranger, payload, 'unauthorized-shipment')).status, 403);
   });
@@ -95,6 +100,11 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.equal((await request(path, owner, form('not a PDF'))).status, 400);
     assert.equal((await request(path, owner, form(pdf.padEnd(5_000_001, ' ')))).status, 400);
     assert.equal((await request(path, stranger, form())).status, 404);
+    process.env.COMPLAINT_EVIDENCE_DIR = '';
+    try {
+      assert.equal((await request(path, owner, form())).status, 503);
+      assert.equal((await request('/complaints/' + complaintId, owner)).status, 200);
+    } finally { process.env.COMPLAINT_EVIDENCE_DIR = storage; }
     // Force failure after metadata insert on the isolated DB to verify compensation and the exact byte boundary.
     const padding = 5_000_000 - pdf.length - 6;
     const maxPdf = pdf.replace('\nxref', `\n${' '.repeat(padding)}xref`).replace('startxref\n9', `startxref\n${padding + 9}`);
@@ -121,10 +131,12 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     const evidenceId = BigInt(evidence.id);
     const saved = await db.complaintEvidence.findUniqueOrThrow({ where: { evidence_id: evidenceId } });
     try {
+      await db.complaintEvidence.update({ where: { evidence_id: evidenceId }, data: { checksum_sha256: '0'.repeat(64) } });
+      assert.equal((await request(downloadUrl, owner)).status, 503);
       await db.complaintEvidence.update({ where: { evidence_id: evidenceId }, data: { storage_key: 'legacy/unavailable.pdf' } });
       assert.equal((await request(downloadUrl, owner)).status, 404);
     } finally {
-      await db.complaintEvidence.update({ where: { evidence_id: evidenceId }, data: { storage_key: saved.storage_key } });
+      await db.complaintEvidence.update({ where: { evidence_id: evidenceId }, data: { storage_key: saved.storage_key, checksum_sha256: saved.checksum_sha256 } });
     }
   });
 
@@ -139,6 +151,7 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.deepEqual(started.map((response) => response.status).sort(), [200, 422]);
     assert.equal(await db.complaintHistory.count({ where: { complaint_id: BigInt(complaintId), to_status: 'IN_REVIEW' } }), 1);
     assert.equal((await request(actions, admin, { action: 'REQUEST_INFORMATION', message: 'Cần thêm chứng từ' })).status, 200);
+    assert.equal((await request(actions, admin, { action: 'START_REVIEW' })).status, 422);
     const update = await request(updates, owner, { message: 'Nội dung bổ sung' });
     assert.equal(update.status, 201);
     assert.equal((await update.json()).toStatus, null);
@@ -148,13 +161,28 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
   await t.test('deduplicates carrier responses and requires evidence of outcome before closing', async () => {
     const actions = `/admin/complaints/${complaintId}/actions`;
     const updates = `/admin/complaints/${complaintId}/carrier-updates`;
-    // A test fixture models prior confirmed forwarding without calling or simulating a production carrier.
-    await db.complaintTickets.update({ where: { complaint_id: BigInt(complaintId) }, data: {
-      status: 'WAITING_CARRIER', forwarding_status: 'SENT', last_forwarded_at: new Date('2026-12-09T11:00:00Z'),
-    } });
+    const path = `/admin/complaints/${complaintId}`;
+    const detail = '/complaints/' + complaintId;
+    const { apiForwarding } = await (await request(detail, admin)).json();
+    assert.equal(apiForwarding.available, false);
+    assert.match(apiForwarding.reasons.join(' '), /GHN Ticket API/);
+    assert.equal((await (await request(detail, owner)).json()).apiForwarding, undefined);
+    assert.equal((await request(path + '/forward', owner, {})).status, 403);
+    assert.equal((await request(path + '/forward', admin, {})).status, 422);
+    const manual = { outcome: 'SENT', channel: 'TEST fixture', reference: 'TEST-1', message: 'TEST confirmed', contactedAt: new Date().toISOString() };
+    const sends = await Promise.all([1, 2].map(() => request(path + '/manual-forward', admin, manual)));
+    assert.deepEqual(sends.map(r => r.status).sort(), [200, 409]);
+    const forwarded = await sends.find(r => r.ok)!.json();
+    assert.equal(forwarded.ticket.forwardingMethod, 'GHN_API');
+    assert.equal(forwarded.ticket.forwardingStatus, 'SENT');
+    assert.equal(forwarded.history.at(-1).actorUserId, '-13');
+    assert.ok(Number.isFinite(Date.parse(forwarded.history.at(-1).occurredAt)));
+    assert.equal(forwarded.ticket.assignedToName, 'Complaint integration');
+    assert.equal(forwarded.history.at(-1).actualForwardingChannel, manual.channel);
     assert.equal((await request(actions, admin, { action: 'MARK_RESOLVED', message: 'Căn cứ' })).status, 422);
-    const update = { source: 'Verified support', reference: 'integration-1', message: 'Kết quả đã xác minh', occurredAt: '2026-12-09T12:00:00Z' };
-    assert.equal((await request(updates, admin, { ...update, occurredAt: '2026-12-09T10:59:00Z' })).status, 201);
+    const update = { source: 'TEST fixture support', reference: 'integration-1', message: 'Kết quả đã xác minh', occurredAt: new Date().toISOString() };
+    assert.equal((await request(updates, admin, { ...update, occurredAt: new Date(0).toISOString() })).status, 400);
+    assert.equal((await request(updates, admin, { ...update, occurredAt: new Date(Date.now() + 60000).toISOString() })).status, 400);
     assert.equal((await request(actions, admin, { action: 'MARK_RESOLVED', message: 'Phản hồi từ trước khi gửi' })).status, 422);
     const responses = await Promise.all([request(updates, admin, update), request(updates, admin, update)]);
     assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409]);
@@ -169,12 +197,138 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     await db.complaintHistory.create({ data: { complaint_id: BigInt(complaintId), actor_type: 'SYSTEM', event_type: 'TIMEOUT' } });
     const shipments = await (await request('/admin/shipments?pageSize=2', admin)).json();
     assert.equal(shipments.total, 2);
+    assert.deepEqual(shipments.bookingCounts, { PENDING: 1, UNKNOWN: 1, SUCCESS: 0, FAILED: 0 });
     assert.ok(shipments.items.some((item: { bookingStatus: string; shipmentStatus: unknown }) => item.bookingStatus === 'UNKNOWN' && item.shipmentStatus === null));
     const issues = await (await request('/admin/integration-issues', admin)).json();
     assert.equal(issues.total, 4);
+    assert.deepEqual([issues.errorCount, issues.timeoutCount], [3, 2]);
+    const get = async (url: string) => (await request('/admin/' + url, admin)).json();
+    assert.equal((await get('shipments?q=TRACK-11&carrier=GHN&bookingStatus=UNKNOWN&pageSize=1')).total, 1);
+    assert.equal((await get('shipments?page=2&pageSize=1')).items.length, 1);
+    assert.equal((await get('shipments?shipmentStatus=DELIVERED')).total, 0);
+    await db.bookingAttempts.updateMany({ where: { shipment_id: -11n }, data: { error_code: 'ROUTE_NOT_FOUND_SERVICE' } });
+    const booking = await get('integration-issues?operation=BOOKING');
+    assert.equal(booking.items[0].originalCode, 'ROUTE_NOT_FOUND_SERVICE');
+    await db.bookingAttempts.updateMany({ where: { shipment_id: -11n }, data: { error_code: null } });
+    assert.equal((await get('shipments/-11/monitoring')).ownerName, 'Complaint integration');
+    assert.equal((await request('/admin/shipments/-11/monitoring', owner)).status, 403);
+    assert.equal((await get('integration-issues?q=TIMEOUT')).total, 2);
+    assert.equal((await get('integration-issues?q=internal')).total, 0);
+    assert.equal((await get('integration-issues?type=ERROR&pageSize=1')).total, 3);
+    assert.equal((await get('integration-issues?type=TIMEOUT&carrier=GHN&operation=QUOTE&sort=asc&from=2020-01-01&to=2099-01-01')).total, 1);
+    assert.equal((await request('/admin/integration-issues?from=2026-02-30', admin)).status, 400);
+    assert.equal((await get('complaints?q=track-11&status=CLOSED')).total, 1);
+    assert.equal((await (await request('/complaints?q=track-11&status=CLOSED', stranger)).json()).total, 0);
     assert.ok(!JSON.stringify(issues).includes('internal test token'));
     assert.deepEqual(await (await request('/admin/dashboard', admin)).json(), {
-      shipmentCount: 2, pendingBookingCount: 1, unknownBookingCount: 1, integrationErrorCount: 3,
+      openComplaintCount: 0, reviewComplaintCount: 0, waitingCarrierCount: 0, mockQuoteShipmentCount: 0, shipmentCount: 2, pendingBookingCount: 1, unknownBookingCount: 1, integrationErrorCount: 3,
     });
+  });
+
+  await t.test('TEST gateway fixture: atomic claim, timeout, no UNKNOWN retry, rejection and verified acceptance', async () => {
+    await db.shipments.update({ where: { shipment_id: -12n }, data: {
+      booking_status: 'SUCCESS', carrier_tracking_code: 'FIXTURE12',
+    } });
+    async function review(key: string) {
+      const res = await request('/complaints', stranger, { ...payload, shipmentId: '-12' }, key);
+      assert.equal(res.status, 201);
+      const id = (await res.json()).id;
+      assert.equal((await request('/admin/complaints/' + id + '/actions', admin, { action: 'START_REVIEW' })).status, 200);
+      return BigInt(id);
+    }
+    const repository = app.get(ComplaintRepository);
+    const timeoutId = await review('TEST-timeout');
+    let calls = 0;
+    let signalStarted!: () => void, signalFinish!: () => void;
+    const started = new Promise<void>(resolve => { signalStarted = resolve; });
+    const finish = new Promise<void>(resolve => { signalFinish = resolve; });
+    const timeout = new ComplaintService(repository, { ticketPermissionVerified: true, async submitGHNTicket() {
+      calls++; signalStarted(); await finish; throw new Error('TEST timeout');
+    } });
+    const ready = await repository.findDetailForAdmin(timeoutId);
+    assert.ok(ready);
+    assert.equal(timeout.apiForwarding(ready).available, true);
+    const shipment = ready.relation_shipment_id;
+    for (const code of [null, ' ', 'DEMO-GHN', 'X'.repeat(33)]) {
+      assert.equal(timeout.apiForwarding({ ...ready, relation_shipment_id: { ...shipment, carrier_tracking_code: code } }).available, false);
+    }
+    const unverified = new ComplaintService(repository, { ticketPermissionVerified: false, submitGHNTicket: async () => assert.fail('blocked') });
+    await assert.rejects(unverified.forward(timeoutId, -13n), { status: 422 });
+    const pending = timeout.forward(timeoutId, -13n);
+    await Promise.race([started, pending]);
+    try {
+      await assert.rejects(timeout.forward(timeoutId, -13n), { status: 409 });
+    } finally { signalFinish(); }
+    assert.equal((await pending).forwarding_status, 'UNKNOWN');
+    await assert.rejects(timeout.forward(timeoutId, -13n), { status: 422 });
+    assert.equal(calls, 1);
+    const verifiedFailure = await timeout.recordManualForward(timeoutId, -13n, {
+      outcome: 'FAILED', verification: true, channel: 'TEST GHN', message: 'Not received', contactedAt: new Date(),
+    });
+    assert.deepEqual([verifiedFailure.status, verifiedFailure.forwarding_status, calls], ['IN_REVIEW', 'FAILED', 1]);
+    const id = await review('TEST-reject');
+    const service = new ComplaintService(repository, { ticketPermissionVerified: true, async submitGHNTicket() {
+      const sent = ++calls === 3;
+      return { status: sent ? 'SENT' : 'FAILED', carrierTicketId: sent ? 'TEST-ID' : null,
+        carrierReference: 'TEST-REF', rawStatus: null };
+    } });
+    await assert.rejects(service.forward(id, -13n), { status: 502 });
+    assert.equal((await repository.findById(id))?.forwarding_status, 'FAILED');
+    const accepted = await service.forward(id, -13n);
+    assert.equal(accepted.status, 'WAITING_CARRIER');
+    assert.equal(accepted.carrier_ticket_id, 'TEST-ID');
+    await assert.rejects(service.forward(id, -13n), { status: 422 });
+    await service.recordCarrierUpdate(id, -13n, { source: 'TEST gateway', message: 'TEST denied', occurredAt: new Date() });
+    await service.act(id, -13n, { action: 'REQUEST_INFORMATION', message: 'TEST supplement' });
+    await service.addCustomerUpdate(id, -12n, 'TEST supplement');
+    assert.equal((await service.act(id, -13n, { action: 'START_REVIEW' })).status, 'WAITING_CARRIER');
+    assert.equal(calls, 3);
+    await assert.rejects(service.act(id, -13n, { action: 'MARK_REJECTED', message: 'TEST stale' }), { status: 422 });
+    await service.recordCarrierUpdate(id, -13n, { source: 'TEST gateway', message: 'TEST final', occurredAt: new Date() });
+    await service.act(id, -13n, { action: 'MARK_REJECTED', message: 'TEST denied' });
+    assert.equal((await service.act(id, -13n, { action: 'CLOSE' })).status, 'CLOSED');
+  });
+
+  await t.test('TEST GHTK fixture uses only manual contact, without a carrier ticket ID', async () => {
+    const { carrier_id } = await db.carriers.create({ data: { carrier_code: 'GHTK', carrier_name: 'TEST GHTK' } });
+    const { service_id } = await db.carrierServices.create({ data: { carrier_id, service_code: 'TEST', service_name: 'TEST' } });
+    const { quote_attempt_id } = await db.quoteAttempts.create({ data: { carrier_id, rate_request_id: -12n, request_status: 'SUCCESS' } });
+    const { rate_id } = await db.rates.create({ data: { carrier_id, service_id, quote_attempt_id } });
+    const row = await db.shipments.findUniqueOrThrow({ where: { shipment_id: -12n } });
+    await db.shipments.create({ data: { ...row, shipment_id: -14n, carrier_id, rate_id, booking_key: 'TEST-GHTK',
+      carrier_tracking_code: 'TEST-GHTK', vietgo_tracking_code: 'TEST-VG-GHTK', parcel_snapshot: { weightGrams: 500 } } });
+    const created = await request('/complaints', stranger, { ...payload, shipmentId: '-14' }, 'TEST-GHTK');
+    assert.equal(created.status, 201);
+    const path = '/admin/complaints/' + (await created.json()).id;
+    assert.equal((await request(path + '/actions', admin, { action: 'START_REVIEW' })).status, 200);
+    assert.equal((await request(path + '/forward', admin, {})).status, 422);
+    const contact = { channel: 'TEST hotline', message: 'TEST receipt', contactedAt: new Date().toISOString() };
+    assert.equal((await request(path + '/manual-forward', admin, { ...contact, status: 'UNKNOWN' })).status, 400);
+    const send = (body: object) => request(path + '/manual-forward', admin, { ...contact, ...body });
+    assert.equal((await send({})).status, 400);
+    assert.equal((await send({ outcome: 'BAD' })).status, 400);
+    assert.equal((await request(path + '/manual-forward', owner, { ...contact, outcome: 'SENT' })).status, 403);
+    const failed = await (await send({ outcome: 'FAILED' })).json();
+    assert.deepEqual([failed.ticket.status, failed.ticket.forwardingStatus, failed.history.at(-1).eventType],
+      ['IN_REVIEW', 'FAILED', 'FORWARD_FAILED']);
+    assert.equal((await send({ outcome: 'FAILED' })).status, 409);
+    const unknown = await (await send({ outcome: 'UNKNOWN', contactedAt: new Date().toISOString() })).json();
+    assert.deepEqual([unknown.ticket.status, unknown.ticket.forwardingStatus, unknown.history.at(-1).eventType],
+      ['IN_REVIEW', 'UNKNOWN', 'FORWARD_UNKNOWN']);
+    assert.equal((await send({ outcome: 'SENT', contactedAt: new Date().toISOString() })).status, 409);
+    const result = await send({ outcome: 'SENT', verification: true, contactedAt: new Date().toISOString() });
+    assert.equal(result.status, 200);
+    const { ticket, history } = await result.json();
+    assert.equal(history.at(-1).verification, true);
+    const byCode = await request('/admin/shipments?q=TEST-GHTK&carrier=GHTK', admin);
+    assert.equal((await byCode.json()).total, 1);
+    assert.deepEqual([ticket.forwardingMethod, ticket.forwardingStatus, ticket.carrierTicketId], ['GHTK_MANUAL', 'SENT', null]);
+    assert.equal((await request(path + '/carrier-updates', admin, {
+      source: 'TEST hotline', message: 'TEST reply', occurredAt: new Date().toISOString(),
+    })).status, 201);
+    assert.equal((await request(path + '/actions', admin, { action: 'MARK_REJECTED', message: 'TEST evidence' })).status, 200);
+    assert.equal((await request(path + '/actions', admin, { action: 'CLOSE' })).status, 200);
+    assert.equal((await request(path + '/actions', admin, { action: 'ASSIGN', assignedToUserId: '-13' })).status, 422);
+    assert.equal((await send({ outcome: 'SENT' })).status, 409);
   });
 });
