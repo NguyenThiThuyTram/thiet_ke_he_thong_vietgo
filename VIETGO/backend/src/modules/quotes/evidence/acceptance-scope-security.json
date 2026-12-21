@@ -1,9 +1,0 @@
-{
-  "checkedAt": "2026-12-13T05:05:54.854Z",
-  "scope": "TRACKED_AND_UNTRACKED_DIFF",
-  "filesScanned": 2,
-  "violations": [],
-  "knownCredentialValuesPrinted": false,
-  "sharedSourceChanged": false,
-  "dotenvIgnored": true
-}

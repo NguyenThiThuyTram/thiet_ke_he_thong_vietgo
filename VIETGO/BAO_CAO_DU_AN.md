@@ -1,6 +1,6 @@
-# VietGo — báo cáo tổng hợp và hướng dẫn chạy local
+﻿# VietGo — báo cáo tổng hợp và hướng dẫn chạy local
 
-**Chốt ngày 13/12/2026.** Tài liệu này là điểm đọc chính cho bản local hiện tại. Các ghi chú trong thư mục module và `reports/submissions` là lịch sử triển khai, không thay thế trạng thái dưới đây.
+**Bản tổng hợp chốt ngày 13/12/2026.** Đây là điểm đọc chính cho cấu hình local được ghi trong báo cáo; log kiểm thử và báo cáo triển khai cũ đã được dọn khỏi repository.
 
 ## 1. Dự án làm gì
 
@@ -93,10 +93,10 @@ VIETGO/
 ├─ docs/                              # D01–D08: đặc tả nghiệp vụ, dữ liệu và API
 ├─ references/                        # Tài liệu tham chiếu
 ├─ tests/                             # Kịch bản kiểm tra ngoài module
-└─ reports/                           # Bằng chứng, ảnh và lịch sử nộp bài
+└─ reports/                           # Dành cho tài liệu nộp bài hiện hành
 ```
 
-Các file `HANDOVER`, `ACCEPTANCE`, `NI_*`, `LIVE_*` trong module Quotes ghi lịch sử từng nhánh/lần thử. Giữ chúng để truy vết bằng chứng và liên kết cũ; **không dùng chúng làm hướng dẫn chạy bản local hiện hành**. Những lệnh cũ dựa vào `CARRIER_MODE`, `VITE_API_MODE` hoặc script `next/handoff.mts` đã ngừng hỗ trợ sau đợt dọn dẹp này. `TEAM_HANDOVER.md` là phân công nhóm, còn D01–D08 là đặc tả thiết kế, nên không gộp vào báo cáo vận hành này.
+Trong module Quotes, giữ lại hướng dẫn catalog và ghi chú kỹ thuật còn liên quan; log kiểm thử và các bản bàn giao/đề xuất cũ đã được loại bỏ. Những lệnh cũ dựa vào `CARRIER_MODE`, `VITE_API_MODE` hoặc script `next/handoff.mts` đã ngừng hỗ trợ. `TEAM_HANDOVER.md` là phân công nhóm, còn D01–D08 là đặc tả thiết kế, nên không gộp vào báo cáo vận hành này.
 
 ## 6. Việc còn lại trước khi chốt nghiệm thu toàn quốc
 

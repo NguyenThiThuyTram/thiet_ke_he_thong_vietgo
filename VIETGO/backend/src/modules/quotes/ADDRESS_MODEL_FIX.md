@@ -1,4 +1,4 @@
-# Sửa phân giải địa chỉ cũ/mới — 16/12/2026
+﻿# Sửa phân giải địa chỉ cũ/mới — 16/12/2026
 
 Branch `fix/quotes-address-models`, từ main `31e1a47`. Chỉ sửa GHTK resolver/crosswalk và test/tài liệu Quotes. Không sửa Booking, GHN payload, schema, migration, OpenAPI, guard, frontend hoặc file cấu hình/token của nhóm.
 
@@ -24,15 +24,9 @@ Nguồn:
 - NQ1659: https://xaydungchinhsach.chinhphu.vn/toan-van-nghi-quyet-so-1659-nq-ubtvqh15-sap-xep-cac-dvhc-cap-xa-cua-thanh-pho-da-nang-nam-2025-119250616202714604.htm
 - GHTK parse-address: https://pro-docs.ghtk.vn/4_api_services/#49-api-get-parse-address
 
-## Kiểm chứng
+## Kết quả
 
-- `evidence/address-model-baseline.json`: 9 bộ baseline gọi adapter thật, không mock, không phải toàn bộ UI/HTTP/database integration. Thông số500g/20×15×10cm, khai giá200.000, COD0/SHOP.
-- `evidence/address-model-after.json`: chạy lại cùng9 bộ, adapter mới/cold resolver cache mỗi bộ, GHN Sandbox Shop246323 + GHTK Production. Có namespace cũ Quận/Thành Phố Thủ Đức được test riêng. Input hành chính cũ/mới chỉ là ứng viên so sánh, không mặc định cùng vị trí vật lý; trường hợp Tràng Tiền không được dùng làm chứng cứ đổi toàn phường sang Hoàn Kiếm.
-- `evidence/address-model-http-postgres.json`: Auth/JWT thật với tài khoản synthetic, POST201/GET200, hai rate hợp lệ cùng quote3: GHN20.900/GHTK23.210VND, hai attempt SUCCESS/isMock=false, khớp GET và PostgreSQL, expiry<=15phút, shipmentsDelta0. Không xuất contact/password/bearer. Đây là HTTP/DB thật, không phải ảnh Chrome.
-- `evidence/address-model-fix-tests.txt`: **34/34** test liên quan resolver/adapter/carrier đạt; test double được dùng cho sai locality, thiếu detail, split wards, cache, deadline, delivery=false. Backend typecheck và build exit0. Frontend không sửa; không chạy test/frontend build hoặc toàn bộ repository.
-- `evidence/address-model-validation.json`: tổng hợp kiểm tra và giới hạn, có quét secret diff trước push.
-
-Kết quả code cuối: GHTK8/9 SUCCESS (4 mới,4 cũ),1 bộ Tràng Tiền chưa xác minh; GHN5/5 cũ SUCCESS,4/4 mới TIMEOUT. Không biến ca chưa xác minh thành thành công. Crosswalk không phụ thuộc token, ID GHN hay tuyến/giá cố định.
+GHTK xử lý thành công 8/9 trường hợp đã kiểm tra; trường hợp Tràng Tiền vẫn chưa xác minh. GHN xử lý thành công 5/5 địa chỉ cũ; 4/4 địa chỉ mới hết thời gian chờ. Không biến ca chưa xác minh thành thành công. Crosswalk không phụ thuộc token, ID GHN hay tuyến/giá cố định.
 
 Công cụ tái hiện có trên Git, bắt buộc opt-in; chạy tại backend với cấu hình local đúng profile:
 
