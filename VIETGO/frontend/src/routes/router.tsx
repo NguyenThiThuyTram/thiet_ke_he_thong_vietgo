@@ -8,7 +8,7 @@ import { AdminComplaintsPage } from '@/features/admin/AdminComplaintsPage'
 import { AdminIntegrationPage } from '@/features/admin/AdminIntegrationPage'
 import { AdminShipmentsPage } from '@/features/admin/AdminShipmentsPage'
 import { ComplaintsPage } from '@/features/complaints/ComplaintsPage'
-import { CreateShipmentPage, ShipmentBrowser } from '@/features/shipments/ShipmentRoutes'
+import { CreateShipmentEntry, CreateShipmentPage, ShipmentBookingResultPage, ShipmentBrowser } from '@/features/shipments/ShipmentRoutes'
 import { TrackingPage } from '@/features/tracking/TrackingPage'
 import { AdminHome, OperationsPage, ShopHome } from './IntegratedPages'
 
@@ -24,7 +24,12 @@ export const routes = [
   ]},
   { path: '/app', element: <ProtectedPortal portal="shop"/>, errorElement: <RouteError/>, children: [
     { index: true, element: <ShopHome/> },
-    { path: 'tao-van-don', element: <CreateShipmentPage/> },
+    { path: 'tao-van-don', children: [
+      { index: true, element: <CreateShipmentEntry/> },
+      { path: 'chon-dich-vu', element: <CreateShipmentPage step="select"/> },
+      { path: 'xac-nhan', element: <CreateShipmentPage step="review"/> },
+      { path: 'ket-qua/:shipmentId', element: <ShipmentBookingResultPage/> },
+    ] },
     { path: 'van-don', element: <ShipmentBrowser/> },
     { path: 'van-don/:shipmentId', element: <ShipmentBrowser/> },
     { path: 'theo-doi', element: <TrackingPage key="tracking"/> },
@@ -37,7 +42,6 @@ export const routes = [
   { path: '/admin', element: <ProtectedPortal portal="admin"/>, errorElement: <RouteError/>, children: [
     { index: true, element: <AdminHome/> },
     { path: 'van-don', element: <OperationsPage page={AdminShipmentsPage}/> },
-    { path: 'van-don/:shipmentId', element: <OperationsPage page={AdminShipmentsPage}/> },
     { path: 'tich-hop', element: <OperationsPage page={AdminIntegrationPage}/> },
     { path: 'khieu-nai', element: <OperationsPage page={AdminComplaintsPage}/> },
     { path: '*', element: <NotFoundPage/> },

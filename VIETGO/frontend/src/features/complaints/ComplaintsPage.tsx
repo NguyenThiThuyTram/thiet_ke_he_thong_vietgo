@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Package, MessageSquarePlus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Alert, Button, Card, ConfirmationDialog, EmptyState, Input, Select, Textarea, Toast } from '@/components/ui'
@@ -31,7 +31,7 @@ function ShopComplaints({ scope, downloadBlob }: { scope: FeatureScope; download
     {creating && <CreateComplaintForm key={shipmentId} scope={scope} shipmentId={shipmentId} onCreated={(id) => {
       setSelected(id); setPage(1); setCreating(false); setNotice('Đã lưu khiếu nại. Bạn có thể tải chứng từ trong chi tiết ticket.')
     }} />}
-    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <ComplaintList scope={scope} admin={false} page={page} setPage={setPage} selected={selected} onSelect={setSelected} />
       {selected ? <ComplaintDetailPanel key={selected} scope={scope} id={selected} downloadBlob={downloadBlob}>
         {(detail) => detail.ticket.status === 'WAITING_CUSTOMER' && <CustomerUpdateForm scope={scope} id={selected} />}
@@ -61,10 +61,8 @@ function CreateComplaintForm({ scope, shipmentId, onCreated }: { scope: FeatureS
     return ticket
   }, async (ticket) => { await invalidate(); onCreated(ticket.id) })
   const choices = shipments.data?.items ?? []
-  const chosen = choices.find(item => item.id === input.shipmentId)
   const update = <K extends keyof ComplaintInput,>(key: K, value: ComplaintInput[K]) => setInput((form) => ({ ...form, [key]: value }))
-  return <Card className="space-y-4"><h2 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus className="text-brand-dark" size={20} />Tạo khiếu nại</h2>
-    <p className="text-sm text-muted-foreground">Chọn vận đơn và mô tả sự việc. Sau khi gửi, bạn có thể đính kèm tối đa 5 chứng từ trong chi tiết ticket.</p>
+  return <Card className="space-y-4"><h2 className="text-lg font-bold">Tạo khiếu nại</h2>
     {pending && <Alert title="Có lần gửi cần đối chiếu" tone="warning"><p>Gửi lại cùng nội dung để giữ mã lần gửi, hoặc kiểm tra danh sách ticket trước khi bắt đầu yêu cầu khác.</p>
       <Button type="button" className="mt-2" variant="outline" disabled={create.isPending} onClick={() => setConfirmReset(true)}>Bắt đầu yêu cầu khác</Button>
     </Alert>}
@@ -85,14 +83,11 @@ function CreateComplaintForm({ scope, shipmentId, onCreated }: { scope: FeatureS
           {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>}</Field>
       </div>
-      {chosen && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-accent p-3 text-sm text-brand-dark">
-        <Package size={18} /><strong>{chosen.vietgoTrackingCode}</strong>{chosen.carrier} · {chosen.carrierTrackingCode ?? 'Chưa có mã hãng'}
-      </div>}
       {shipments.data && shipments.data.total > shipments.data.pageSize && <ResultPagination data={shipments.data} onChange={setShipPage} />}
       <Field label="Tiêu đề (tùy chọn)" hint="Tối đa 200 ký tự. Nếu để trống, tiêu đề được chọn theo loại khiếu nại.">{(id, hintId) => <Input id={id} aria-describedby={hintId} maxLength={200} value={input.subject ?? ''} onChange={(event) => update('subject', event.target.value)} disabled={create.isPending} />}</Field>
-      <Field label="Mô tả khiếu nại">{(id) => <Textarea id={id} rows={4} placeholder="Sự việc xảy ra khi nào? Bạn cần CSKH hỗ trợ điều gì?" required value={input.description} onChange={(event) => update('description', event.target.value)} disabled={create.isPending} />}</Field>
+      <Field label="Mô tả khiếu nại">{(id) => <Textarea id={id} required value={input.description} onChange={(event) => update('description', event.target.value)} disabled={create.isPending} />}</Field>
       {create.error && <Alert title="Chưa thể xác nhận tạo khiếu nại" tone="error">{errorText(create.error)}</Alert>}
-      <Button type="submit" className="justify-self-start" disabled={create.isPending || !input.shipmentId || !input.description.trim()}>{create.isPending ? 'Đang gửi…' : 'Gửi khiếu nại'}</Button>
+      <Button type="submit" className="justify-self-start" disabled={create.isPending || !input.shipmentId}>{create.isPending ? 'Đang gửi…' : 'Gửi khiếu nại'}</Button>
     </form>
   </Card>
 }

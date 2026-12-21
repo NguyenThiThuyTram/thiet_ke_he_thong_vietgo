@@ -4,9 +4,6 @@ import { PrismaService } from '../../../database/prisma.service.js';
 import type { ComplaintCategory, ComplaintStatus, ForwardingMethod } from '../domain/complaint.types.js';
 
 const ticketSelect = {
-  updated_at: true,
-  relation_shipment_id: { select: { vietgo_tracking_code: true } },
-  relation_assigned_to_user_id: { select: { full_name: true } },
   complaint_id: true,
   shipment_id: true,
   created_by_user_id: true,
@@ -58,8 +55,6 @@ const detailSelect = {
 const lockedTicketSelect = { ...ticketSelect, last_forwarded_at: true } satisfies Prisma.ComplaintTicketsSelect;
 
 interface ComplaintPageOptions {
-  q?: string;
-  status?: ComplaintStatus;
   page?: number;
   pageSize?: number;
 }
@@ -123,7 +118,7 @@ export class ComplaintRepository {
   }
 
   listForUser(ownerId: bigint, options: ComplaintPageOptions = {}) {
-    return this.list({ ...ownedBy(ownerId), ...(options.status && { status: options.status }) }, options);
+    return this.list(ownedBy(ownerId), options);
   }
 
   listForAdmin({ status, ...options }: ComplaintPageOptions & { status?: ComplaintStatus } = {}) {
@@ -158,7 +153,7 @@ export class ComplaintRepository {
         complaint_id: complaintId,
         relation_complaint_id: ownerId === undefined ? undefined : ownedBy(ownerId),
       },
-      select: { ...evidenceSelect, storage_key: true, checksum_sha256: true },
+      select: { ...evidenceSelect, storage_key: true },
     });
   }
 
@@ -218,11 +213,7 @@ export class ComplaintRepository {
     }
   }
 
-  private async list(where: Prisma.ComplaintTicketsWhereInput, { page = 1, pageSize = 20, q }: ComplaintPageOptions) {
-    if (q) {
-      const match = { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
-      where.OR = [{ complaint_code: match }, { subject: match }, { relation_shipment_id: { vietgo_tracking_code: match } }];
-    }
+  private async list(where: Prisma.ComplaintTicketsWhereInput, { page = 1, pageSize = 20 }: ComplaintPageOptions) {
     const skip = (page - 1) * pageSize;
     if (!Number.isSafeInteger(page) || page < 1 || !Number.isInteger(pageSize)
         || pageSize < 1 || pageSize > 100 || !Number.isSafeInteger(skip)) {

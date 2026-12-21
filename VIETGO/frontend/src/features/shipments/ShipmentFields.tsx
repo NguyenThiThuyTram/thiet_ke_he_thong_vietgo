@@ -3,8 +3,8 @@ import type { LucideIcon } from 'lucide-react'
 import { AddressDisplay, ShipmentStatusBadge } from '@/components/domain'
 import { Badge, Card } from '@/components/ui'
 import { ghnFeeLabels, type GhnFeeBreakdown, type GhnOrderFees } from './ghn-fees'
-import { confirmedFeeDisplay, formatFeeMoney, formatInteger, formatMoney, missing, quoteFeeDisplay } from './shipment-display'
-import type { ContactAddress, Money, Parcel, Rate, ShipmentDetail, ShipmentStatus } from './shipment.types'
+import { bookingIssue, confirmedFeeDisplay, formatFeeMoney, formatInteger, formatMoney, missing, quoteFeeDisplay } from './shipment-display'
+import type { BookingAttemptSummary, CarrierCode, ContactAddress, Money, Parcel, Rate, ShipmentDetail, ShipmentStatus } from './shipment.types'
 
 export function TransportStatus({ status }: { status: ShipmentStatus | null }) {
   return status ? <ShipmentStatusBadge status={status} /> : <Badge>{missing}</Badge>
@@ -17,6 +17,25 @@ export function FieldList({ fields }: { fields: { label: string; value: ReactNod
       <dd className="min-w-0 max-w-full break-words font-medium">{value ?? missing}</dd>
     </div>)}
   </dl>
+}
+
+export function BookingIssueDetails({ carrier, errorCode, apiDiagnostic }: {
+  carrier: CarrierCode
+  errorCode?: BookingAttemptSummary['errorCode']
+  apiDiagnostic?: BookingAttemptSummary['apiDiagnostic']
+}) {
+  const issue = bookingIssue(carrier, errorCode)
+  if (!issue) return null
+  const status = (code: unknown) => typeof code === 'number' && Number.isInteger(code) && code >= 100 && code <= 599 ? code : null
+  const httpStatus = status(apiDiagnostic?.httpStatus)
+  const responseCode = status(apiDiagnostic?.responseCode)
+  return <div className="mt-1 space-y-1">
+    <p>{issue.reason}</p>
+    <p>Nguồn lỗi {issue.source} · Mã lỗi <code>{issue.code}</code>
+      {httpStatus !== null && <> · HTTP {httpStatus}</>}
+      {responseCode !== null && responseCode !== httpStatus && <> · Mã phản hồi {responseCode}</>}
+    </p>
+  </div>
 }
 
 export function SectionTitle({ icon: Icon, children }: { icon?: LucideIcon; children: ReactNode }) {

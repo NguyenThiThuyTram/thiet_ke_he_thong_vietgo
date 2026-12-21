@@ -86,13 +86,14 @@ async function writeOutcome(tx: Tx, row: ShipmentRow, attempt: NonNullable<Retur
     ...(outcome.status === 'SUCCESS' && {
       carrier_tracking_code: outcome.code, confirmed_shipping_fee: outcome.shippingFee ?? row.confirmed_shipping_fee,
       confirmed_total_fee: outcome.totalFee ?? row.confirmed_total_fee,
+      confirmed_eta_expected_at: outcome.confirmedEtaExpectedAt,
       shipment_status: 'WAITING_PICKUP', status_updated_at: time,
     }),
   } });
   await tx.bookingAttempts.update({ where: { attempt_id: attempt.attempt_id }, data: {
     attempt_status: outcome.status, carrier_reference: outcome.reference ?? attempt.carrier_reference,
     error_code: audit === undefined ? outcome.errorCode ?? attempt.error_code : attempt.error_code,
-    error_message: audit ?? (outcome.errorMessage ? recordBookingError(attempt.error_message, outcome.errorMessage) : attempt.error_message),
+    error_message: audit ?? (outcome.errorMessage ? recordBookingError(attempt.error_message, outcome.errorMessage, outcome.apiDiagnostic) : attempt.error_message),
     completed_at: outcome.status === 'PENDING' ? null : attempt.completed_at ?? time,
   } });
   return findShipment(tx, row.shipment_id);

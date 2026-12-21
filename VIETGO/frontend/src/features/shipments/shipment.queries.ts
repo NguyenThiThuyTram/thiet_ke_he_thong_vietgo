@@ -20,7 +20,8 @@ export function useShipments({ service, scope }: ShipmentContext, filters: Shipm
   })
 }
 
-export function useShipment({ service, scope }: ShipmentContext, id: DbId | undefined) {
+export function useShipment({ service, scope }: ShipmentContext, id: DbId | undefined,
+  validate?: (shipment: ShipmentDetail, before: ShipmentDetail | undefined) => void) {
   const client = useQueryClient()
   const key = detailKey(scope, id)
   return useQuery({
@@ -28,6 +29,7 @@ export function useShipment({ service, scope }: ShipmentContext, id: DbId | unde
     queryFn: id === undefined ? skipToken : async ({ signal }) => {
       const before = client.getQueryData<ShipmentDetail>(key)
       const shipment = await service.detail(id, signal)
+      validate?.(shipment, before)
       if (!signal.aborted && before && before.bookingStatus !== shipment.bookingStatus) {
         void client.invalidateQueries({ queryKey: listKey(scope) })
       }

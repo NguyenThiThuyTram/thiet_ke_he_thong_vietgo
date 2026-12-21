@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, ArrowUpRight, CircleHelp, Clock3, Headphones, RefreshCw, Truck } from 'lucide-react'
+import { Activity, CircleHelp, Clock3, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
-import { Badge, Button, Card, StatCard } from '@/components/ui'
+import { Card, StatCard } from '@/components/ui'
 import { FeatureBoundary, LoadState, type FeatureProps, type FeatureScope } from '../complaints/feature-ui'
 import { queryPolicy } from '../complaints/feature-utils'
 import { adminService } from './service'
@@ -17,47 +17,24 @@ function Dashboard({ scope }: { scope: FeatureScope }) {
   const summary = useQuery({ ...queryPolicy, queryKey: [...scope.key, 'admin-dashboard'], queryFn: ({ signal }) => adminService.dashboard(signal) })
   const data = summary.data
   return <div className="min-w-0 space-y-5">
-    <PageHeader action={<Button variant="outline" disabled={summary.isFetching} onClick={() => void summary.refetch()}><RefreshCw size={16} />Làm mới</Button>} title="Tổng quan vận hành" description="Số liệu toàn thời gian từ vận đơn và nhật ký tích hợp VietGo." />
+    <PageHeader title="Tổng quan vận hành" description="Số liệu toàn thời gian từ vận đơn và nhật ký tích hợp VietGo." />
     <LoadState loading={summary.isPending} error={summary.error} retry={() => void summary.refetch()} />
     {data && <>
-      {data.mockQuoteShipmentCount > 0 && <Badge tone="warning">{data.mockQuoteShipmentCount} vận đơn dùng báo giá mô phỏng</Badge>}
       <section aria-label="Chỉ số toàn thời gian" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Link className="rounded-xl transition hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring active:opacity-75" to="/admin/van-don"><StatCard label="Tổng vận đơn" value={displayCount(data.shipmentCount)} icon={<Truck className="size-5" />} /></Link>
-        <Link className="rounded-xl transition hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring active:opacity-75" to="/admin/van-don?bookingStatus=PENDING"><StatCard label="Booking đang xử lý" value={displayCount(data.pendingBookingCount)} icon={<Clock3 className="size-5" />} /></Link>
-        <Link className="rounded-xl transition hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring active:opacity-75" to="/admin/van-don?bookingStatus=UNKNOWN"><StatCard label="Booking chưa xác định" value={displayCount(data.unknownBookingCount)} icon={<CircleHelp className="size-5" />} /></Link>
-        <Link className="rounded-xl transition hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring active:opacity-75" to="/admin/tich-hop?type=ERROR"><StatCard label="Lỗi tích hợp đã ghi nhận" value={displayCount(data.integrationErrorCount)} icon={<Activity className="size-5" />} /></Link>
+        <StatCard label="Tổng vận đơn" value={displayCount(data.shipmentCount)} icon={<Truck className="size-5" />} />
+        <StatCard label="Booking đang xử lý" value={displayCount(data.pendingBookingCount)} icon={<Clock3 className="size-5" />} />
+        <StatCard label="Booking chưa xác định" value={displayCount(data.unknownBookingCount)} icon={<CircleHelp className="size-5" />} />
+        <StatCard label="Lỗi tích hợp đã ghi nhận" value={displayCount(data.integrationErrorCount)} icon={<Activity className="size-5" />} />
       </section>
-      {data.shipmentCount === 0 && data.integrationErrorCount === 0 && <p>Chưa ghi nhận vận đơn hoặc lỗi tích hợp.</p>}
-      <section aria-label="Giám sát vận hành" className="grid gap-5 xl:grid-cols-2">
-        <Card className="space-y-5">
-          <h2 className="flex items-center gap-2 font-bold"><Truck size={19} className="text-brand-dark" />Booking cần theo dõi</h2>
-          {[
-            { label: 'Đang xử lý', status: 'PENDING', value: data.pendingBookingCount, color: 'bg-brand-dark' },
-            { label: 'Chưa xác định', status: 'UNKNOWN', value: data.unknownBookingCount, color: 'bg-warning-foreground' },
-          ].map(item => <Link key={item.status} to={'/admin/van-don?bookingStatus=' + item.status} className="block rounded-lg p-2 text-sm hover:bg-muted focus-visible:ring-2">
-            <span className="flex items-center gap-2">{item.label}<strong className="ml-auto">{displayCount(item.value)}</strong><ArrowUpRight size={16} /></span>
-            {Number.isFinite(item.value) && data.shipmentCount > 0 && <span role="progressbar" aria-label={item.label} aria-valuemin={0} aria-valuenow={item.value} aria-valuemax={data.shipmentCount} className="mt-3 block h-2 overflow-hidden rounded-full bg-muted">
-              <span className={'block h-full rounded-full ' + item.color} style={{ width: (item.value / data.shipmentCount * 100) + '%' }} />
-            </span>}
-          </Link>)}
-          <p className="text-xs text-muted-foreground">{data.unknownBookingCount > 0 ? 'Ưu tiên xác minh booking chưa có kết quả trước khi xử lý tiếp.' : 'Tỷ lệ được tính trên tổng số vận đơn.'}</p>
+      <section aria-label="Giám sát vận hành" className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">Booking cần theo dõi</h2><Link className="font-semibold text-brand-dark underline-offset-4 hover:underline" to="/admin/van-don">Xem vận đơn</Link></div>
+          <dl className="space-y-4">{[{ label: 'Đang xử lý', value: data.pendingBookingCount, color: 'accent-primary' }, { label: 'Chưa xác định', value: data.unknownBookingCount, color: 'accent-warning-foreground' }].map((item) => <div key={item.label} className="space-y-1">
+            <div className="flex justify-between gap-3 text-sm"><dt>{item.label}</dt><dd className="font-semibold">{displayCount(item.value)}</dd></div>
+            {typeof item.value === 'number' && Number.isFinite(item.value) && Number.isFinite(data.shipmentCount) && data.shipmentCount > 0 && <progress className={`h-2 w-full ${item.color}`} aria-label={item.label} value={item.value} max={data.shipmentCount} />}
+          </div>)}</dl>
         </Card>
-        <Card className="space-y-3">
-          <h2 className="flex items-center gap-2 font-bold"><Headphones size={19} className="text-brand-dark" />Khiếu nại cần theo dõi</h2>
-          {[
-            { status: 'OPEN', label: 'Chờ CSKH tiếp nhận', count: data.openComplaintCount },
-            { status: 'IN_REVIEW', label: 'Đang xem xét', count: data.reviewComplaintCount },
-            { status: 'WAITING_CARRIER', label: 'Chờ hãng phản hồi', count: data.waitingCarrierCount },
-          ].map(item => <Link key={item.status} to={'/admin/khieu-nai?status=' + item.status} className="flex items-center gap-2 rounded-lg bg-muted/60 p-3 text-sm hover:bg-accent focus-visible:ring-2">
-            {item.label}<strong className="ml-auto text-brand-dark">{displayCount(item.count)}</strong><ArrowUpRight size={16} />
-          </Link>)}
-        </Card>
+        <Card className="flex flex-col items-start gap-3"><h2 className="font-bold">Sự cố tích hợp</h2><p className="text-sm text-muted-foreground">Xem mã lỗi, nghiệp vụ và thời điểm ghi nhận.</p><Link className="font-semibold text-brand-dark underline-offset-4 hover:underline" to="/admin/tich-hop">Xem sự cố</Link></Card>
       </section>
-      <Card className="flex flex-wrap items-center justify-between gap-4">
-        <div><h2 className="flex items-center gap-2 font-bold"><Activity size={19} className="text-brand-dark" />Nhật ký tích hợp</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Đối chiếu lỗi và thời gian chờ theo hãng, nghiệp vụ và ngày ghi nhận.</p></div>
-        <Button asChild variant="outline"><Link to="/admin/tich-hop">Tất cả sự cố<ArrowUpRight size={16} /></Link></Button>
-      </Card>
     </>}
   </div>
 }

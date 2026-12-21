@@ -1,10 +1,6 @@
 import type { CarrierTransportError } from '../carrier-http.client.js';
 import type { CarrierBookingResult } from '../interfaces/carrier-adapter.js';
-import { isConfirmedBookingRejection } from './ghn-booking.js';
-
-const additionalCodes = new Set([
-  'SERVER_ERROR_COMMON', 'CLIENT_NOT_BELONG_OF_SHOP', 'WARD_IS_INVALID', 'ORDER_NOT_FOUND', 'RECEIVER_WARD_BLOCKED',
-]);
+import { isKnownBookingCode } from './ghn-booking.js';
 const dataFields = ['order_code', 'client_order_code', 'fee', 'total_fee', 'expected_delivery_time'] as const;
 
 // Return only known diagnostic phrases. Everything else can contain echoed input or account data.
@@ -52,7 +48,7 @@ function responseCode(value: unknown): number | string | null | undefined {
 
 function carrierCode(value: unknown): string | null | undefined {
   if (value == null || value === '') return value;
-  if (isConfirmedBookingRejection(value) || typeof value === 'string' && additionalCodes.has(value)) return value;
+  if (isKnownBookingCode(value)) return value;
   return '[redacted]';
 }
 
@@ -77,6 +73,7 @@ function dataShape(value: unknown) {
 }
 
 export function createOrderDiagnostic(input: {
+  shipmentId?: string;
   httpStatus?: number;
   body: unknown;
   elapsedMs: number;
@@ -86,6 +83,7 @@ export function createOrderDiagnostic(input: {
   const body = record(input.body);
   return {
     event: 'GHN_CREATE_ORDER_RESPONSE',
+    shipmentId: input.shipmentId,
     httpStatus: input.httpStatus ?? null,
     elapsedMs: input.elapsedMs,
     bodyType: fieldType(input.body),

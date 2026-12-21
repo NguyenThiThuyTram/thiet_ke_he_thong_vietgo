@@ -1,11 +1,8 @@
 import type { Carrier, Shipment } from '../complaints/types'
 
-export interface DashboardSummary {
-  openComplaintCount: number; reviewComplaintCount: number; waitingCarrierCount: number; mockQuoteShipmentCount: number
-  shipmentCount: number; pendingBookingCount: number; unknownBookingCount: number; integrationErrorCount: number }
+export interface DashboardSummary { shipmentCount: number; pendingBookingCount: number; unknownBookingCount: number; integrationErrorCount: number }
 export interface IntegrationIssue {
   carrier: Carrier; operation: 'QUOTE' | 'BOOKING' | 'TRACKING' | 'COMPLAINT'
-  originalCode?: string | null; mockQuote?: boolean
   code: string; message: string; occurredAt: string; referenceId: string | null
 }
 export interface Contact { name: string; phone: string; address: string; provinceCode: string; wardCode: string }
@@ -24,11 +21,6 @@ export interface ShipmentDetail extends Shipment {
 }
 export type VerificationInput = { method: 'CARRIER_LOOKUP' } | {
   method: 'MANUAL_EVIDENCE'; confirmedOutcome: 'SUCCESS' | 'FAILED'; carrierTrackingCode?: string; carrierReference?: string; evidenceNote: string
-}
-export interface MonitoringContext {
-  ownerName: string
-  verifications: { adminUserId: string; attemptNo: number; method: VerificationInput['method']; result: VerificationResult['verificationStatus']
-    verifiedAt: string; reference: string | null; note: string | null }[]
 }
 export interface VerificationResult {
   verificationStatus: 'CONFIRMED_CREATED' | 'CONFIRMED_NOT_CREATED' | 'UNRESOLVED'

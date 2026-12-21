@@ -48,12 +48,14 @@ function adapter(config: QuoteCatalog = catalog(), overrides: Partial<EnvService
   return new GhnAdapter(settings, new CarrierHttpClient(settings), verified);
 }
 
-function created() {
-  return Response.json({ code: 200, message: 'Success', data: { order_code: 'TEST01', fee: { main_service: 20900 }, total_fee: 22000 } });
+function created(eta?: string) {
+  return Response.json({ code: 200, message: 'Success', data: {
+    order_code: 'TEST01', fee: { main_service: 20900 }, total_fee: 22000, expected_delivery_time: eta,
+  } });
 }
 
 test('create maps contacts, mixed address models, items, COD and the selected GHN service', async t => {
-  const http = t.mock.method(globalThis, 'fetch', async () => created());
+  const http = t.mock.method(globalThis, 'fetch', async () => created('2033-05-06T17:00:00+07:00'));
   const input = booking();
   const result = await adapter(catalog(), { ghnBaseUrl: `${sandbox}/` }).createBooking(input);
 
@@ -77,8 +79,19 @@ test('create maps contacts, mixed address models, items, COD and the selected GH
   });
   assert.deepEqual(result, {
     status: 'SUCCESS', carrierTrackingCode: 'TEST01', carrierReference: input.bookingKey,
-    confirmedShippingFeeVnd: '20900', confirmedTotalFeeVnd: '22000', rawStatus: null, errorCode: null,
+    confirmedShippingFeeVnd: '20900', confirmedTotalFeeVnd: '22000', confirmedEtaExpectedAt: '2033-05-06T10:00:00.000Z',
+    rawStatus: null, errorCode: null,
   });
+});
+
+test('missing or invalid GHN ETA does not downgrade a confirmed Create Order', async t => {
+  for (const eta of [undefined, '0001-01-01T00:00:00Z', '2033-02-30T00:00:00Z', '2033-05-06T17:00:00']) {
+    const http = t.mock.method(globalThis, 'fetch', async () => created(eta));
+    const result = await adapter().createBooking(booking());
+    assert.equal(result.status, 'SUCCESS');
+    assert.equal(result.confirmedEtaExpectedAt, null);
+    http.mock.restore();
+  }
 });
 
 test('legacy pickup and new delivery map independently, with optional fields omitted', async t => {
@@ -124,6 +137,7 @@ test('only documented GHN rejections are FAILED and raw messages are discarded',
   assert.deepEqual(await adapter().createBooking(input), {
     status: 'FAILED', carrierTrackingCode: null, carrierReference: input.bookingKey,
     confirmedShippingFeeVnd: null, confirmedTotalFeeVnd: null, rawStatus: null, errorCode: 'PHONE_INVALID',
+    apiDiagnostic: { httpStatus: 400, responseCode: 400 },
   });
   http.mock.mockImplementation(async () => Response.json({
     code: 400, message: 'calculate fee error: calculate service fee error: route not found service', data: null,
@@ -300,7 +314,8 @@ test('create diagnostics record the HTTP envelope and known hints without loggin
 
   const result = await adapter(catalog(), { ghnToken: token, ghnShopId: shopId }).createBooking(input);
   assert.equal(result.status, 'UNKNOWN');
-  assert.equal(result.errorCode, 'BOOKING_UNCONFIRMED_RESPONSE');
+  assert.equal(result.errorCode, 'WARD_IS_INVALID');
+  assert.deepEqual(result.apiDiagnostic, { httpStatus: 422, responseCode: 422 });
   assert.equal(http.mock.callCount(), 1);
   assert.equal(log.mock.callCount(), 1);
   const entry = String(log.mock.calls[0].arguments[0]);
@@ -310,7 +325,7 @@ test('create diagnostics record the HTTP envelope and known hints without loggin
     event: 'GHN_CREATE_ORDER_RESPONSE', httpStatus: 422, bodyType: 'object', code: '422', code_message: 'WARD_IS_INVALID',
     code_message_value: 'invalid address', message: 'return address',
     data: { type: 'object', fields: { order_code: 'string', client_order_code: 'string', fee: 'object' }, otherFieldCount: 2 },
-    bookingStatus: 'UNKNOWN', bookingErrorCode: 'BOOKING_UNCONFIRMED_RESPONSE',
+    bookingStatus: 'UNKNOWN', bookingErrorCode: 'WARD_IS_INVALID',
   });
   for (const privateValue of [...privateText, 'PRIVATE-ORDER-CODE', 'sender_phone']) {
     assert.equal(entry.includes(privateValue), false);
@@ -323,7 +338,8 @@ test('create diagnostics retain status on malformed JSON and keep arbitrary carr
   const ghn = adapter();
   const malformed = await ghn.createBooking(booking());
   assert.equal(malformed.status, 'UNKNOWN');
-  assert.equal(malformed.errorCode, 'BOOKING_INVALID_RESPONSE');
+  assert.equal(malformed.errorCode, 'GHN_HTTP_502');
+  assert.deepEqual(malformed.apiDiagnostic, { httpStatus: 502, responseCode: null });
   const malformedEntry = String(log.mock.calls[0].arguments[0]);
   const malformedDiagnostic = JSON.parse(malformedEntry);
   assert.equal(malformedDiagnostic.httpStatus, 502);
@@ -334,7 +350,8 @@ test('create diagnostics retain status on malformed JSON and keep arbitrary carr
   http.mock.mockImplementation(async () => Response.json({ code: 400, code_message: 'synthetic-test-token',
     code_message_value: { account: env.ghnShopId }, message: 'an unrecognized message', data: null }, { status: 400 }));
   const unknown = await ghn.createBooking(booking());
-  assert.equal(unknown.errorCode, 'BOOKING_UNCONFIRMED_RESPONSE');
+  assert.equal(unknown.errorCode, 'GHN_HTTP_400');
+  assert.deepEqual(unknown.apiDiagnostic, { httpStatus: 400, responseCode: 400 });
   const unknownDiagnostic = JSON.parse(String(log.mock.calls[1].arguments[0]));
   assert.equal(unknownDiagnostic.code_message, '[redacted]');
   assert.equal(unknownDiagnostic.code_message_value, '[redacted]');
@@ -343,7 +360,7 @@ test('create diagnostics retain status on malformed JSON and keep arbitrary carr
   assert.equal(log.mock.callCount(), 2);
 });
 
-test('receiver ward rejection is visible in diagnostics without changing the booking classification', async t => {
+test('receiver ward response keeps UNKNOWN and can be traced to the shipment without exposing the booking key', async t => {
   const log = t.mock.method(Logger.prototype, 'log', (_: unknown) => {});
   t.mock.method(globalThis, 'fetch', async () => Response.json({
     code: 400, code_message: 'RECEIVER_WARD_BLOCKED', data: null,
@@ -351,13 +368,19 @@ test('receiver ward rejection is visible in diagnostics without changing the boo
     message: 'GHN chưa hỗ trợ giao hàng tới phường thử nghiệm. Thời gian mở lại chưa xác định.',
   }, { status: 400 }));
 
-  const result = await adapter().createBooking(booking());
+  const input = booking();
+  const prepared = adapter().prepareBooking(input);
+  assert.equal(prepared.kind, 'ready');
+  const result = await prepared.dispatch('22');
   assert.equal(result.status, 'UNKNOWN');
-  assert.equal(result.errorCode, 'BOOKING_UNCONFIRMED_RESPONSE');
+  assert.equal(result.errorCode, 'RECEIVER_WARD_BLOCKED');
+  assert.deepEqual(result.apiDiagnostic, { httpStatus: 400, responseCode: 400 });
   const entry = String(log.mock.calls[0].arguments[0]);
   const diagnostic = JSON.parse(entry);
+  assert.equal(diagnostic.shipmentId, '22');
   assert.equal(diagnostic.code_message, 'RECEIVER_WARD_BLOCKED');
   assert.equal(diagnostic.message, 'chưa hỗ trợ giao hàng | chưa xác định');
   assert.equal(diagnostic.code_message_value, 'phường/xã người nhận | không hỗ trợ nhận hàng');
   assert.equal(entry.includes('phường thử nghiệm'), false);
+  assert.equal(entry.includes(input.bookingKey), false);
 });

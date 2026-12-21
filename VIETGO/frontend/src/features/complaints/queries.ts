@@ -5,9 +5,9 @@ import { queryPolicy } from './feature-utils'
 import { complaintService } from './service'
 import type { ComplaintStatus } from './types'
 
-export function useComplaintList(scope: FeatureScope, admin: boolean, page: number, status?: ComplaintStatus, q?: string) {
-  return useQuery({ ...queryPolicy, queryKey: [...scope.key, 'complaints', 'list', admin, page, status, q],
-    queryFn: ({ signal }) => complaintService.list(admin, page, status, signal, q) })
+export function useComplaintList(scope: FeatureScope, admin: boolean, page: number, status?: ComplaintStatus) {
+  return useQuery({ ...queryPolicy, queryKey: [...scope.key, 'complaints', 'list', admin, page, status],
+    queryFn: ({ signal }) => complaintService.list(admin, page, status, signal) })
 }
 
 export function useComplaintDetail(scope: FeatureScope, id: string) {

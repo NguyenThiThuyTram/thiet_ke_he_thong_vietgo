@@ -4,13 +4,13 @@ import { ArrowLeft, CircleHelp, Package, Truck, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
 import { BookingStatusBadge, CarrierBadge } from '@/components/domain'
-import { Alert, Button, Card, Spinner } from '@/components/ui'
-import { ConfirmedFeeFields, FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses, TransportStatus } from './ShipmentFields'
+import { Alert, Button, Card, Dialog, Spinner } from '@/components/ui'
+import { BookingIssueDetails, ConfirmedFeeFields, FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses, TransportStatus } from './ShipmentFields'
 import type { GhnOrderFees } from './ghn-fees'
-import { formatDeliveryEstimate, formatMoney, formatTime, missing, payerLabel, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
+import { formatDeliveryEstimate, formatEta, formatMoney, formatTime, missing, payerLabel, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
 import { useGhnOrderFees, useShipment, type ShipmentContext } from './shipment.queries'
 import { shipmentErrorText } from './shipment.service'
-import type { CodInfo, DbId, ShipmentDetail } from './shipment.types'
+import type { BookingAttemptSummary, CodInfo, DbId, ShipmentDetail } from './shipment.types'
 import { apiClient } from '@/services/api-client'
 
 interface ShipmentDetailPageProps extends ShipmentContext {
@@ -54,7 +54,12 @@ export function ShipmentDetailPage(props: ShipmentDetailPageProps) {
 function ShipmentContent({ shipment, scope, orderFees, defaultHistoryOpen = false, renderTrackingHistory, renderCod }: Pick<ShipmentDetailPageProps, 'scope' | 'defaultHistoryOpen' | 'renderTrackingHistory' | 'renderCod'> & { shipment: ShipmentDetail; orderFees?: GhnOrderFees }) {
   const { selectedRate, tracking, cod } = shipment
   const [historyOpen, setHistoryOpen] = useState(defaultHistoryOpen)
+  const [attempt, setAttempt] = useState<BookingAttemptSummary>()
   const success = shipment.bookingStatus === 'SUCCESS'
+  const eta = shipment.carrier === 'GHN'
+    ? formatEta(selectedRate, success ? shipment.confirmedEtaExpectedAt : null)
+    : formatDeliveryEstimate(selectedRate, shipment.createdAt)
+  const latestAttempt = shipment.bookingAttempts.at(-1)
 
   return <>
     <Card className="space-y-3 border-l-4 border-l-brand">
@@ -73,7 +78,32 @@ function ShipmentContent({ shipment, scope, orderFees, defaultHistoryOpen = fals
         { label: 'Cập nhật lần cuối', value: formatTime(shipment.updatedAt) },
       ]} />
     </Card>
-    {shipment.bookingStatus === 'UNKNOWN' && <Alert tone="warning" title={unknownBookingTitle}>{unknownBookingMessage}</Alert>}
+    {(shipment.bookingStatus === 'FAILED' || shipment.bookingStatus === 'UNKNOWN') && <>
+      <Alert
+        tone={shipment.bookingStatus === 'UNKNOWN' ? 'warning' : 'error'}
+        title={shipment.bookingStatus === 'UNKNOWN' ? unknownBookingTitle : 'Tạo vận đơn thất bại'}>
+        {shipment.bookingStatus === 'UNKNOWN' && <p>{unknownBookingMessage}</p>}
+        <BookingIssueDetails carrier={shipment.carrier} errorCode={latestAttempt?.errorCode} apiDiagnostic={latestAttempt?.apiDiagnostic} />
+        {shipment.bookingAttempts.length > 0 && <ul className="mt-2 divide-y divide-border">
+          {shipment.bookingAttempts.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <div className="min-w-0"><p className="text-sm font-semibold">Lần gửi {item.attemptNo}</p><p className="text-xs text-muted-foreground">{formatTime(item.attemptedAt)}</p></div>
+            <div className="flex flex-wrap items-center gap-2"><BookingStatusBadge status={item.status} /><Button variant="ghost" aria-label={`Xem lần gửi ${item.attemptNo}`} onClick={() => setAttempt(item)}>Chi tiết</Button></div>
+          </li>)}
+        </ul>}
+      </Alert>
+      <Dialog open={Boolean(attempt)} onOpenChange={(open) => { if (!open) setAttempt(undefined) }} title={attempt ? `Lần gửi ${attempt.attemptNo}` : 'Chi tiết lần gửi'}>
+        {attempt && <>
+          <BookingIssueDetails carrier={shipment.carrier} errorCode={attempt.errorCode} apiDiagnostic={attempt.apiDiagnostic} />
+          <FieldList fields={[
+            { label: 'Trạng thái', value: <BookingStatusBadge status={attempt.status} /> },
+            { label: 'ID lần gửi', value: attempt.id },
+            { label: 'Tham chiếu hãng', value: attempt.carrierReference },
+            { label: 'Thời gian gửi', value: formatTime(attempt.attemptedAt) },
+            { label: 'Thời gian hoàn tất', value: formatTime(attempt.completedAt) },
+          ]} />
+        </>}
+      </Dialog>
+    </>}
 
     <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-4">
@@ -90,7 +120,6 @@ function ShipmentContent({ shipment, scope, orderFees, defaultHistoryOpen = fals
             <div id="shipment-tracking-history" hidden={!historyOpen} className="mt-3">{historyOpen && renderTrackingHistory(shipment)}</div>
           </>}
         </Card>
-
       </div>
       <aside className="min-w-0 space-y-4" aria-label="Phí, COD và thông tin tham chiếu">
         <Card>
@@ -99,7 +128,7 @@ function ShipmentContent({ shipment, scope, orderFees, defaultHistoryOpen = fals
           {success ? <ConfirmedFeeFields shipment={shipment} orderFees={orderFees} /> : <FeeFields rate={selectedRate} />}
           <FieldList fields={[
             { label: 'Bên trả phí', value: payerLabel(shipment.payer) },
-            ...(formatDeliveryEstimate(selectedRate, shipment.createdAt) === missing ? [] : [{ label: 'Dự kiến giao', value: formatDeliveryEstimate(selectedRate, shipment.createdAt) }]),
+            ...(eta === missing ? [] : [{ label: 'Dự kiến giao', value: eta }]),
           ]} />
         </Card>
         <Card>
