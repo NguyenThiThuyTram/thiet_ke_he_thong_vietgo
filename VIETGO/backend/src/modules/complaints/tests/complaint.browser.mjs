@@ -143,8 +143,8 @@ try {
   }, String(id)));
   async function fill(label, value) {
     if (label === 'Thao tác') return click({
-      ASSIGN: 'Phân công ADMIN', START_REVIEW: 'Tiếp nhận / tiếp tục xử lý',
-      REQUEST_INFORMATION: 'Yêu cầu bổ sung', MARK_RESOLVED: 'Đánh dấu đã giải quyết', CLOSE: 'Đóng khiếu nại',
+      ASSIGN: 'Tiếp nhận và phân công', START_REVIEW: 'Tiếp nhận và bắt đầu xác minh', RESUME: 'Xác nhận thông tin bổ sung',
+      REQUEST_INFORMATION: 'Yêu cầu Shop bổ sung', MARK_RESOLVED: 'Giải quyết khiếu nại', CLOSE: 'Đóng khiếu nại',
     }[value]);
     await waitFor(`field: ${label}`, () => read((name, content) => {
       const control = [...document.querySelectorAll('input[aria-label]')].find(i => i.ariaLabel === name) ?? [...document.querySelectorAll('label')].find((item) => item.textContent.trim() === name)?.control;
@@ -173,7 +173,6 @@ try {
     await waitFor('mobile width ' + screen, () => read(() => document.documentElement.scrollWidth <= 390));
     await send('Emulation.clearDeviceMetricsOverride');
   }
-  const localTime = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19).replace(/:00$/, '');
   const stage = async (name, run) => { await run(); passed++; console.log(`PASS ${name}`); };
 
   async function capture(name, mobile = false) {
@@ -303,13 +302,11 @@ try {
     await chooseTicket(ticket.complaint_id);
     await fill('Thao tác', 'ASSIGN');
     await click('Xác nhận thao tác');
-    await waitDetail('Phân công CSKH');
+    await waitText('Yêu cầu Shop bổ sung');
     assert.equal((await application.db.complaintTickets.findUniqueOrThrow({ where: { complaint_id: ticket.complaint_id } })).assigned_to_user_id, -13n);
-    await fill('Thao tác', 'START_REVIEW');
-    await click('Xác nhận thao tác');
     await waitDetail('Đang xem xét');
     await fill('Thao tác', 'REQUEST_INFORMATION');
-    await fill('Nội dung hoặc căn cứ xử lý', 'Cần bổ sung thông tin vận đơn');
+    await fill('Thông tin cần Shop bổ sung', 'Cần bổ sung thông tin vận đơn');
     await click('Xác nhận thao tác');
     await waitText('Cần bổ sung thông tin vận đơn');
     await open('shop', '-11', application.owner, 'Khiếu nại');
@@ -332,33 +329,59 @@ try {
   await stage('ADMIN records verified carrier evidence, resolves and closes the ticket', async () => {
     await open('complaints', '-13', application.admin, 'Quản lý khiếu nại');
     await chooseTicket(ticket.complaint_id);
-    await fill('Thao tác', 'START_REVIEW');
+    await fill('Thao tác', 'RESUME');
     await click('Xác nhận thao tác');
-    await waitText('Ghi nhận chuyển tiếp thủ công');
+    await click('Chuyển tiếp hãng vận chuyển');
+    await waitText('Chuyển tiếp qua kênh hỗ trợ');
     await waitText('Chưa kết nối hoặc chưa xác minh quyền GHN Ticket API.');
     assert.equal(await read(() => document.querySelector('button[aria-describedby="ghn-availability"]')?.disabled), true);
     await capture('admin');
     await capture('admin-mobile', true);
+    assert.equal(await read(() => !!document.querySelector('main form select')), false);
+    await fill('Kênh liên hệ', 'Hotline GHN DEMO');
+    await fill('Nội dung chuyển tiếp', 'TEST fixture E2E');
+    await click('Xác nhận chuyển tiếp');
+    await click('Xác nhận kết quả chuyển tiếp');
     await fill('Kết quả chuyển tiếp', 'SENT');
-    await fill('Kênh đã liên hệ', 'Kênh chứng cứ E2E');
-    await fill('Thời điểm liên hệ (giờ Việt Nam)', localTime());
-    await fill('Nội dung và căn cứ đã chuyển', 'TEST fixture E2E');
-    await read(() => document.querySelector('main input[type=checkbox]').click());
-    await click('Lưu chuyển tiếp');
-    await waitText('Kênh thực tế: Kênh chứng cứ E2E');
-    assert.equal(await read(() => [...document.querySelectorAll('main button')].some(el => el.textContent.includes('Đánh dấu đã giải quyết'))), false);
-    await fill('Nguồn xác minh', 'Nguồn hãng xác minh E2E');
-    await fill('Thời điểm phản hồi (giờ Việt Nam)', localTime());
+    await fill('Căn cứ xác nhận', 'DEMO hãng đã nhận');
+    await click('Xác nhận kết quả chuyển tiếp');
+    await waitText('Kênh thực tế: Hotline GHN DEMO');
+    assert.equal(await read(() => [...document.querySelectorAll('main button')].some(el => el.textContent.includes('Giải quyết khiếu nại'))), false);
+    assert.equal(await read(() => !!document.querySelector('main input[type=file],main input[type=datetime-local],main button[aria-describedby="ghn-availability"]')), false);
+    await click('Cập nhật kết quả từ hãng');
+    await waitFor('prefilled source', () => read(() => [...document.querySelectorAll('main input')].some(i => i.value === 'Hotline GHN DEMO')));
+    assert.ok(await read(() => document.querySelector('main input[type=datetime-local]').value));
+    await fill('Kết quả xác minh', 'interim');
+    await fill('Nội dung phản hồi đã xác minh', 'DEMO hãng đang kiểm tra');
+    await click('Lưu phản hồi hãng');
+    await waitText('DEMO hãng đang kiểm tra');
+    await click('Cập nhật kết quả từ hãng');
+    await fill('Kết quả xác minh', 'final');
     await fill('Nội dung phản hồi đã xác minh', 'Hãng xác nhận kết quả E2E');
     await click('Lưu phản hồi hãng');
     await waitText('Hãng xác nhận kết quả E2E');
+    await waitText('Giải quyết khiếu nại');
+    await send('Page.reload');
+    await sleep(700);
+    await waitText('Hãng xác nhận kết quả E2E');
+    await waitText('Giải quyết khiếu nại');
     await capture('forwarded');
     await fill('Thao tác', 'MARK_RESOLVED');
-    await fill('Nội dung hoặc căn cứ xử lý', 'Đã đối chiếu phản hồi có căn cứ');
+    await fill('Kết quả giải quyết và căn cứ', 'Đã đối chiếu phản hồi có căn cứ');
     await click('Xác nhận thao tác');
     await click('Xác nhận lưu');
     await waitDetail('Đã giải quyết');
+    await waitText('Đang chờ Shop xác nhận');
+    await open('shop', '-11', application.owner, 'Khiếu nại');
+    await chooseTicket(ticket.complaint_id);
+    await click('Đã được giải quyết');
+    await click('Xác nhận hoàn tất');
+    await waitText('Shop đã xác nhận hoàn tất');
+    await open('complaints', '-13', application.admin, 'Quản lý khiếu nại');
+    await chooseTicket(ticket.complaint_id);
     await fill('Thao tác', 'CLOSE');
+    await fill('Ghi chú đóng hồ sơ', 'DEMO đã hoàn tất');
+    await read(() => document.querySelector('main input[type=checkbox]').click());
     await click('Xác nhận thao tác');
     await click('Xác nhận lưu');
     await waitDetail('Đã đóng');

@@ -1,3 +1,4 @@
+import type { ComplaintDetail } from './types'
 import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FeatureScope } from './feature-ui'
@@ -11,7 +12,8 @@ export function useComplaintList(scope: FeatureScope, admin: boolean, page: numb
 }
 
 export function useComplaintDetail(scope: FeatureScope, id: string) {
-  return useQuery({ ...queryPolicy, queryKey: [...scope.key, 'complaints', 'detail', id], queryFn: ({ signal }) => complaintService.detail(id, signal) })
+  return useQuery<ComplaintDetail>({ ...queryPolicy, queryKey: [...scope.key, 'complaints', 'detail', id],
+    refetchInterval: query => ['WAITING_CUSTOMER', 'RESOLVED'].includes(query.state.data?.ticket.status ?? '') ? 15000 : false, queryFn: ({ signal }) => complaintService.detail(id, signal) })
 }
 
 export function useShipmentChoices(scope: FeatureScope, page: number) {

@@ -48,7 +48,7 @@ function Dashboard({ scope }: { scope: FeatureScope }) {
           {[
             { status: 'OPEN' as const, label: 'Mới tiếp nhận', count: data.openComplaintCount },
             { status: 'IN_REVIEW' as const, label: 'Đang xem xét', count: data.reviewComplaintCount },
-            { status: 'WAITING_CARRIER' as const, label: 'Chờ hãng vận chuyển', count: data.waitingCarrierCount },
+            { status: 'WAITING_CARRIER' as const, label: 'Chờ kết quả từ hãng', count: data.waitingCarrierCount },
           ].map(item => <Link key={item.status} to={'/admin/khieu-nai?status=' + item.status} className="flex items-center gap-2 rounded-lg bg-muted/60 p-3 text-sm hover:bg-accent focus-visible:ring-2">
             <StatusMark status={item.status} label={item.label} /><strong className="ml-auto text-brand-dark">{displayCount(item.count)}</strong><ArrowUpRight size={16} />
           </Link>)}

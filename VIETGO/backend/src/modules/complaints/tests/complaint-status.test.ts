@@ -8,11 +8,11 @@ import type { ComplaintStatus, ForwardingStatus } from '../domain/complaint.type
 
 const expectedComplaintTransitions: Record<ComplaintStatus, readonly ComplaintStatus[]> = {
   OPEN: ['IN_REVIEW'],
-  IN_REVIEW: ['WAITING_CARRIER', 'WAITING_CUSTOMER'],
+  IN_REVIEW: ['WAITING_CARRIER', 'WAITING_CUSTOMER', 'RESOLVED', 'REJECTED'],
   WAITING_CUSTOMER: ['IN_REVIEW'],
-  WAITING_CARRIER: ['RESOLVED', 'REJECTED', 'WAITING_CUSTOMER'],
-  RESOLVED: ['CLOSED'],
-  REJECTED: ['CLOSED'],
+  WAITING_CARRIER: ['RESOLVED', 'REJECTED', 'WAITING_CUSTOMER', 'IN_REVIEW'],
+  RESOLVED: ['CLOSED', 'IN_REVIEW'],
+  REJECTED: ['IN_REVIEW', 'CLOSED'],
   CLOSED: [],
 };
 
@@ -68,8 +68,8 @@ test('UC-06 A1 and SEQ-03: missing information returns to review before waiting 
 test('UC-06 E4/E5: a refusal or timeout during forwarding does not resolve or reject the complaint', () => {
   assert.equal(canTransitionForwardingStatus('PENDING', 'FAILED'), true);
   assert.equal(canTransitionForwardingStatus('PENDING', 'UNKNOWN'), true);
-  assert.equal(canTransitionComplaintStatus('IN_REVIEW', 'RESOLVED'), false);
-  assert.equal(canTransitionComplaintStatus('IN_REVIEW', 'REJECTED'), false);
+  assert.equal(canTransitionComplaintStatus('IN_REVIEW', 'RESOLVED'), true);
+  assert.equal(canTransitionComplaintStatus('IN_REVIEW', 'REJECTED'), true);
   assert.equal(canTransitionComplaintStatus('IN_REVIEW', 'CLOSED'), false);
 });
 

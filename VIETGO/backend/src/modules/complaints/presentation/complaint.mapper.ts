@@ -18,7 +18,12 @@ export function complaintDto(ticket: Ticket) {
 export function historyDto(history: Detail['complaint_history_complaint_id'][number]) {
   const meta = history.event_metadata;
   const channel = meta && typeof meta === 'object' && !Array.isArray(meta) ? meta.actual_forwarding_channel : null;
+  const data = meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
+  const field = (key: string) => typeof data[key] === 'string' ? data[key] : undefined;
   return {
+    source: field('source'), reference: field('reference'), resolutionId: field('resolution_id'),
+    evidenceId: field('evidence_id'), assigneeId: field('assigned_to_user_id'),
+    sufficient: meta && typeof meta === 'object' && !Array.isArray(meta) && typeof meta.sufficient === 'boolean' ? meta.sufficient : undefined,
     verification: !!(meta && typeof meta === 'object' && !Array.isArray(meta) && meta.verification === true),
     id: history.history_id.toString(), actorType: history.actor_type, actorUserId: history.actor_user_id?.toString() ?? null,
     eventType: history.event_type, fromStatus: history.from_status, toStatus: history.to_status, message: history.message,
@@ -33,9 +38,16 @@ export function evidenceDto(evidence: Detail['complaint_evidence_complaint_id'][
   };
 }
 
-export function complaintDetailDto(detail: Detail) {
+export function complaintDetailDto(detail: Detail, admin = true) {
   return {
-    ticket: complaintDto(detail), history: detail.complaint_history_complaint_id.map(historyDto),
+    ticket: complaintDto(detail), history: detail.complaint_history_complaint_id.map(row => {
+      const event = historyDto(row);
+      if (admin) return event;
+      const internal = ['ACCEPTED_ASSIGNED', 'FORWARD_UNCONFIRMED', 'ASSIGNED', 'STATUS_CHANGED', 'CLOSED', 'CARRIER_RESPONSE', 'FORWARDED', 'FORWARDED_MANUAL',
+        'FORWARD_PENDING', 'FORWARD_UNKNOWN', 'FORWARD_FAILED'].includes(event.eventType);
+      return { ...event, source: undefined, reference: undefined, assigneeId: undefined, actualForwardingChannel: null,
+        actorUserId: event.actorType === 'CUSTOMER' ? event.actorUserId : null, message: internal ? null : event.message };
+    }),
     evidence: detail.complaint_evidence_complaint_id.map(evidenceDto),
   };
 }

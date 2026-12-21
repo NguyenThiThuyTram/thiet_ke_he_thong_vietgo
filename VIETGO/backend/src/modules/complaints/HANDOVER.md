@@ -2,6 +2,59 @@
 
 Nhánh `feat/complaints-admin` · OpenAPI v1.0.0. Phạm vi Backend gồm `complaints`, `admin` và `dashboard`. Phạm vi Frontend gồm `features/complaints` và `features/admin`.
 
+## UC06 · Quy trình cuối ngày 21/12/2026
+
+Áp dụng mục này thay cho hướng dẫn cũ về tiếp nhận, chuyển tiếp, phản hồi và từ chối. Giữ bảy trạng thái, bốn loại khiếu nại và schema hiện tại. Không migration, không thay đổi vận đơn, COD hay thực hiện bồi thường.
+
+| Bước | Thao tác và điều kiện |
+|---|---|
+| Tiếp nhận | POST /api/v1/admin/complaints/{complaintId}/actions với ASSIGN và startReview=true gán ADMIN và chuyển OPEN → IN_REVIEW trong một giao dịch. Ghi một sự kiện ACCEPTED_ASSIGNED. ASSIGN riêng vẫn dùng được cho client cũ. |
+| Bổ sung | Chỉ cho xác nhận thông tin bổ sung khi có nội dung hoặc chứng từ mới của Shop sau yêu cầu. |
+| Chuyển hãng | POST /forward chỉ chạy khi gateway đủ điều kiện. PENDING dành cho API đang gửi. POST /manual-forward ghi liên hệ ngoài hệ thống bằng UNKNOWN, không gửi tới hãng. Cả hai đường gửi bị khóa khi chưa rõ kết quả. |
+| Xác minh | Dùng /manual-forward với verification=true và message là căn cứ. SENT phải qua bước này đối với kênh hỗ trợ. FAILED mở lại lựa chọn chuyển, UNKNOWN cho ghi nhận vẫn chưa rõ một lần rồi chỉ cho xác minh dứt điểm. Lưu kênh ban đầu và thời điểm từng sự kiện. |
+| Chờ kết quả | POST /carrier-updates bắt buộc sufficient dạng boolean. false lưu phản hồi tạm và cho cập nhật tiếp. true mở giải quyết hoặc từ chối. Chỉ phản hồi cũ đã lưu trước thay đổi mới được hiểu là đủ căn cứ khi thiếu trường này. |
+| Giải quyết | IN_REVIEW có thể giải quyết trực tiếp. Nếu SENT phải có kết quả hãng hợp lệ. Shop xác nhận đúng lần giải quyết hoặc yêu cầu xử lý lại. CSKH chỉ đóng sau khi xác nhận hoàn tất và ghi chú. |
+| Từ chối | MARK_REJECTED từ IN_REVIEW hoặc WAITING_CARRIER cần lý do và căn cứ trong message. Ghi REJECTED → CLOSED cùng giao dịch. Shop xem lý do trong chi tiết và lịch sử. Không có email, không cần xác nhận Shop. Lịch sử cũ được giữ nguyên. |
+
+Các đường dẫn rút gọn ở bảng cùng có tiền tố /api/v1/admin/complaints/{complaintId}. Client cũ gửi SENT ngay lần đầu hoặc gửi phản hồi thiếu sufficient cần cập nhật. Timeline dùng thời gian Việt Nam, cùng thời điểm thì tăng dần theo ID. Không gộp các lần phân công và bắt đầu xác minh riêng của dữ liệu cũ.
+
+**Đối chiếu đặc tả.** SI-14 và SO-10 giữ phạm vi hỗ trợ khiếu nại. Cần đồng bộ UC-06, WF-03, SEQ-03 và quy tắc trạng thái D04 về tiếp nhận gộp, phản hồi nhiều lượt, giải quyết trực tiếp, Shop yêu cầu xử lý lại, xác nhận theo lần và đóng ngay khi từ chối. Đã cập nhật OpenAPI D08.
+
+**Kiểm thử cô lập.** Backend 45/45, frontend 49/49, Edge 6/6, tablet và validation 3/3. Ca 1–3 và 5–8 kiểm tra luồng UI qua HTTP và PostgreSQL. Ca 4 dùng gateway test double. Ca 9–13 và 15 gồm kiểm tra quyền, tranh chấp đồng thời, xem lý do từ chối phía Shop và chống đóng sai. Ca 14 kiểm tra thời gian, thứ tự và audit. Ca 16 kiểm tra reload qua Edge. Ca 17 gồm typecheck, build và lint frontend. Không dùng mock làm bằng chứng hãng thật. Ba BLOCKED về vận đơn GHN thật, quyền Ticket API và chuyển tiếp/nhận kết quả thật còn nguyên.
+
+**Demo.** Kiểm tra chỉ đọc vietgo_demo ghi nhận 9 vận đơn, 6 khiếu nại, 69 sự kiện, 8 chứng từ. Dùng 2 phiên trình duyệt, mở /app/khieu-nai/tao-moi?shipmentId=5 và /admin/khieu-nai. Vận đơn 003 và 004 chưa có khiếu nại lúc đọc. Dùng hai hồ sơ riêng cho giải quyết và từ chối do hồ sơ đã đóng chỉ đọc. Chỉ ghi nhận liên hệ có thật trên local. Dùng fixture độc lập cho luồng hãng.
+
+## Mốc trước · Xác nhận kết quả theo từng lần giải quyết
+
+Mục này thay thế hướng dẫn đóng và chuyển bước ở các mốc cũ. Giữ 7 trạng thái, không thay schema, không cần migration. Dùng khóa hàng và lịch sử trong cùng giao dịch. Chỉ ADMIN được phân công xử lý. Shop chỉ quyết định trên khiếu nại của chính mình.
+
+- Phân công → bắt đầu xác minh → yêu cầu bổ sung hoặc chuyển hãng hoặc giải quyết trực tiếp. Nếu đã gửi hãng thì phải có phản hồi hợp lệ cho lần chờ hiện tại. Sau khi lưu phản hồi, có thể giải quyết ngay từ WAITING_CARRIER hoặc tiếp tục xác minh ở IN_REVIEW. UNKNOWN chỉ cho đối soát, PENDING khóa gửi lại.
+- Theo yêu cầu mới, cho phép IN_REVIEW → RESOLVED trực tiếp và RESOLVED → IN_REVIEW khi Shop yêu cầu xử lý lại. Quy tắc cũ về REJECTED được thay thế bằng đóng ngay khi từ chối ở mục đầu. Nhóm trưởng cần đồng bộ các điểm này với đặc tả cũ.
+- POST /api/v1/complaints/{complaintId}/resolution-decisions nhận resolutionId là chuỗi ID sự kiện RESOLVED mới nhất, decision là CONFIRM hoặc REOPEN. REOPEN bắt buộc reason. Ghi SHOP_CONFIRMED hoặc SHOP_REOPENED với người thực hiện, thời điểm và resolution_id. Giữ mọi kết quả cũ.
+- POST /api/v1/admin/complaints/{complaintId}/actions với CLOSE bắt buộc có resolutionId hiện tại, completed=true, message không trống và xác nhận tương ứng của Shop. Không tự đóng, không thay đổi vận đơn, không yêu cầu xác nhận hồi tố cho CLOSED. Client cũ cần cập nhật payload CLOSE.
+- Chứng từ và nội dung bổ sung là các sự kiện riêng do upload độc lập. Lịch sử sắp theo thời gian và ID. Shop không nhận nội dung trao đổi nội bộ trong lịch sử. Không suy diễn phương thức thực tế từ cấu hình hãng.
+
+### Kiểm thử theo yêu cầu mới
+
+| Ca | Nội dung đã kiểm tra | Kết quả và môi trường |
+|---|---|---|
+| TC01–03 | Tạo, phân công, tiếp nhận, bổ sung và tiếp tục | PASS Edge + HTTP + PostgreSQL cô lập |
+| TC04 | Giải quyết trực tiếp | PASS HTTP + PostgreSQL cô lập |
+| TC05–07 | Gửi thành công, thất bại rồi chuyển thủ công, timeout và chặn gửi trùng | PASS gateway test double, không gửi hãng |
+| TC08–11 | Hotline, lưu phản hồi, mở bước giải quyết, Shop xem và xác nhận, Admin đóng | PASS Edge + PostgreSQL cô lập |
+| TC12–14 | Shop yêu cầu xử lý lại, xác nhận kết quả mới, chặn thiếu xác nhận và sai phiên bản | PASS HTTP + PostgreSQL cô lập, test giao diện nhập lý do |
+| TC15–16 | Quyền sở hữu, sai trạng thái, chỉ đọc sau đóng | PASS HTTP và Edge với fixture |
+| TC17–19 | Reload, chứng từ, lịch sử, chống gửi lặp | PASS Edge và HTTP với fixture, đối chiếu local chỉ đọc |
+| TC20 | Tái hiện bước chờ Hotline GHN, lưu phản hồi, giải quyết | PASS Edge với fixture tương đương #4 |
+
+Backend 44/44, frontend 47/47, Edge 6/6 và 3/3 tablet/validation. Build và typecheck hai phía, lint frontend đạt. Hai URL tracking và tracking/events trả 404 trong fixture giám sát tablet vì ngoài module test. Không dùng kết quả trên để xác nhận tích hợp hãng. Giữ ba BLOCKED GHN thật về vận đơn, quyền Ticket API và chuyển tiếp/nhận phản hồi.
+
+Local vietgo_demo 5434 có 9 vận đơn, 5 khiếu nại, 53 sự kiện, 7 chứng từ. Đã mở /admin/khieu-nai/4 trên 5173, thấy VG-DEMO-UC06-001, Hotline GHN và Đang chờ Shop xác nhận. Bản ghi đã RESOLVED trước khi kiểm tra. Không ghi thêm phản hồi hoặc đóng thử.
+
+### Demo tại http://127.0.0.1:5173
+
+Dùng hai phiên trình duyệt cho Shop và Admin. Để thử từ đầu, mở /app/khieu-nai/tao-moi?shipmentId=5 (VG-DEMO-UC06-003 còn trống lúc kiểm tra). Tại /admin/khieu-nai phân công cho chính mình, tiếp nhận, yêu cầu bổ sung. Shop gửi nội dung hoặc chứng từ, Admin tiếp tục xác minh. Có thể giải quyết trực tiếp. Chỉ ghi nhận liên hệ và phản hồi hãng khi có căn cứ, dùng fixture để diễn tập nhánh này. Tại /app/khieu-nai/{id}, Shop yêu cầu xử lý lại và nhập lý do. Admin gửi kết quả mới, Shop xác nhận, Admin đánh dấu đã hoàn tất và nhập ghi chú để đóng. Có thể dùng #4 để demo từ bước xem kết quả. Thao tác gửi trên local sẽ lưu dữ liệu.
+
 ## Chuyển tiếp GHN từ trang Admin · cập nhật sau đợt sửa bộ lọc
 
 **PASS thực tế trên local, không gửi đến hãng.** Edge mở /admin/khieu-nai/2 với Admin. GET /api/v1/complaints/2 trả 200, RESOLVED, SENT, apiForwarding.available=false. Nút API bị khóa. Đây là trạng thái quan sát được ở lượt này, thay cho mốc OPEN bên dưới. Không POST vào dữ liệu DEMO. Không dùng SENT thủ công để xác nhận kết nối thật.

@@ -3,6 +3,7 @@ import { ComplaintBadge, ForwardBadge } from './status'
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Alert, Button, Card, Textarea } from '@/components/ui'
+import { currentResolution } from './resolution'
 import { ComplaintHistory, EvidencePanel } from './complaint-view'
 import { FeatureBoundary, Field, LoadState, type FeatureProps, type FeatureScope } from './feature-ui'
 import { errorText, formatDate } from './feature-utils'
@@ -32,8 +33,8 @@ function Detail({ scope, id, downloadBlob }: { scope: FeatureScope; id: string; 
   const canUpload = !detail.error && (ticket.status === 'OPEN' || waiting)
   const latest = [...history].reverse()
   const request = latest.find(event => event.toStatus === 'WAITING_CUSTOMER' && event.eventType !== 'CUSTOMER_UPDATE')
-  const channel = latest.find(event => event.actualForwardingChannel && !event.verification)?.actualForwardingChannel
-  const response = latest.find(event => event.message && ['CARRIER_RESPONSE', 'RESOLVED', 'REJECTED'].includes(event.eventType))
+  const { result, confirmation } = currentResolution(history)
+  const response = latest.find(event => ['RESOLVED', 'REJECTED'].includes(event.eventType))
 
   return <section aria-label="Chi tiết khiếu nại" className="min-w-0 space-y-5 wrap-anywhere">
     {loading}
@@ -41,7 +42,7 @@ function Detail({ scope, id, downloadBlob }: { scope: FeatureScope; id: string; 
       <h1 className="min-w-0 text-2xl font-bold tracking-tight sm:text-3xl">{ticket.subject}</h1>
       <ComplaintBadge status={ticket.status} />
     </div>
-    {state?.created === id && <UploadSummary scope={scope} id={id} canUpload={canUpload} />}
+    {state?.created === id && ticket.status === 'OPEN' && <UploadSummary scope={scope} id={id} canUpload={canUpload} />}
     <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="min-w-0 space-y-5">
         <Card className="space-y-4">
@@ -68,21 +69,24 @@ function Detail({ scope, id, downloadBlob }: { scope: FeatureScope; id: string; 
               <div><dt className="text-muted-foreground">Ngày gửi</dt><dd>{formatDate(ticket.createdAt)}</dd></div>
               {ticket.assignedToUserId && <div><dt className="text-muted-foreground">Mã nhân viên</dt><dd>{ticket.assignedToUserId}</dd></div>}
               <div><dt className="text-muted-foreground">Chuyển đến hãng</dt><dd><ForwardBadge status={ticket.forwardingStatus} /></dd></div>
-              <div><dt className="text-muted-foreground">Kênh dự kiến</dt><dd>{ticket.forwardingMethod === 'GHN_API' ? 'Hệ thống hỗ trợ GHN' : 'Kênh hỗ trợ GHTK'}</dd></div>
-              <div><dt className="text-muted-foreground">Kênh đã liên hệ</dt><dd>{channel ?? 'Chưa ghi nhận'}</dd></div>
-              <div><dt className="text-muted-foreground">Mã yêu cầu tại hãng</dt><dd>{ticket.carrierTicketId ?? 'Chưa có'}</dd></div>
+              {ticket.forwardingStatus === 'SENT' && <div>Đã liên hệ hãng vận chuyển</div>}
             </dl>
           </details>
         </Card>
         {waiting && <Alert tone="warning" title="VietGo cần thêm thông tin">{request?.message}</Alert>}
         {waiting && !detail.error && <CustomerUpdateForm scope={scope} id={id} />}
-        {!waiting && response && <Card className="space-y-2">
-          <ComplaintBadge status={ticket.status} /><h2 className="font-bold">{response.eventType === 'CARRIER_RESPONSE' ? 'Phản hồi của hãng' : 'Kết quả xử lý'}</h2>
+        {['RESOLVED', 'REJECTED', 'CLOSED'].includes(ticket.status) && response && <Card className="space-y-2">
+          <ComplaintBadge status={ticket.status} /><h2 className="font-bold">{response.eventType === 'REJECTED' ? 'Từ chối khiếu nại' : 'Kết quả xử lý của VietGo'}</h2>
           <p className="whitespace-pre-wrap text-sm">{response.message}</p>
         </Card>}
+        {confirmation && <Alert tone="success" title="Shop đã xác nhận hoàn tất">{formatDate(confirmation.occurredAt)}</Alert>}
+        {!detail.error && ticket.status === 'RESOLVED' && result && !confirmation &&
+          <ResolutionDecision key={result.id} scope={scope} id={id} resolutionId={result.id} />}
+        {ticket.status === 'IN_REVIEW' && latest[0]?.eventType === 'SHOP_REOPENED' &&
+          <Alert title="Đã gửi yêu cầu tiếp tục xử lý">VietGo sẽ xem xét lại nội dung bạn đã gửi.</Alert>}
         <EvidencePanel scope={scope} id={id} evidence={evidence} downloadBlob={downloadBlob} canUpload={canUpload} />
       </div>
-      <ComplaintHistory history={history} admin={false} />
+      <ComplaintHistory history={history} carrier={ticket.forwardingMethod === 'GHTK_MANUAL' ? 'GHTK' : 'GHN'} admin={false} />
     </div>
   </section>
 }
@@ -98,5 +102,35 @@ function CustomerUpdateForm({ scope, id }: { scope: FeatureScope; id: string }) 
     </form>
     {mutation.error && <Alert title="Chưa ghi nhận bổ sung" tone="error">{errorText(mutation.error)}</Alert>}
     {mutation.isSuccess && <Alert title="Đã ghi nhận nội dung bổ sung" tone="success">VietGo sẽ kiểm tra và cập nhật trạng thái xử lý.</Alert>}
+  </Card>
+}
+
+function ResolutionDecision({ scope, id, resolutionId }: { scope: FeatureScope; id: string; resolutionId: string }) {
+  const [choice, choose] = useState<'CONFIRM' | 'REOPEN'>()
+  const [reason, setReason] = useState('')
+  const invalidate = useInvalidateComplaints(scope)
+  const save = useOperation((value: 'CONFIRM' | 'REOPEN') =>
+    complaintService.decide(id, resolutionId, value, value === 'REOPEN' ? reason.trim() : undefined), invalidate)
+  return <Card className="space-y-3">
+    <h2 className="font-bold">Xác nhận kết quả xử lý</h2>
+    <div className="flex flex-wrap gap-2">
+      {(['CONFIRM', 'REOPEN'] as const).map(value => <Button key={value} aria-pressed={choice === value}
+        variant={choice === value ? 'default' : 'outline'} className="whitespace-normal" disabled={save.isPending}
+        onClick={() => { save.reset(); choose(value) }}>
+        {value === 'CONFIRM' ? 'Đã được giải quyết' : 'Vấn đề vẫn chưa được giải quyết'}
+      </Button>)}
+    </div>
+    {choice && <form className="grid gap-3" onSubmit={event => {
+      event.preventDefault()
+      if (choice === 'CONFIRM' || reason.trim()) save.submit(choice)
+    }}>
+      {choice === 'CONFIRM' ? <p className="text-sm">Tôi xác nhận vấn đề đã được xử lý hoàn tất và không cần hỗ trợ thêm.</p>
+        : <Field label="Lý do cần tiếp tục xử lý">{field => <Textarea id={field} required value={reason}
+          disabled={save.isPending} onChange={event => setReason(event.target.value)} />}</Field>}
+      <Button className="justify-self-start" type="submit" loading={save.isPending} disabled={choice === 'REOPEN' && !reason.trim()}>
+        {choice === 'CONFIRM' ? 'Xác nhận hoàn tất' : 'Yêu cầu tiếp tục xử lý'}
+      </Button>
+    </form>}
+    {save.error && <Alert tone="error" title="Chưa lưu được phản hồi">{errorText(save.error)}</Alert>}
   </Card>
 }

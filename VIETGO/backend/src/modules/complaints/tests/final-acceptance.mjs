@@ -13,6 +13,7 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await sleep(250);
     const { cssContentSize } = await send('Page.getLayoutMetrics');
     assert.ok(cssContentSize.width <= 820);
+    if (process.env.UC06_SKIP_SCREENSHOTS === '1') return;
     const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { ...cssContentSize, scale: 1 } });
     await writeFile(new URL(name + '.png', dir), Buffer.from(data, 'base64'));
   }
@@ -80,7 +81,7 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await activate('Gửi khiếu nại');
     await waitText('Đã lưu khiếu nại');
     await read(() => document.querySelector('main details summary').click());
-    await waitDetail('Kênh hỗ trợ GHTK');
+    await waitDetail('Chuyển đến hãng');
     await checkLabels();
     const ticket = await db.complaintTickets.findFirstOrThrow({ where: { shipment_id: -14n } });
     id = ticket.complaint_id;
@@ -88,9 +89,10 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await open('complaints', '-13', admin, 'Quản lý khiếu nại');
     await tablet();
     await chooseTicket(ticket.complaint_id);
-    await fill('Thao tác', 'START_REVIEW');
+    await fill('Thao tác', 'ASSIGN');
     await activate('Xác nhận thao tác');
-    await waitText('Ghi nhận chuyển tiếp thủ công');
+    await activate('Chuyển tiếp hãng vận chuyển');
+    await waitText('Chuyển tiếp qua kênh hỗ trợ');
     if (process.env.UC06_CAPTURE === 'tablet') await capture('admin-actions');
     await checkLabels();
     const log = outcome => ({ outcome, channel: 'GHTK TEST', contactedAt: new Date().toISOString(), message: 'TEST ' + outcome });
@@ -105,16 +107,18 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await open('complaints', '-13', admin, 'Quản lý khiếu nại');
     await tablet();
     await chooseTicket(ticket.complaint_id);
-    await waitText('Ghi nhận phản hồi hãng');
+    await activate('Cập nhật kết quả từ hãng');
+    await waitText('Nguồn phản hồi');
     await checkLabels();
     await sleep(1100); // UI time has second precision, manual-forward retains milliseconds.
-    await fill('Nguồn xác minh', 'GHTK TEST');
+    await fill('Nguồn phản hồi', 'GHTK TEST');
     await fill('Thời điểm phản hồi (giờ Việt Nam)', new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19).replace(/:00$/, ''));
+    await fill('Kết quả xác minh', 'final');
     await fill('Nội dung phản hồi đã xác minh', 'Phản hồi GHTK bằng fixture');
     await activate('Lưu phản hồi hãng');
     await waitText('Phản hồi GHTK bằng fixture');
     await fill('Thao tác', 'MARK_RESOLVED');
-    await fill('Nội dung hoặc căn cứ xử lý', 'TEST đối chiếu phản hồi');
+    await fill('Kết quả giải quyết và căn cứ', 'TEST đối chiếu phản hồi');
     await activate('Xác nhận thao tác');
     await waitFor('dialog focus', () => read(() => !!document.activeElement.closest('dialog[open]')));
     // Native Escape removes the open attribute before the asynchronous close event.
@@ -129,15 +133,26 @@ export async function finalAcceptance({ application, open, send, waitFor, read, 
     await key('Enter');
     await activate('Xác nhận lưu');
     await waitDetail('Đã giải quyết');
+    await open('shop', '-11', owner, 'Khiếu nại');
+    await tablet();
+    await chooseTicket(id);
+    await activate('Đã được giải quyết');
+    await activate('Xác nhận hoàn tất');
+    await waitText('Shop đã xác nhận hoàn tất');
+    await open('complaints', '-13', admin, 'Quản lý khiếu nại');
+    await tablet();
+    await chooseTicket(id);
     await fill('Thao tác', 'CLOSE');
+    await fill('Ghi chú đóng hồ sơ', 'DEMO hoàn tất');
+    await read(() => document.querySelector('main input[type=checkbox]').click());
     await activate('Xác nhận thao tác');
     await activate('Xác nhận lưu');
-    await waitText('Khiếu nại đã đóng');
+    await waitDetail('Đã đóng');
     const detail = await request('/complaints/' + id, undefined, 200, owner);
     assert.deepEqual([detail.ticket.status, detail.ticket.forwardingMethod, detail.ticket.forwardingStatus, detail.ticket.carrierTicketId],
       ['CLOSED', 'GHTK_MANUAL', 'SENT', null]);
     const history = await db.complaintHistory.findMany({ where: { complaint_id: id }, orderBy: { history_id: 'asc' } });
-    assert.deepEqual(history.map(e => e.event_type), ['CREATED', 'STATUS_CHANGED', 'FORWARD_FAILED', 'FORWARD_UNKNOWN', 'FORWARDED_MANUAL', 'CARRIER_RESPONSE', 'RESOLVED', 'CLOSED']);
+    assert.deepEqual(history.map(e => e.event_type), ['CREATED', 'ACCEPTED_ASSIGNED', 'FORWARD_FAILED', 'FORWARD_UNKNOWN', 'FORWARDED_MANUAL', 'CARRIER_RESPONSE', 'RESOLVED', 'SHOP_CONFIRMED', 'CLOSED']);
     assert.deepEqual(history.slice(2, 5).map(e => e.event_metadata.outcome), ['FAILED', 'UNKNOWN', 'SENT']);
     assert.ok(history.every(e => e.actor_user_id && Number.isFinite(e.occurred_at.getTime())));
     assert.deepEqual(await getShipment(), original);

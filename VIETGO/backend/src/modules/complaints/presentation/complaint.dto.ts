@@ -34,9 +34,29 @@ export class EvidenceDto {
   note?: string;
 }
 
+export class ResolutionDecisionDto {
+  @IsString() @Matches(/^-?\d+$/)
+  resolutionId!: string;
+
+  @IsIn(['CONFIRM', 'REOPEN'])
+  decision!: 'CONFIRM' | 'REOPEN';
+
+  @OptionalField() @TrimText() @IsString() @MinLength(1)
+  reason?: string;
+}
+
 export class AdminActionDto {
+  @OptionalField() @IsIn([true])
+  completed?: boolean;
+
+  @OptionalField() @IsString() @Matches(/^-?\d+$/)
+  resolutionId?: string;
+
   @IsIn(['ASSIGN', 'START_REVIEW', 'REQUEST_INFORMATION', 'MARK_RESOLVED', 'MARK_REJECTED', 'CLOSE'] satisfies AdminComplaintAction[])
   action!: AdminComplaintAction;
+
+  @OptionalField() @IsIn([true, false])
+  startReview?: boolean;
 
   @OptionalField() @IsString() @Matches(/^-?\d+$/)
   assignedToUserId?: string;
@@ -46,6 +66,9 @@ export class AdminActionDto {
 }
 
 export class CarrierUpdateDto extends CustomerUpdateDto {
+  @IsIn([true, false])
+  sufficient!: boolean;
+
   @TrimText() @IsString() @MinLength(1)
   source!: string;
 

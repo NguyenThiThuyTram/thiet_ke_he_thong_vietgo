@@ -154,7 +154,10 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.equal((await request(actions, admin, { action: 'START_REVIEW' })).status, 422);
     const update = await request(updates, owner, { message: 'Nội dung bổ sung' });
     assert.equal(update.status, 201);
-    assert.equal((await update.json()).toStatus, null);
+    const savedUpdate = await update.json();
+    assert.equal(savedUpdate.toStatus, null);
+    const retry = await request(updates, owner, { message: 'Nội dung bổ sung' });
+    assert.deepEqual(await retry.json(), savedUpdate);
     assert.equal((await request(actions, admin, { action: 'START_REVIEW' })).status, 200);
   });
 
@@ -170,7 +173,13 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.equal((await request(path + '/forward', owner, {})).status, 403);
     assert.equal((await request(path + '/forward', admin, {})).status, 422);
     const manual = { outcome: 'SENT', channel: 'TEST fixture', reference: 'TEST-1', message: 'TEST confirmed', contactedAt: new Date().toISOString() };
-    const sends = await Promise.all([1, 2].map(() => request(path + '/manual-forward', admin, manual)));
+    assert.equal((await request(path + '/manual-forward', admin, manual)).status, 409);
+    const pending = await request(path + '/manual-forward', admin, { ...manual, outcome: 'UNKNOWN' });
+    assert.equal((await pending.json()).ticket.forwardingStatus, 'UNKNOWN');
+    const unsure = { ...manual, outcome: 'UNKNOWN', verification: true, contactedAt: new Date().toISOString() };
+    assert.equal((await request(path + '/manual-forward', admin, unsure)).status, 200);
+    assert.equal((await request(path + '/manual-forward', admin, unsure)).status, 409);
+    const sends = await Promise.all([1, 2].map(() => request(path + '/manual-forward', admin, { ...manual, verification: true, contactedAt: new Date().toISOString() })));
     assert.deepEqual(sends.map(r => r.status).sort(), [200, 409]);
     const forwarded = await sends.find(r => r.ok)!.json();
     assert.equal(forwarded.ticket.forwardingMethod, 'GHN_API');
@@ -180,14 +189,26 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.equal(forwarded.ticket.assignedToName, 'Complaint integration');
     assert.equal(forwarded.history.at(-1).actualForwardingChannel, manual.channel);
     assert.equal((await request(actions, admin, { action: 'MARK_RESOLVED', message: 'Căn cứ' })).status, 422);
-    const update = { source: 'TEST fixture support', reference: 'integration-1', message: 'Kết quả đã xác minh', occurredAt: new Date().toISOString() };
+    const interim = { sufficient: false, source: 'DEMO', message: 'DEMO đang xử lý', occurredAt: new Date().toISOString() };
+    assert.equal((await request(updates, admin, { ...interim, sufficient: undefined })).status, 400);
+    assert.equal((await request(updates, admin, interim)).status, 201);
+    assert.equal((await request(updates, admin, interim)).status, 409);
+    assert.equal((await request(actions, admin, { action: 'MARK_REJECTED', message: 'DEMO' })).status, 422);
+    const update = { sufficient: true, source: 'TEST fixture support', reference: 'integration-1', message: 'Kết quả đã xác minh', occurredAt: new Date().toISOString() };
     assert.equal((await request(updates, admin, { ...update, occurredAt: new Date(0).toISOString() })).status, 400);
     assert.equal((await request(updates, admin, { ...update, occurredAt: new Date(Date.now() + 60000).toISOString() })).status, 400);
     assert.equal((await request(actions, admin, { action: 'MARK_RESOLVED', message: 'Phản hồi từ trước khi gửi' })).status, 422);
     const responses = await Promise.all([request(updates, admin, update), request(updates, admin, update)]);
     assert.deepEqual(responses.map((response) => response.status).sort(), [201, 409]);
     assert.equal((await request(actions, admin, { action: 'MARK_RESOLVED', message: 'Đã đối chiếu kết quả' })).status, 200);
-    assert.equal((await request(actions, admin, { action: 'CLOSE' })).status, 200);
+    const current = await (await request('/complaints/' + complaintId, owner)).json();
+    assert.equal(current.history.at(-2).message, null);
+    assert.equal(current.history.at(-1).message, 'Đã đối chiếu kết quả');
+    const resolutionId = current.history.at(-1).id;
+    const close = { action: 'CLOSE', message: 'DEMO hoàn tất', resolutionId, completed: true };
+    assert.equal((await request(actions, admin, close)).status, 422);
+    assert.equal((await request('/complaints/' + complaintId + '/resolution-decisions', owner, { resolutionId, decision: 'CONFIRM' })).status, 201);
+    assert.equal((await request(actions, admin, close)).status, 200);
     const record = await db.complaintTickets.findUniqueOrThrow({ where: { complaint_id: BigInt(complaintId) } });
     assert.ok(record.resolved_at && record.closed_at);
     assert.equal(record.status, 'CLOSED');
@@ -233,6 +254,7 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
       const res = await request('/complaints', stranger, { ...payload, shipmentId: '-12' }, key);
       assert.equal(res.status, 201);
       const id = (await res.json()).id;
+      assert.equal((await request('/admin/complaints/' + id + '/actions', admin, { action: 'ASSIGN', assignedToUserId: '-13' })).status, 200);
       assert.equal((await request('/admin/complaints/' + id + '/actions', admin, { action: 'START_REVIEW' })).status, 200);
       return BigInt(id);
     }
@@ -262,10 +284,31 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.equal((await pending).forwarding_status, 'UNKNOWN');
     await assert.rejects(timeout.forward(timeoutId, -13n), { status: 422 });
     assert.equal(calls, 1);
+    await assert.rejects(timeout.recordManualForward(timeoutId, -13n, {
+      outcome: 'SENT', channel: 'DEMO', message: 'DEMO', contactedAt: new Date(),
+    }), { status: 409 });
+    await assert.rejects(timeout.act(timeoutId, -13n, { action: 'MARK_RESOLVED', message: 'DEMO' }), { status: 422 });
     const verifiedFailure = await timeout.recordManualForward(timeoutId, -13n, {
       outcome: 'FAILED', verification: true, channel: 'TEST GHN', message: 'Not received', contactedAt: new Date(),
     });
     assert.deepEqual([verifiedFailure.status, verifiedFailure.forwarding_status, calls], ['IN_REVIEW', 'FAILED', 1]);
+    const fallback = await review('DEMO-fallback');
+    const rejected = new ComplaintService(repository, { ticketPermissionVerified: true, async submitGHNTicket() {
+      return { status: 'FAILED', carrierTicketId: null, carrierReference: null, rawStatus: null };
+    } });
+    await assert.rejects(rejected.forward(fallback, -13n), { status: 502 });
+    const contact = { outcome: 'SENT' as const, channel: 'Hotline GHN DEMO', message: 'DEMO', contactedAt: new Date() };
+    await rejected.recordManualForward(fallback, -13n, { ...contact, outcome: 'UNKNOWN' });
+    const manual = await rejected.recordManualForward(fallback, -13n, { ...contact, verification: true, contactedAt: new Date() });
+    assert.equal(manual.status, 'WAITING_CARRIER');
+    await assert.rejects(rejected.recordManualForward(fallback, -13n, contact), { status: 409 });
+    await assert.rejects(rejected.act(fallback, -13n, { action: 'START_REVIEW' }), { status: 422 });
+    await rejected.recordCarrierUpdate(fallback, -13n, {
+      sufficient: true, source: contact.channel, occurredAt: new Date(), message: 'DEMO cần xác minh thêm',
+    });
+    assert.equal((await rejected.act(fallback, -13n, { action: 'START_REVIEW' })).status, 'IN_REVIEW');
+    await assert.rejects(rejected.forward(fallback, -13n), { status: 422 });
+    assert.equal((await rejected.act(fallback, -13n, { action: 'MARK_RESOLVED', message: 'DEMO xác minh' })).status, 'RESOLVED');
     const id = await review('TEST-reject');
     const service = new ComplaintService(repository, { ticketPermissionVerified: true, async submitGHNTicket() {
       const sent = ++calls === 3;
@@ -278,15 +321,16 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.equal(accepted.status, 'WAITING_CARRIER');
     assert.equal(accepted.carrier_ticket_id, 'TEST-ID');
     await assert.rejects(service.forward(id, -13n), { status: 422 });
-    await service.recordCarrierUpdate(id, -13n, { source: 'TEST gateway', message: 'TEST denied', occurredAt: new Date() });
+    await service.recordCarrierUpdate(id, -13n, { sufficient: true, source: 'TEST gateway', message: 'TEST denied', occurredAt: new Date() });
     await service.act(id, -13n, { action: 'REQUEST_INFORMATION', message: 'TEST supplement' });
     await service.addCustomerUpdate(id, -12n, 'TEST supplement');
     assert.equal((await service.act(id, -13n, { action: 'START_REVIEW' })).status, 'WAITING_CARRIER');
     assert.equal(calls, 3);
     await assert.rejects(service.act(id, -13n, { action: 'MARK_REJECTED', message: 'TEST stale' }), { status: 422 });
-    await service.recordCarrierUpdate(id, -13n, { source: 'TEST gateway', message: 'TEST final', occurredAt: new Date() });
+    await service.recordCarrierUpdate(id, -13n, { sufficient: true, source: 'TEST gateway', message: 'TEST final', occurredAt: new Date() });
     await service.act(id, -13n, { action: 'MARK_REJECTED', message: 'TEST denied' });
-    assert.equal((await service.act(id, -13n, { action: 'CLOSE' })).status, 'CLOSED');
+    await assert.rejects(service.act(id, -13n, { action: 'CLOSE' }), { status: 422 });
+    await assert.rejects(service.act(id, -13n, { action: 'START_REVIEW' }), { status: 422 });
   });
 
   await t.test('TEST GHTK fixture uses only manual contact, without a carrier ticket ID', async () => {
@@ -300,6 +344,7 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     const created = await request('/complaints', stranger, { ...payload, shipmentId: '-14' }, 'TEST-GHTK');
     assert.equal(created.status, 201);
     const path = '/admin/complaints/' + (await created.json()).id;
+    assert.equal((await request(path + '/actions', admin, { action: 'ASSIGN', assignedToUserId: '-13' })).status, 200);
     assert.equal((await request(path + '/actions', admin, { action: 'START_REVIEW' })).status, 200);
     assert.equal((await request(path + '/forward', admin, {})).status, 422);
     const contact = { channel: 'TEST hotline', message: 'TEST receipt', contactedAt: new Date().toISOString() };
@@ -324,11 +369,77 @@ test('Complaint, Admin and Dashboard HTTP against PostgreSQL', { skip: !database
     assert.equal((await byCode.json()).total, 1);
     assert.deepEqual([ticket.forwardingMethod, ticket.forwardingStatus, ticket.carrierTicketId], ['GHTK_MANUAL', 'SENT', null]);
     assert.equal((await request(path + '/carrier-updates', admin, {
-      source: 'TEST hotline', message: 'TEST reply', occurredAt: new Date().toISOString(),
+      sufficient: true, source: 'TEST hotline', message: 'TEST reply', occurredAt: new Date().toISOString(),
     })).status, 201);
     assert.equal((await request(path + '/actions', admin, { action: 'MARK_REJECTED', message: 'TEST evidence' })).status, 200);
-    assert.equal((await request(path + '/actions', admin, { action: 'CLOSE' })).status, 200);
+    assert.equal((await request(path + '/actions', admin, { action: 'CLOSE' })).status, 422);
+    const denied = await (await request(path.replace('/admin', ''), stranger)).json();
+    assert.equal(denied.ticket.status, 'CLOSED');
+    assert.deepEqual(denied.history.slice(-2).map((e: { eventType: string }) => e.eventType), ['REJECTED', 'CLOSED']);
+    assert.equal(denied.history.at(-2).message, 'TEST evidence');
+    assert.equal((await request(path + '/actions', admin, { action: 'MARK_REJECTED', message: 'duplicate' })).status, 422);
     assert.equal((await request(path + '/actions', admin, { action: 'ASSIGN', assignedToUserId: '-13' })).status, 422);
     assert.equal((await send({ outcome: 'SENT' })).status, 409);
+  });
+  await t.test('accept and assign once, reject directly with evidence and close atomically', async () => {
+    const created = await (await request('/complaints', owner, payload, 'DEMO-direct-denial')).json();
+    const path = '/complaints/' + created.id;
+    const act = (body: object) => request('/admin' + path + '/actions', admin, body);
+    const accept = { action: 'ASSIGN', assignedToUserId: '-13', startReview: true };
+    assert.equal((await act(accept)).status, 200);
+    assert.equal((await act(accept)).status, 422);
+    assert.equal((await act({ action: 'MARK_REJECTED', message: ' ' })).status, 422);
+    const reject = () => act({ action: 'MARK_REJECTED', message: 'DEMO đối chiếu thiếu căn cứ' });
+    assert.deepEqual((await Promise.all([reject(), reject()])).map(r => r.status).sort(), [200, 422]);
+    const closed = await (await request(path, owner)).json();
+    assert.equal(closed.ticket.status, 'CLOSED');
+    assert.deepEqual(closed.history.map((e: {eventType: string}) => e.eventType),
+      ['CREATED', 'ACCEPTED_ASSIGNED', 'REJECTED', 'CLOSED']);
+    assert.equal(closed.history[2].message, 'DEMO đối chiếu thiếu căn cứ');
+    assert.equal(closed.history[3].fromStatus, 'REJECTED');
+  });
+
+  await t.test('TC04/10–19: direct resolution, owner decision bound to the current round and guarded closure', async () => {
+    const initial = await (await request('/complaints', owner, payload, 'DEMO-rounds')).json();
+    const path = '/complaints/' + initial.id;
+    const act = (action: string, fields = {}) => request('/admin' + path + '/actions', admin, { action, ...fields });
+    const decide = (resolutionId: string, decision: string, reason?: string, actor = owner) =>
+      request(path + '/resolution-decisions', actor, { resolutionId, decision, reason });
+    assert.equal((await act('START_REVIEW')).status, 422);
+    assert.equal((await act('ASSIGN', { assignedToUserId: '-13' })).status, 200);
+    assert.equal((await act('START_REVIEW')).status, 200);
+    const service = app.get(ComplaintService);
+    await assert.rejects(service.act(BigInt(initial.id), -12n, { action: 'MARK_RESOLVED', message: 'DEMO' }), { status: 403 });
+    assert.equal((await act('MARK_RESOLVED', { message: '  ' })).status, 422);
+    const result = async (message: string) => {
+      assert.equal((await act('MARK_RESOLVED', { message })).status, 200);
+      const detail = await (await request(path, owner)).json();
+      assert.equal(detail.ticket.status, 'RESOLVED');
+      assert.equal(detail.history.at(-1).message, message);
+      return detail.history.at(-1).id;
+    };
+    const first = await result('DEMO lần 1');
+    const close = { resolutionId: first, completed: true, message: 'DEMO đóng' };
+    assert.equal((await act('CLOSE', close)).status, 422);
+    assert.equal((await act('START_REVIEW')).status, 422);
+    assert.equal((await decide(first, 'CONFIRM', undefined, stranger)).status, 404);
+    assert.equal((await decide(first, 'CONFIRM', undefined, admin)).status, 403);
+    assert.equal((await decide(first, 'REOPEN')).status, 400);
+    assert.equal((await (await decide(first, 'REOPEN', 'DEMO còn thiếu')).json()).ticket.status, 'IN_REVIEW');
+    const second = await result('DEMO lần 2');
+    assert.equal((await decide(first, 'CONFIRM')).status, 409);
+    const double = await Promise.all([decide(second, 'CONFIRM'), decide(second, 'CONFIRM')]);
+    assert.deepEqual(double.map(r => r.status).sort(), [201, 409]);
+    assert.equal((await act('CLOSE', close)).status, 422);
+    close.resolutionId = second;
+    assert.equal((await act('CLOSE', { ...close, message: ' ' })).status, 422);
+    assert.equal((await act('CLOSE', { ...close, completed: undefined })).status, 422);
+    assert.equal((await act('CLOSE', close)).status, 200);
+    assert.equal((await act('CLOSE', close)).status, 422);
+    assert.equal((await decide(second, 'REOPEN', 'DEMO')).status, 409);
+    const final = await (await request(path, owner)).json();
+    assert.equal(final.ticket.status, 'CLOSED');
+    assert.deepEqual(final.history.slice(-5).map((h: {eventType: string}) => h.eventType),
+      ['RESOLVED', 'SHOP_REOPENED', 'RESOLVED', 'SHOP_CONFIRMED', 'CLOSED']);
   });
 });

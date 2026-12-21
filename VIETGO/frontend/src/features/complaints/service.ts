@@ -41,6 +41,10 @@ export const complaintService = {
   async act(id: string, input: ActionInput) {
     return apiClient.request<ComplaintDetail>(`/admin/complaints/${idPath(id)}/actions`, jsonPost(input))
   },
+  decide(id: string, resolutionId: string, decision: 'CONFIRM' | 'REOPEN', reason?: string) {
+    return apiClient.request<ComplaintDetail>('/complaints/' + idPath(id) + '/resolution-decisions',
+      jsonPost({ resolutionId, decision, reason }))
+  },
   forward(id: string) {
     return apiClient.request<Complaint>(`/admin/complaints/${idPath(id)}/forward`, { method: 'POST' })
   },

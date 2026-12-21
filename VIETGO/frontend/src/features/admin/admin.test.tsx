@@ -35,7 +35,7 @@ it('renders API dashboard KPIs, distinguishes zero and missing data, and display
     '/admin/van-don', '/admin/van-don?bookingStatus=PENDING', '/admin/van-don?bookingStatus=UNKNOWN', '/admin/tich-hop?type=ERROR',
   ])
   expect(screen.getByRole('link', { name: /Mới tiếp nhận/ })).toHaveAttribute('href', '/admin/khieu-nai?status=OPEN')
-  expect(screen.getByRole('link', { name: /Chờ hãng vận chuyển/ })).toHaveAttribute('href', '/admin/khieu-nai?status=WAITING_CARRIER')
+  expect(screen.getByRole('link', { name: /Chờ kết quả từ hãng/ })).toHaveAttribute('href', '/admin/khieu-nai?status=WAITING_CARRIER')
   expect(request).toHaveBeenCalledWith('/admin/dashboard', expect.anything())
 })
 
@@ -82,6 +82,7 @@ it('keeps server filters through pagination and resets them on clear', async () 
 
 it.each(['FAILED', 'UNKNOWN', 'SENT'] as const)('limits GHTK manual actions after %s', async forwardingStatus => {
   const detail = demoComplaints.detail('81')
+  detail.ticket.assignedToUserId = session.userId
   detail.ticket.status = forwardingStatus === 'SENT' ? 'CLOSED' : 'IN_REVIEW'
   detail.ticket.forwardingStatus = forwardingStatus
   vi.spyOn(apiClient, 'request').mockImplementation(async path => path === '/complaints/81'
@@ -97,10 +98,12 @@ it.each(['FAILED', 'UNKNOWN', 'SENT'] as const)('limits GHTK manual actions afte
     expect(screen.queryByLabelText('Kết quả chuyển tiếp')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Tệp chứng từ')).not.toBeInTheDocument()
   } else {
-    const options = within(screen.getByLabelText('Kết quả chuyển tiếp')).getAllByRole('option')
-    expect(options.map(item => item.getAttribute('value'))).toEqual(forwardingStatus === 'UNKNOWN'
-      ? ['', 'SENT', 'FAILED'] : ['', 'SENT', 'FAILED', 'UNKNOWN'])
-    expect(screen.getByRole('button', { name: forwardingStatus === 'UNKNOWN' ? 'Lưu xác minh' : 'Lưu chuyển tiếp' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: forwardingStatus === 'UNKNOWN' ? 'Xác nhận kết quả chuyển tiếp' : 'Chuyển tiếp hãng vận chuyển' }))
+    if (forwardingStatus === 'UNKNOWN') {
+      const options = within(screen.getByLabelText('Kết quả chuyển tiếp')).getAllByRole('option')
+      expect(options.map(item => item.getAttribute('value'))).toEqual(['', 'SENT', 'FAILED', 'UNKNOWN'])
+    } else expect(screen.queryByLabelText('Kết quả chuyển tiếp')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: forwardingStatus === 'UNKNOWN' ? 'Xác nhận kết quả chuyển tiếp' : 'Xác nhận chuyển tiếp' })).toBeDisabled()
   }
 })
 
@@ -145,16 +148,17 @@ it('links incident references to their own domain and distinguishes errors from 
 
 it('requires a reason before confirming rejection after a carrier response', async () => {
   const detail = demoComplaints.detail('83')
+  detail.ticket.assignedToUserId = session.userId
   const forwarded = detail.history.find(item => item.eventType === 'FORWARDED_MANUAL')!
   detail.history.push({ ...forwarded, id: 'response', eventType: 'CARRIER_RESPONSE', actorType: 'CARRIER',
     occurredAt: forwarded.occurredAt, toStatus: null, message: 'TEST' })
   vi.spyOn(apiClient, 'request').mockImplementation(async path => path === '/complaints/83' ? detail as never : {} as never)
   mount(<Routes><Route path="/admin/khieu-nai/:complaintId" element={<AdminComplaintsPage session={session} />} /></Routes>, '/admin/khieu-nai/83')
   // The fixture uses the same detail route as a direct Admin link.
-  await userEvent.click(await screen.findByRole('button', { name: 'Ghi nhận từ chối' }))
-  const confirm = screen.getByRole('button', { name: 'Xác nhận thao tác' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Từ chối khiếu nại' }))
+  const confirm = screen.getByRole('button', { name: 'Xác nhận từ chối và đóng khiếu nại' })
   expect(confirm).toBeDisabled()
-  await userEvent.type(screen.getByLabelText('Nội dung hoặc căn cứ xử lý'), 'Chưa đủ căn cứ')
+  await userEvent.type(screen.getByLabelText('Lý do và căn cứ từ chối'), 'Chưa đủ căn cứ')
   expect(confirm).toBeEnabled()
 })
 
@@ -202,6 +206,7 @@ it.each(['unavailable', 'legacy', 'PENDING', 'UNKNOWN', 'SENT', 'FAILED', 'NOT_S
   'uses Admin GET eligibility and prevents duplicate API forwarding for %s', async state => {
     const detail = demoComplaints.detail('81')
     const available = state === 'NOT_SENT' || state === 'FAILED'
+    detail.ticket.assignedToUserId = '3'
     detail.ticket.status = state === 'SENT' ? 'WAITING_CARRIER' : 'IN_REVIEW'
     detail.ticket.forwardingMethod = 'GHN_API'
     detail.ticket.forwardingStatus = state === 'unavailable' || state === 'legacy' ? 'NOT_SENT' : state
@@ -220,12 +225,24 @@ it.each(['unavailable', 'legacy', 'PENDING', 'UNKNOWN', 'SENT', 'FAILED', 'NOT_S
       return { ownerName: 'TEST', ownerUserId: '2', carrier: 'GHN' } as never
     })
     mountAdminRoute('/admin/khieu-nai/81')
-    const button = await screen.findByRole('button', { name: 'Chuyển tiếp qua GHN API' })
+    await screen.findByRole('region', { name: 'Chi tiết khiếu nại' })
+    expect(screen.queryByText('Gửi khiếu nại qua GHN API')).not.toBeInTheDocument()
+    if (state === 'UNKNOWN') {
+      await userEvent.click(screen.getByRole('button', { name: 'Xác nhận kết quả chuyển tiếp' }))
+      expect(screen.getByRole('button', { name: 'Xác nhận kết quả chuyển tiếp' })).toBeDisabled()
+      expect(screen.queryByText('Gửi khiếu nại qua GHN API')).not.toBeInTheDocument()
+      return
+    }
+    if (state === 'SENT' || state === 'PENDING') {
+      expect(screen.queryByRole('button', { name: 'Chuyển tiếp hãng vận chuyển' })).not.toBeInTheDocument()
+      return
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Chuyển tiếp hãng vận chuyển' }))
+    const button = await screen.findByRole('button', { name: 'Gửi khiếu nại qua GHN API' })
     if (!available) {
       expect(button).toBeDisabled()
       if (state === 'unavailable') expect(screen.getByText('TEST gateway unavailable')).toBeVisible()
       if (state === 'legacy') expect(screen.getByText(/Máy chủ chưa cung cấp/)).toBeVisible()
-      if (state === 'UNKNOWN') expect(screen.getByRole('button', { name: 'Lưu xác minh' })).toBeDisabled()
       return
     }
     await waitFor(() => expect(button).toBeEnabled())
@@ -241,10 +258,10 @@ it.each(['unavailable', 'legacy', 'PENDING', 'UNKNOWN', 'SENT', 'FAILED', 'NOT_S
       expect(sends()).toHaveLength(0)
       await userEvent.dblClick(screen.getByRole('button', { name: 'Xác nhận gửi GHN' }))
       expect(button).toBeDisabled()
-      expect(screen.getByLabelText('Kết quả chuyển tiếp')).toBeDisabled()
+      expect(screen.getByLabelText('Kênh liên hệ')).toBeDisabled()
       finish()
-      expect(await screen.findByText('TEST verify')).toBeVisible()
-      expect(button).toBeDisabled()
+      expect(await screen.findByRole('button', { name: 'Xác nhận kết quả chuyển tiếp' })).toBeVisible()
+      expect(screen.queryByText('Gửi khiếu nại qua GHN API')).not.toBeInTheDocument()
       expect(sends()).toEqual([['/admin/complaints/81/forward', { method: 'POST' }]])
     } finally {
       finish()

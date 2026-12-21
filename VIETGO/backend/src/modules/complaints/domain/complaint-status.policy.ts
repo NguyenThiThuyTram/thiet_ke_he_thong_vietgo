@@ -2,11 +2,11 @@ import type { ComplaintStatus, ForwardingStatus } from './complaint.types.js';
 
 const complaintTransitions: TransitionTable<ComplaintStatus> = {
   OPEN: ['IN_REVIEW'],
-  IN_REVIEW: ['WAITING_CUSTOMER', 'WAITING_CARRIER'],
+  IN_REVIEW: ['WAITING_CUSTOMER', 'WAITING_CARRIER', 'RESOLVED', 'REJECTED'],
   WAITING_CUSTOMER: ['IN_REVIEW'],
-  WAITING_CARRIER: ['WAITING_CUSTOMER', 'RESOLVED', 'REJECTED'],
-  RESOLVED: ['CLOSED'],
-  REJECTED: ['CLOSED'],
+  WAITING_CARRIER: ['WAITING_CUSTOMER', 'RESOLVED', 'REJECTED', 'IN_REVIEW'],
+  RESOLVED: ['CLOSED', 'IN_REVIEW'],
+  REJECTED: ['IN_REVIEW', 'CLOSED'],
   CLOSED: [],
 };
 

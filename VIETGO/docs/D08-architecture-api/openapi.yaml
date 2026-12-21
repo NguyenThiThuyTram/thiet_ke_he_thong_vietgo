@@ -3181,6 +3181,58 @@ paths:
       - UNAUTHENTICATED
       - FORBIDDEN
       - NOT_FOUND
+  /complaints/{complaintId}/resolution-decisions:
+    post:
+      tags: [Complaint]
+      operationId: decideComplaintResolution
+      summary: Shop xác nhận kết quả hiện tại hoặc yêu cầu xử lý lại
+      x-use-case: UC-06
+      x-priority: P1
+      x-roles: [USER]
+      x-business-rules:
+      - Chỉ chủ khiếu nại RESOLVED. Mỗi sự kiện RESOLVED nhận một quyết định.
+      - CONFIRM giữ RESOLVED. REOPEN yêu cầu reason và chuyển IN_REVIEW.
+      parameters:
+      - name: complaintId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DbId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [resolutionId, decision]
+              properties:
+                resolutionId:
+                  $ref: '#/components/schemas/DbId'
+                decision:
+                  type: string
+                  enum: [CONFIRM, REOPEN]
+                reason:
+                  type: string
+                  minLength: 1
+                  description: Bắt buộc khi chọn REOPEN.
+      responses:
+        '201':
+          description: Đã ghi nhận quyết định và lịch sử
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintDetail'
+        '400':
+          description: Dữ liệu không hợp lệ
+        '401':
+          description: Chưa đăng nhập
+        '403':
+          description: Sai vai trò
+        '404':
+          description: Không có khiếu nại thuộc Shop
+        '409':
+          description: Kết quả cũ, sai trạng thái hoặc đã xác nhận
   /complaints/{complaintId}/updates:
     post:
       tags:
@@ -3847,7 +3899,9 @@ paths:
       x-priority: P1
       x-business-rules:
       - Chỉ ADMIN; mọi thay đổi status phải có history trong cùng transaction.
-      - RESOLVED/REJECTED cần căn cứ; CLOSED sau kết quả.
+      - Cần phân công trước START_REVIEW. CSKH phụ trách có thể MARK_RESOLVED trực tiếp nếu chưa gửi hãng. Nếu đã gửi phải có phản hồi hợp lệ.
+      - ASSIGN với startReview=true gộp tiếp nhận OPEN và phân công. MARK_REJECTED từ IN_REVIEW hoặc WAITING_CARRIER cần căn cứ, ghi REJECTED rồi CLOSED ngay. Nếu đã gửi hãng phải có kết quả đủ căn cứ.
+      - Chỉ CLOSE từ RESOLVED đã được Shop xác nhận với resolutionId tương ứng, completed=true và message không trống.
       x-roles:
       - ADMIN
       parameters:
@@ -4154,6 +4208,7 @@ paths:
               $ref: '#/components/schemas/ManualForwardInput'
             example:
               outcome: SENT
+              verification: true
               channel: GHN manual support
               reference: REF-1
               message: Đã tiếp nhận
@@ -4203,7 +4258,7 @@ paths:
                   fromStatus: IN_REVIEW
                   toStatus: WAITING_CARRIER
                   message: Carrier confirmed receipt
-                  verification: false
+                  verification: true
                   actualForwardingChannel: GHN manual support
                   occurredAt: '2026-12-09T10:00:00+07:00'
                 evidence:
@@ -4290,7 +4345,7 @@ paths:
       x-priority: P1
       x-business-rules:
       - ADMIN ghi nguồn và thời gian; không tự đổi shipment/COD.
-      - Phản hồi trùng không thêm history lần nữa.
+      - Phản hồi trùng không thêm history lần nữa. sufficient=false giữ bước chờ, sufficient=true mở giải quyết hoặc từ chối.
       x-roles:
       - ADMIN
       parameters:
@@ -4316,11 +4371,16 @@ paths:
                   type: string
                 occurredAt:
                   $ref: '#/components/schemas/DateTime'
+                sufficient:
+                  type: boolean
+                  description: Đã có kết quả đủ căn cứ để xử lý.
               required:
+              - sufficient
               - message
               - source
               - occurredAt
             example:
+              sufficient: true
               message: Hãng đã phản hồi
               source: GHTK support
               reference: REF-1
@@ -5908,6 +5968,18 @@ components:
     ComplaintHistory:
       type: object
       properties:
+        resolutionId:
+          $ref: '#/components/schemas/DbId'
+        evidenceId:
+          $ref: '#/components/schemas/DbId'
+        assigneeId:
+          $ref: '#/components/schemas/DbId'
+        source:
+          type: string
+          description: Nguồn xác minh, chỉ dành cho ADMIN.
+        reference:
+          type: string
+          description: Tham chiếu của hãng, chỉ dành cho ADMIN.
         id:
           $ref: '#/components/schemas/DbId'
         actorType:
@@ -5953,6 +6025,7 @@ components:
           type: string
           nullable: true
         verification: { type: boolean }
+        sufficient: { type: boolean }
         actualForwardingChannel:
           type: string
           nullable: true
@@ -6045,6 +6118,12 @@ components:
     AdminComplaintAction:
       type: object
       properties:
+        resolutionId:
+          $ref: '#/components/schemas/DbId'
+        completed:
+          type: boolean
+          enum: [true]
+          description: ADMIN xác nhận hoàn tất khi CLOSE.
         action:
           type: string
           enum:
@@ -6054,13 +6133,17 @@ components:
           - MARK_RESOLVED
           - MARK_REJECTED
           - CLOSE
+        startReview:
+          type: boolean
+          default: false
+          description: ASSIGN với true tiếp nhận và phân công ticket OPEN trong cùng giao dịch.
         assignedToUserId:
           $ref: '#/components/schemas/DbId'
         message:
           type: string
       required:
       - action
-      description: ASSIGN cần assignedToUserId thuộc ADMIN; các trạng thái chỉ đổi theo D02/D03.
+      description: ASSIGN cần assignedToUserId thuộc ADMIN. MARK_REJECTED bắt buộc lý do và căn cứ trong message, ghi REJECTED và CLOSED trong cùng giao dịch. CLOSE cần completed, resolutionId và ghi chú message.
     ManualForwardInput:
       type: object
       additionalProperties: false
@@ -6068,11 +6151,11 @@ components:
         outcome:
           type: string
           enum: [SENT, FAILED, UNKNOWN]
-          description: Chỉ SENT có căn cứ tiếp nhận chuyển sang WAITING_CARRIER. FAILED và UNKNOWN giữ IN_REVIEW.
+          description: Liên hệ ban đầu ghi UNKNOWN. SENT chỉ hợp lệ khi xác minh tiếp nhận có căn cứ, chuyển sang WAITING_CARRIER. FAILED và UNKNOWN giữ IN_REVIEW.
         verification:
           type: boolean
           default: false
-          description: Chỉ dùng true khi đang UNKNOWN và xác minh lần trước thành SENT hoặc FAILED. Không gửi lại.
+          description: Chỉ dùng true khi đang UNKNOWN để ghi căn cứ xác minh trong message. Có thể ghi nhận vẫn chưa xác định một lần. Không gửi lại.
         channel:
           type: string
           minLength: 1

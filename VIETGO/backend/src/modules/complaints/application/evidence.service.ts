@@ -55,7 +55,9 @@ export class EvidenceService {
     try {
       return requireComplaint(await this.repository.withLockedTicket(complaintId, ownerId, async (tx, ticket) => {
         // OPEN allows the initial evidence upload. Further USER evidence follows an explicit request.
-        if (ticket.status === 'CLOSED' || (ownerId !== undefined && ticket.status !== 'OPEN' && ticket.status !== 'WAITING_CUSTOMER')) {
+        if (ownerId === undefined
+          ? ticket.assigned_to_user_id !== actorId || !['IN_REVIEW', 'WAITING_CARRIER'].includes(ticket.status) || ticket.forwarding_status === 'PENDING'
+          : !['OPEN', 'WAITING_CUSTOMER'].includes(ticket.status)) {
           throw new ApiException(422, 'BUSINESS_RULE_VIOLATION', 'Trạng thái hiện tại không cho phép bổ sung chứng từ');
         }
         const count = await tx.complaintEvidence.count({ where: { complaint_id: complaintId } });

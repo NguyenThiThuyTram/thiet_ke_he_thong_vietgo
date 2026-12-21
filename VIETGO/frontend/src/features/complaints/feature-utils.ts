@@ -9,7 +9,16 @@ const messages: Record<number, string> = {
 
 export function errorText(error: unknown) {
   if (error instanceof ApiError) {
-    const details = error.details as { error?: { code?: unknown } } | undefined
+    const details = error.details as { error?: { code?: unknown; message?: unknown } } | undefined
+    const message = details?.error?.message
+    if (typeof message === 'string' && [
+      'Phản hồi phải thuộc lần chuyển hãng hiện tại và không ở tương lai',
+      'Thời điểm phản hồi phải sau lần tiếp tục chờ hãng',
+      'Phản hồi hãng đã được ghi nhận',
+      'Thời điểm liên hệ phải từ lúc tạo ticket đến hiện tại',
+      'Thời điểm liên hệ phải sau lần ghi nhận trước',
+      'Kết quả đã thay đổi hoặc Shop đã phản hồi',
+    ].includes(message)) return message
     if (details?.error?.code === 'IDEMPOTENCY_KEY_CONFLICT') return 'Mã lần gửi đã được dùng cho một yêu cầu khác. Hãy kiểm tra danh sách và đối chiếu nội dung trước khi gửi lại.'
     if (details?.error?.code === 'INVALID_COMPLAINT_TRANSITION') return 'Không thể chuyển trạng thái với dữ liệu hiện tại. Hãy tải lại chi tiết và kiểm tra căn cứ xử lý.'
     if (error.status && messages[error.status]) return messages[error.status]

@@ -1,3 +1,4 @@
+import { ComplaintHistory } from './complaint-view'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -94,6 +95,7 @@ describe('Complaint service and submission', () => {
 
   it('does not offer resolution for a carrier response older than the latest forwarding', () => {
     const detail = demoComplaints.detail('83')
+    detail.ticket.assignedToUserId = '3'
     const forwarded = detail.history.find((event) => event.eventType === 'FORWARDED_MANUAL')!
     detail.history.push({ ...forwarded, eventType: 'CARRIER_RESPONSE', occurredAt: '2026-12-08T12:00:00Z' })
     expect(availableActions(detail)).not.toContain('MARK_RESOLVED')
@@ -200,6 +202,23 @@ describe('Shop complaint routes', () => {
     expect(await screen.findByText('Bạn chưa có khiếu nại nào')).toBeVisible()
   })
 
+  it('requires a reason to reopen the latest Shop resolution', async () => {
+    const detail = demoComplaints.detail('81')
+    detail.ticket.status = 'RESOLVED'
+    detail.history.push({ ...detail.history[0]!, id: '123', actorType: 'ADMIN', eventType: 'RESOLVED',
+      toStatus: 'RESOLVED', message: 'DEMO kết quả' })
+    vi.spyOn(complaintService, 'detail').mockResolvedValue(detail)
+    const decide = vi.spyOn(complaintService, 'decide').mockResolvedValue(detail)
+    const user = userEvent.setup()
+    mountRoutes('/app/khieu-nai/81')
+    await user.click(await screen.findByText('Vấn đề vẫn chưa được giải quyết'))
+    const submit = screen.getByRole('button', { name: 'Yêu cầu tiếp tục xử lý' })
+    expect(submit).toBeDisabled()
+    await user.type(screen.getByLabelText('Lý do cần tiếp tục xử lý'), 'DEMO thiếu căn cứ')
+    await user.click(submit)
+    expect(decide).toHaveBeenCalledWith('81', '123', 'REOPEN', 'DEMO thiếu căn cứ')
+  })
+
   it('locks the submit button until the same single creation completes', async () => {
     const detail = demoComplaints.detail('81')
     let complete!: (ticket: typeof detail.ticket) => void
@@ -296,4 +315,33 @@ it.each([
   const badge = screen.getByText(status)
   expect(badge).toHaveStyle({ backgroundColor: bg, color: fg })
   expect(badge.firstElementChild).toHaveStyle({ backgroundColor: fg })
+})
+
+it('orders tied events by audit ID, uses Vietnam time and keeps rejection distinct from reopening', () => {
+  const base = demoComplaints.detail('81').history[0]!
+  const time = '2026-12-20T17:44:00Z'
+  const rows = [
+    { ...base, id: '10', occurredAt: time, eventType: 'CLOSED', message: null },
+    { ...base, id: '9', occurredAt: time, eventType: 'REJECTED', message: 'DEMO căn cứ' },
+    { ...base, id: '8', occurredAt: time, eventType: 'SHOP_REOPENED', message: 'DEMO yêu cầu' },
+  ]
+  const { container } = render(<ComplaintHistory history={rows} admin />)
+  expect(Array.from(container.querySelectorAll('li strong'), el => el.textContent)).toEqual([
+    'Shop yêu cầu xử lý lại', 'Từ chối khiếu nại', 'Đóng khiếu nại',
+  ])
+  expect(screen.getAllByText('00:44 · 21/12/2026')).toHaveLength(3)
+  expect(rows[0]?.id).toBe('10')
+})
+
+it('shows the rejection basis on the closed Shop ticket without decision controls', async () => {
+  const detail = demoComplaints.detail('81')
+  detail.ticket.status = 'CLOSED'
+  detail.history.push({ ...detail.history[0]!, id: '90', eventType: 'REJECTED', message: 'DEMO căn cứ từ chối' },
+    { ...detail.history[0]!, id: '91', eventType: 'CLOSED', message: null })
+  vi.spyOn(complaintService, 'detail').mockResolvedValue(detail)
+  mountRoutes('/app/khieu-nai/81')
+  expect(await screen.findByRole('heading', { name: 'Từ chối khiếu nại' })).toBeVisible()
+  expect(screen.getAllByText('DEMO căn cứ từ chối').length).toBeGreaterThan(0)
+  expect(screen.queryByText('Đã được giải quyết')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Tệp chứng từ')).not.toBeInTheDocument()
 })

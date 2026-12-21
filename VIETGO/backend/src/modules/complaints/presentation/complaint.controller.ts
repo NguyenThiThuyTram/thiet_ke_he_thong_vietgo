@@ -9,7 +9,7 @@ import { Roles } from '../../../common/decorators/roles.decorator.js';
 import type { AuthenticatedUser } from '../../../common/guards/jwt-auth.guard.js';
 import { ComplaintService } from '../application/complaint.service.js';
 import { EvidenceService, maxEvidenceBytes, type EvidenceUpload } from '../application/evidence.service.js';
-import { AdminComplaintQuery, CreateComplaintDto, CustomerUpdateDto, EvidenceDto } from './complaint.dto.js';
+import { AdminComplaintQuery, CreateComplaintDto, CustomerUpdateDto, EvidenceDto, ResolutionDecisionDto } from './complaint.dto.js';
 import { complaintDetailDto, complaintDto, evidenceDto, historyDto } from './complaint.mapper.js';
 import { ContractPipe, dbId, invalid } from '../../../common/pipes/contract-validation.js';
 
@@ -46,8 +46,18 @@ export class ComplaintController {
   @Reflect.metadata('design:paramtypes', [Object, String])
   async detail(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string) {
     const detail = await this.complaints.detail(dbId(id, 'complaintId'), user);
-    const dto = complaintDetailDto(detail);
+    const dto = complaintDetailDto(detail, user.role === 'ADMIN');
     return user.role === 'ADMIN' ? { ...dto, apiForwarding: this.complaints.apiForwarding(detail) } : dto;
+  }
+
+  @Post(':complaintId/resolution-decisions')
+  @Roles('USER')
+  @Reflect.metadata('design:paramtypes', [Object, String, ResolutionDecisionDto])
+  async decide(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string,
+    @Body(new ContractPipe(ResolutionDecisionDto)) body: ResolutionDecisionDto) {
+    const result = await this.complaints.decideResolution(dbId(id, 'complaintId'), BigInt(user.id),
+      dbId(body.resolutionId, 'resolutionId'), body.decision, body.reason);
+    return complaintDetailDto(result, false);
   }
 
   @Post(':complaintId/updates')

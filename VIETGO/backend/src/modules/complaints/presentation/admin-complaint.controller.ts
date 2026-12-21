@@ -25,7 +25,8 @@ export class AdminComplaintController {
   async act(@CurrentUser() user: AuthenticatedUser, @Param('complaintId') id: string,
     @Body(new ContractPipe(AdminActionDto)) body: AdminActionDto) {
     return complaintDetailDto(await this.complaints.act(dbId(id, 'complaintId'), BigInt(user.id), {
-      action: body.action, message: body.message,
+      action: body.action, startReview: body.startReview, message: body.message, completed: body.completed,
+      resolutionId: body.resolutionId === undefined ? undefined : dbId(body.resolutionId, 'resolutionId'),
       assignedToUserId: body.assignedToUserId === undefined ? undefined : dbId(body.assignedToUserId, 'assignedToUserId'),
     }));
   }
