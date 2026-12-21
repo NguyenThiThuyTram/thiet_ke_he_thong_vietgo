@@ -45,14 +45,6 @@ export class TrackingService {
     return trackingSummary(await ownedShipment(this.db, user, id));
   }
 
-  async cod(user: AuthenticatedUser, id: bigint) {
-    const row = await ownedShipment(this.db, user, id);
-    return {
-      shipmentId: row.shipment_id.toString(), amount: row.cod_amount.toString(), dataStatus: row.cod_data_status,
-      status: row.cod_status, carrierStatus: row.cod_carrier_status, source: row.cod_source, updatedAt: row.cod_updated_at,
-    };
-  }
-
   async events(user: AuthenticatedUser, id: bigint, page: number, pageSize: number) {
     return this.db.$transaction(async (tx) => {
       await ownedShipment(tx, user, id);

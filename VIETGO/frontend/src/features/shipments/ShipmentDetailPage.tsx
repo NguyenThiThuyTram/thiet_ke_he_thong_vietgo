@@ -7,11 +7,12 @@ import { BookingStatusBadge, CarrierBadge } from '@/components/domain'
 import { Alert, Button, Card, Dialog, Spinner } from '@/components/ui'
 import { BookingIssueDetails, ConfirmedFeeFields, FeeFields, FieldList, ParcelCard, SectionTitle, ShipmentAddresses, TransportStatus } from './ShipmentFields'
 import type { GhnOrderFees } from './ghn-fees'
-import { formatDeliveryEstimate, formatEta, formatMoney, formatTime, missing, payerLabel, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
+import { formatDeliveryEstimate, formatTime, missing, payerLabel, unknownBookingMessage, unknownBookingTitle } from './shipment-display'
 import { useGhnOrderFees, useShipment, type ShipmentContext } from './shipment.queries'
 import { shipmentErrorText } from './shipment.service'
 import type { BookingAttemptSummary, CodInfo, DbId, ShipmentDetail } from './shipment.types'
 import { apiClient } from '@/services/api-client'
+import { CodFields } from '@/features/tracking/CodPanel'
 
 interface ShipmentDetailPageProps extends ShipmentContext {
   id: DbId
@@ -27,16 +28,10 @@ function ShipmentCodFields({ cod, scope }: { cod: CodInfo; scope: string }) {
   const query = useQuery({ queryKey: ['tracking-cod', scope, cod.shipmentId, 'cod'],
     queryFn: ({ signal }) => apiClient.request<CodInfo>('/shipments/' + encodeURIComponent(cod.shipmentId) + '/cod', { signal }),
     initialData: cod, initialDataUpdatedAt: 0, staleTime: 60_000, refetchInterval: 60_000, retry: false })
-  const data = query.data
-  const status = data.status === 'COLLECTED' ? 'Đã thu hộ' : data.status === 'NOT_COLLECTED' ? 'Chưa thu hộ' : data.status
-  return <FieldList fields={[
-    { label: 'Tiền thu hộ (COD)', value: formatMoney(data.amount) },
-    { label: 'Trạng thái COD', value: status ?? (data.dataStatus === 'NOT_APPLICABLE' ? 'Không áp dụng'
-      : data.dataStatus === 'UNSUPPORTED' ? 'Hãng chưa hỗ trợ' : 'Chưa xác nhận thu hộ') },
-    ...(data.carrierStatus ? [{ label: 'Mã trạng thái hãng', value: data.carrierStatus }] : []),
-    ...(data.updatedAt ? [{ label: 'Cập nhật COD', value: formatTime(data.updatedAt) }] : []),
-    ...(data.dataStatus === 'ERROR' || query.isError ? [{ label: 'Đồng bộ COD', value: 'Chưa thể cập nhật từ hãng' }] : []),
-  ]} />
+  return <div className="space-y-3">
+    <CodFields data={query.data} detailed />
+    {query.isError && <Alert title="Chưa thể cập nhật COD" tone="warning" />}
+  </div>
 }
 
 export function ShipmentDetailPage(props: ShipmentDetailPageProps) {
@@ -134,6 +129,7 @@ function ShipmentContent({ shipment, scope, orderFees, defaultHistoryOpen = fals
         <Card>
           <SectionTitle icon={Wallet}>Thông tin COD</SectionTitle>
           <ShipmentCodFields cod={cod} scope={scope} />
+          <Button asChild variant="outline" className="mt-3 w-full"><Link to={'/app/cod?' + new URLSearchParams({ shipmentId: shipment.id })}>Xem thông tin COD mới nhất</Link></Button>
           {renderCod?.(shipment)}
         </Card>
         <Card>

@@ -1489,7 +1489,11 @@ paths:
       - Tracking & COD
       operationId: getCod
       summary: Xem thông tin COD
-      description: Xem thông tin COD
+      description: >-
+        Đọc số tiền COD đã lưu. Với vận đơn GHN Sandbox đã xác nhận và có COD, hệ thống
+        tra cứu thông tin hãng và lưu cache khi có bằng chứng rõ ràng. Khi lỗi/thiếu dữ liệu,
+        giữ thông tin đáng tin cậy trước đó cùng thời điểm, trả dataStatus ERROR/PENDING.
+        GHTK chỉ báo giá trong phạm vi demo. Không thay đổi vận đơn trên hãng.
       x-use-case: UC-04
       x-priority: P0
       x-business-rules:
