@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { UnavailableCarrierAdapter } from '../unavailable-carrier.adapter.js';
 import { EnvService } from '../../../config/env.service.js';
 import { CarrierHttpClient, CarrierTransportError } from '../carrier-http.client.js';
-import { CarrierQuoteCatalog, QuoteMappingError, type QuoteCatalog } from '../quote-catalog.js';
-import type { CarrierRateResult, ContactAddress, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
+import { catalogIndex, CarrierQuoteCatalog, QuoteMappingError, type QuoteCatalog } from '../quote-catalog.js';
+import type { CarrierRateResult, CarrierTrackingResult, ContactAddress, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
 import { GhtkResolutionCache, resolveGhtkAddress, type ParsedAddress } from './ghtk-address-resolver.js';
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, result } from '../quote-transport.js';
 
@@ -24,10 +24,34 @@ class AddressResolutionError extends Error {
 export class GhtkAdapter extends UnavailableCarrierAdapter {
   readonly carrier = 'GHTK' as const;
   private readonly resolutionCache = new GhtkResolutionCache();
-  private readonly revisions = new WeakMap<QuoteCatalog, string>();
   constructor(@Inject(EnvService) private readonly env: EnvService,
     @Inject(CarrierHttpClient) private readonly http: CarrierHttpClient,
     @Inject(CarrierQuoteCatalog) private readonly catalog: CarrierQuoteCatalog) { super(); }
+
+  override async getTracking(trackingCode: string): Promise<CarrierTrackingResult> {
+    const base = baseUrl(this.env.ghtkBaseUrl, ['https://services.giaohangtietkiem.vn', 'https://services-staging.ghtklab.com']);
+    if (!this.env.ghtkToken || !trackingCode || trackingCode === '.' || trackingCode === '..') {
+      throw new Error('GHTK tracking unavailable');
+    }
+    const headers: Record<string, string> = { Token: this.env.ghtkToken };
+    if (this.env.ghtkPartnerCode) headers['X-Client-Source'] = this.env.ghtkPartnerCode;
+    const response = object(await this.http.requestJson(
+      `${base}/services/shipment/v2/${encodeURIComponent(trackingCode)}`, { method: 'GET', headers },
+    ));
+    if (response.success !== true) throw new InvalidQuoteResponse();
+    const order = object(response.order);
+    if (order.label_id !== trackingCode || !['string', 'number'].includes(typeof order.status)) {
+      throw new InvalidQuoteResponse();
+    }
+    const rawStatus = String(order.status);
+    if (!/^-?\d{1,4}$/.test(rawStatus)) throw new InvalidQuoteResponse();
+    const modified = typeof order.modified === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(order.modified)
+      ? new Date(order.modified.replace(' ', 'T') + '+07:00') : null;
+    const eventTime = modified && Number.isFinite(modified.getTime()) ? modified.toISOString() : null;
+    return { carrierTrackingCode: trackingCode, rawStatus, events: [
+      { carrierEventId: null, rawStatus, eventTime, description: null },
+    ] };
+  }
 
   private async resolveAddress(catalog: QuoteCatalog, contact: ContactAddress, base: string, signal: AbortSignal, scopeBase: string) {
     const mapping = this.catalog.address(catalog, contact);
@@ -54,8 +78,7 @@ export class GhtkAdapter extends UnavailableCarrierAdapter {
       const base = baseUrl(this.env.ghtkBaseUrl, ['https://services.giaohangtietkiem.vn', 'https://services-staging.ghtklab.com']);
       if (!this.env.ghtkToken) throw new CarrierBusinessError();
       const catalog = this.catalog.load();
-      let revision = this.revisions.get(catalog);
-      if (!revision) { revision = createHash('sha256').update(JSON.stringify(catalog)).digest('hex'); this.revisions.set(catalog, revision); }
+      const { revision } = catalogIndex(catalog);
       const account = createHash('sha256').update(this.env.ghtkToken + '\0' + (this.env.ghtkPartnerCode ?? '')).digest('hex');
       const scope = `${base}:${account}:${revision}`;
       const [sender, receiver] = await Promise.all([

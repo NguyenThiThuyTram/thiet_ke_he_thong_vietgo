@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AddressSelector } from './AddressSelector'
-import { addressCatalogSchema, searchText } from './address-catalog'
+import { addressCatalogSchema, searchText, useAddressCatalog } from './address-catalog'
 import { testCatalog } from './address-catalog.test-data'
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -52,15 +53,48 @@ it('keeps a GHN-locked ward selectable for the independent GHTK resolver', () =>
     { code: 'locked', provinceCode: '79', name: 'Phường bị khóa', ghnVerified: true, ghnUnavailable: true, ghtkVerified: false }] }}
     value={{ provinceCode: '79', wardCode: '' }} onChange={vi.fn()}/>)
   fireEvent.focus(screen.getByRole('combobox', { name: 'Phường/xã *' }))
-  expect(screen.getByRole('option', { name: 'Phường bị khóa · GHN chưa phục vụ' })).toBeEnabled()
+  expect(screen.getByRole('option', { name: 'Phường bị khóa · Cần kiểm tra dịch vụ GHN khi báo giá' })).toBeEnabled()
 })
 it('deduplicates simultaneous catalogue refreshes', async () => {
   let resolve!: (response: Response) => void
   const fetchMock = vi.fn().mockImplementation(() => new Promise<Response>(r => { resolve = r }))
   vi.stubGlobal('fetch', fetchMock)
-  const { loadAddressCatalog } = await import('./address-catalog')
-  const first = loadAddressCatalog(true), second = loadAddressCatalog(true)
-  expect(fetchMock).toHaveBeenCalledTimes(1)
-  resolve(new Response(JSON.stringify(testCatalog), { status: 200 }))
-  await expect(Promise.all([first, second])).resolves.toEqual([testCatalog, testCatalog])
+  const { provinceQuery } = await import('./address-catalog')
+  const client = new QueryClient()
+  const first = client.fetchQuery(provinceQuery), second = client.fetchQuery(provinceQuery)
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+  const result = { revision: '1', environment: testCatalog.environment, provinces: testCatalog.provinces }
+  resolve(Response.json(result))
+  await expect(Promise.all([first, second])).resolves.toEqual([result, result])
+})
+
+it('cancels stale children, handles load failure, retries and resolves an alias for prefill', async () => {
+  const client = new QueryClient()
+  const alias = { provinceCode: 'alias', wardCode: 'draft', targetProvinceCode: '01', targetWardCode: '00001' }
+  let fail = true, cancelled = false
+  vi.stubGlobal('fetch', vi.fn(async (input: URL, init: RequestInit) => {
+    const url = new URL(input)
+    if (url.pathname.endsWith('/provinces')) return Response.json({ revision: 'a', environment: 'SANDBOX', provinces: testCatalog.provinces })
+    if (url.searchParams.get('provinceCode') === '79') {
+      return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => {
+        cancelled = true
+        reject(new DOMException('Cancelled', 'AbortError'))
+      }))
+    }
+    if (fail) return Response.json({}, { status: 503 })
+    return Response.json({ revision: 'a', wards: [testCatalog.wards[1]], alias })
+  }))
+  const { result, rerender } = renderHook((contact: { provinceCode: string; wardCode: string }) =>
+    useAddressCatalog(undefined, contact), {
+    initialProps: { provinceCode: '79', wardCode: '' },
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  })
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  rerender({ provinceCode: 'alias', wardCode: 'draft' })
+  await waitFor(() => expect(result.current.isError).toBe(true))
+  expect(cancelled).toBe(true)
+  fail = false
+  result.current.retry()
+  await waitFor(() => expect(result.current.catalog?.aliases).toEqual([alias]))
+  expect(result.current.catalog?.wards.map(w => w.code)).toEqual(['00001'])
 })

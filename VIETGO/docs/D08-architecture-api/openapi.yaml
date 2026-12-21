@@ -222,6 +222,84 @@ paths:
                   requestId: req-123
       x-error-codes:
       - UNAUTHENTICATED
+  /address-catalog/{level}:
+    get:
+      tags: [Quote]
+      operationId: listQuoteAddresses
+      x-use-case: UC-01
+      summary: Danh mục địa chỉ theo cấp cho USER
+      description: >
+        JWT USER. Tìm q không phân biệt hoa thường và dấu. Không trả ánh xạ hãng.
+        provinces có thể lọc model. districts yêu cầu provinceCode hệ legacy.
+        wards yêu cầu provinceCode, thêm districtCode cho hệ legacy. Khi điền sẵn
+        có thể truyền wardCode thay districtCode để lấy các phường cùng cấp và alias nếu có.
+        Gửi revision từ provinces khi tải cấp dưới. Nếu 409, tải lại provinces trước.
+      parameters:
+      - {in: path, name: level, required: true, schema: {type: string, enum: [provinces, districts, wards]}}
+      - {in: query, name: model, schema: {type: string, enum: [new, legacy]}}
+      - {in: query, name: provinceCode, schema: {type: string}}
+      - {in: query, name: districtCode, schema: {type: string}}
+      - {in: query, name: wardCode, schema: {type: string}}
+      - {in: query, name: q, schema: {type: string, maxLength: 120}}
+      - {in: query, name: revision, schema: {type: string}}
+      responses:
+        '200':
+          description: Một cấp duy nhất, danh sách rỗng nếu không khớp từ khóa.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision]
+                oneOf:
+                - required: [provinces, environment]
+                - required: [districts]
+                - required: [wards]
+                properties:
+                  revision: {type: string}
+                  environment: {type: string, enum: [SANDBOX, PRODUCTION], description: Môi trường danh mục GHN}
+                  provinces:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name, model]
+                      properties:
+                        code: {type: string}
+                        name: {type: string}
+                        model: {type: string, enum: [new, legacy]}
+                  districts:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name, provinceCode]
+                      properties:
+                        code: {type: string}
+                        name: {type: string}
+                        provinceCode: {type: string}
+                        unavailable: {type: boolean}
+                  wards:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name, provinceCode]
+                      properties:
+                        code: {type: string}
+                        name: {type: string}
+                        provinceCode: {type: string}
+                        districtCode: {type: string}
+                        ghnUnavailable: {type: boolean, description: Cờ tham khảo trong master data}
+                  alias:
+                    type: object
+                    required: [provinceCode, wardCode, targetProvinceCode, targetWardCode]
+                    properties:
+                      provinceCode: {type: string}
+                      wardCode: {type: string}
+                      targetProvinceCode: {type: string}
+                      targetWardCode: {type: string}
+        '400': {description: Sai cấp hoặc quan hệ cha con}
+        '401': {description: Chưa đăng nhập}
+        '403': {description: Không có quyền USER}
+        '409': {description: Phiên bản danh mục đã thay đổi}
+        '503': {description: Danh mục thiếu hoặc không hợp lệ}
   /quotes:
     post:
       tags:
@@ -1411,7 +1489,11 @@ paths:
       - Tracking & COD
       operationId: getCod
       summary: Xem thông tin COD
-      description: Xem thông tin COD
+      description: >-
+        Đọc số tiền COD đã lưu. Với vận đơn GHN Sandbox đã xác nhận và có COD, hệ thống
+        tra cứu thông tin hãng và lưu cache khi có bằng chứng rõ ràng. Khi lỗi/thiếu dữ liệu,
+        giữ thông tin đáng tin cậy trước đó cùng thời điểm, trả dataStatus ERROR/PENDING.
+        GHTK chỉ báo giá trong phạm vi demo. Không thay đổi vận đơn trên hãng.
       x-use-case: UC-04
       x-priority: P0
       x-business-rules:
@@ -6246,6 +6328,21 @@ components:
         errorCode:
           type: string
           nullable: true
+        apiDiagnostic:
+          type: object
+          description: Mã HTTP và mã phản hồi đã lọc từ lần gửi tạo vận đơn đến hãng, nếu có.
+          properties:
+            httpStatus:
+              type: integer
+              minimum: 100
+              maximum: 599
+              nullable: true
+            responseCode:
+              type: integer
+              minimum: 100
+              maximum: 599
+              nullable: true
+          required: [httpStatus, responseCode]
         attemptedAt:
           $ref: '#/components/schemas/DateTime'
         completedAt:
@@ -6324,6 +6421,11 @@ components:
           $ref: '#/components/schemas/DbId'
         quoteRequestId:
           $ref: '#/components/schemas/DbId'
+        confirmedEtaExpectedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Thời gian giao dự kiến do GHN trả về khi tạo vận đơn thành công.
         sender:
           $ref: '#/components/schemas/ContactAddress'
         receiver:

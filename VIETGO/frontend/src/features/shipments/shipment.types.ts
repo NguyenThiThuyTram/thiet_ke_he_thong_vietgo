@@ -118,11 +118,13 @@ export interface BookingAttemptSummary {
   status: BookingStatus
   carrierReference: string | null
   errorCode: string | null
+  apiDiagnostic?: { httpStatus: number | null; responseCode: number | null }
   attemptedAt: string
   completedAt: string | null
 }
 
 export interface ShipmentDetail extends Shipment {
+  confirmedEtaExpectedAt?: string | null
   ownerUserId: DbId
   quoteRequestId: DbId
   sender: ContactAddress
@@ -141,6 +143,8 @@ export interface ShipmentFilters {
   pageSize: number
   carrier?: CarrierCode
   shipmentStatus?: ShipmentStatus
+  createdFrom?: string
+  createdTo?: string
 }
 
 export interface PageShipments {

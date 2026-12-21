@@ -43,8 +43,8 @@ function SearchableSelect({
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [])
 
-  const term = editing ? query : ''
-  const filtered = options.filter(o => !term || searchText(o.label).includes(searchText(term)))
+  const term = editing ? searchText(query) : ''
+  const filtered = options.filter(o => !term || searchText(o.label).includes(term))
   const displayValue = editing ? query : (selected?.label ?? '')
 
   return (
@@ -171,12 +171,16 @@ export function AddressSelector({
   side,
   catalog,
   value: suppliedValue,
+  onDistrictChange,
+  loading,
   onChange,
   invalid,
 }: {
   side: 'sender' | 'receiver'
   catalog?: AddressCatalog
   value: Value
+  loading?: boolean
+  onDistrictChange?(code: string): void
   onChange(value: { provinceCode: string; wardCode: string }): void
   invalid?: boolean
 }) {
@@ -196,6 +200,7 @@ export function AddressSelector({
 
   const changeProvince = (provinceCode: string) => {
     setDistrict('')
+    onDistrictChange?.('')
     onChange({ provinceCode, wardCode: '' })
   }
 
@@ -233,7 +238,7 @@ export function AddressSelector({
             id={`${side}.district`}
             label="Quận/huyện *"
             placeholder="Tìm & chọn quận/huyện"
-            disabled={!selectedProvince}
+            disabled={!selectedProvince || loading}
             value={district}
             options={districts.map(d => ({
               value: d.code,
@@ -242,6 +247,7 @@ export function AddressSelector({
             }))}
             onChange={nextDistrict => {
               setDistrict(nextDistrict)
+              onDistrictChange?.(nextDistrict)
               onChange({ provinceCode: value.provinceCode ?? '', wardCode: '' })
             }}
           />
@@ -250,12 +256,12 @@ export function AddressSelector({
           id={`${side}.ward`}
           label="Phường/xã *"
           placeholder="Tìm & chọn phường/xã"
-          disabled={!selectedProvince || (model === 'legacy' && !district)}
+          disabled={loading || !selectedProvince || (model === 'legacy' && !district)}
           invalid={invalid}
           value={selectedWard?.code ?? ''}
           options={wards.map(w => ({
             value: w.code,
-            label: w.ghnUnavailable ? `${w.name} · GHN chưa phục vụ` : w.name,
+            label: w.ghnUnavailable ? `${w.name} · Cần kiểm tra dịch vụ GHN khi báo giá` : w.name,
           }))}
           onChange={wardCode => onChange({ provinceCode: value.provinceCode ?? '', wardCode })}
         />

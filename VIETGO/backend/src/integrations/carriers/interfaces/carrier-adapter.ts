@@ -66,11 +66,18 @@ export interface CarrierBookingResult {
   carrierReference: string | null;
   confirmedShippingFeeVnd: string | null;
   confirmedTotalFeeVnd: string | null;
+  confirmedEtaExpectedAt?: string | null;
   rawStatus: string | null;
   errorCode: string | null;
+  apiDiagnostic?: BookingApiDiagnostic;
 }
 
-export type BookingDispatch = () => Promise<CarrierBookingResult>;
+export interface BookingApiDiagnostic {
+  httpStatus: number | null;
+  responseCode: number | null;
+}
+
+export type BookingDispatch = (shipmentId?: string) => Promise<CarrierBookingResult>;
 
 export type BookingPreparation =
   | { kind: 'ready'; dispatch: BookingDispatch }
@@ -84,6 +91,7 @@ export interface CarrierTrackingResult {
     rawStatus: string;
     eventTime: string | null;
     description: string | null;
+    details?: { location?: string; courierName?: string; courierPhone?: string; recipientName?: string; reason?: string };
   }>;
 }
 

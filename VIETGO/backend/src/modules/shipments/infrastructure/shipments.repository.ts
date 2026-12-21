@@ -8,7 +8,7 @@ import { PrismaService } from '../../../database/prisma.service.js';
 import type { BookingDispatch, CarrierCode, NormalizedBookingRequest } from '../../../integrations/carriers/interfaces/carrier-adapter.js';
 import { appendVerification, initialBookingAudit, readBookingAudit, recordBookingError, type VerificationEntry } from '../domain/booking-audit.js';
 import { unresolved, type BookingOutcome } from '../domain/booking-result.js';
-import type { ShipmentListDto } from '../presentation/shipment.dto.js';
+import { invalid, type ShipmentListDto } from '../presentation/shipment.dto.js';
 import { addressFields, carrierSnapshot, detailInclude, draftMatchesQuote, quoteOf, quoteParcel, rateDeadline, rateInclude, shipmentSummary, summaryInclude, type ShipmentRow } from './shipment-data.js';
 
 const recoveryAgeMs = 30_000;
@@ -86,13 +86,14 @@ async function writeOutcome(tx: Tx, row: ShipmentRow, attempt: NonNullable<Retur
     ...(outcome.status === 'SUCCESS' && {
       carrier_tracking_code: outcome.code, confirmed_shipping_fee: outcome.shippingFee ?? row.confirmed_shipping_fee,
       confirmed_total_fee: outcome.totalFee ?? row.confirmed_total_fee,
+      confirmed_eta_expected_at: outcome.confirmedEtaExpectedAt,
       shipment_status: 'WAITING_PICKUP', status_updated_at: time,
     }),
   } });
   await tx.bookingAttempts.update({ where: { attempt_id: attempt.attempt_id }, data: {
     attempt_status: outcome.status, carrier_reference: outcome.reference ?? attempt.carrier_reference,
     error_code: audit === undefined ? outcome.errorCode ?? attempt.error_code : attempt.error_code,
-    error_message: audit ?? (outcome.errorMessage ? recordBookingError(attempt.error_message, outcome.errorMessage) : attempt.error_message),
+    error_message: audit ?? (outcome.errorMessage ? recordBookingError(attempt.error_message, outcome.errorMessage, outcome.apiDiagnostic) : attempt.error_message),
     completed_at: outcome.status === 'PENDING' ? null : attempt.completed_at ?? time,
   } });
   return findShipment(tx, row.shipment_id);
@@ -109,7 +110,16 @@ export class ShipmentsRepository {
   async list(ownerId: bigint, input: ShipmentListDto) {
     const page = input.page ?? 1;
     const pageSize = input.pageSize ?? 20;
-    const where: Prisma.ShipmentsWhereInput = { user_id: ownerId, shipment_status: input.shipmentStatus };
+    if (input.createdFrom && input.createdTo && input.createdFrom > input.createdTo) throw invalid('createdTo', 'Ngày kết thúc phải từ ngày bắt đầu');
+    const createdAt = input.createdFrom || input.createdTo ? {
+      ...(input.createdFrom && { gte: new Date(`${input.createdFrom}T00:00:00+07:00`) }),
+      ...(input.createdTo && { lt: new Date(Date.parse(`${input.createdTo}T00:00:00+07:00`) + 86_400_000) }),
+    } : undefined;
+    const where: Prisma.ShipmentsWhereInput = {
+      user_id: ownerId, shipment_status: input.shipmentStatus, created_at: createdAt,
+      OR: [{ tracking_sync_status: null }, { tracking_sync_status: { not: 'DEMO' } },
+        { relation_rate_id_carrier_id: { relation_quote_attempt_id_carrier_id: { is_mock: false } } }],
+    };
     if (input.carrier) where.relation_rate_id_carrier_id = {
       relation_quote_attempt_id_carrier_id: { relation_carrier_id: { carrier_code: input.carrier } },
     };

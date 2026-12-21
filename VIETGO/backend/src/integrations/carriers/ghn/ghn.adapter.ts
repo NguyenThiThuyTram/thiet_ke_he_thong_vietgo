@@ -3,22 +3,26 @@ import { UnavailableCarrierAdapter } from '../unavailable-carrier.adapter.js';
 import { EnvService } from '../../../config/env.service.js';
 import { CarrierHttpClient, CarrierTransportError } from '../carrier-http.client.js';
 import { CarrierQuoteCatalog, QuoteMappingError, type AddressMapping, type QuoteCatalog } from '../quote-catalog.js';
-import type { BookingPreparation, CarrierBookingResult, CarrierRateResult, NormalizedBookingRequest, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
+import type { BookingPreparation, CarrierBookingResult, CarrierRateResult, CarrierTrackingResult, NormalizedBookingRequest, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, requestAmount, result } from '../quote-transport.js';
-import { bookingPayload, bookingResult, lookupBookingResult, unresolvedBooking, validClientOrderCode } from './ghn-booking.js';
+import { bookingPayload, bookingResult, ghnHttpErrorCode, lookupBookingResult, unresolvedBooking, validClientOrderCode } from './ghn-booking.js';
 import { createOrderDiagnostic } from './ghn-booking-diagnostics.js';
+import { ghnLeadtimeEta } from './ghn-eta.js';
+import { legacyQuoteAddress, sandboxConversionFailure } from './ghn-quote-address.js';
 import { ghnFeeBreakdown, optionalGhnFee, type GhnOrderFees } from './ghn-fees.js';
 
 const GHN_SANDBOX_BASE_URL = 'https://dev-online-gateway.ghn.vn';
 const GHN_SANDBOX_CREATE_URL = `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/create`;
 const GHN_SANDBOX_LOOKUP_URL = `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/detail-by-client-code`;
-const QUOTE_LEADTIME_TIMEOUT_MS = 1000;
+const QUOTE_LEADTIME_TIMEOUT_MS = 3000;
 type QuoteEndpoint = 'available-services' | 'fee' | 'leadtime';
 
-function bookingTransportFailure(error: unknown, reference: string): CarrierBookingResult {
+function bookingTransportFailure(error: unknown, reference: string, httpStatus?: number): CarrierBookingResult {
   if (error instanceof CarrierTransportError && error.kind === 'TIMEOUT') return unresolvedBooking('CARRIER_TIMEOUT', reference);
   if (error instanceof CarrierTransportError && error.kind === 'NETWORK') return unresolvedBooking('CARRIER_NETWORK_ERROR', reference);
-  return unresolvedBooking('BOOKING_INVALID_RESPONSE', reference);
+  if (error instanceof CarrierTransportError) return unresolvedBooking(ghnHttpErrorCode(error.status) ?? 'BOOKING_INVALID_RESPONSE', reference);
+  if (error instanceof InvalidQuoteResponse) return unresolvedBooking(ghnHttpErrorCode(httpStatus) ?? 'BOOKING_INVALID_RESPONSE', reference);
+  return unresolvedBooking('BOOKING_INTERNAL_ERROR', reference);
 }
 
 function route(a: AddressMapping, address: string, side: 'from' | 'to', services: boolean): Record<string, unknown> {
@@ -76,7 +80,7 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
       throw error;
     }
     credentials.headers.set('Content-Type', 'application/json');
-    return { kind: 'ready', dispatch: () => this.sendBooking(credentials.headers, body, reference) };
+    return { kind: 'ready', dispatch: shipmentId => this.sendBooking(credentials.headers, body, reference, shipmentId) };
   }
 
   override async createBooking(input: NormalizedBookingRequest): Promise<CarrierBookingResult> {
@@ -84,7 +88,7 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
     return prepared.kind === 'ready' ? prepared.dispatch() : unresolvedBooking(prepared.errorCode);
   }
 
-  private async sendBooking(headers: Headers, body: string, reference: string): Promise<CarrierBookingResult> {
+  private async sendBooking(headers: Headers, body: string, reference: string, shipmentId?: string): Promise<CarrierBookingResult> {
     const startedAt = performance.now();
     let httpStatus: number | undefined;
     let responseBody: unknown;
@@ -102,12 +106,17 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
         httpStatus = error.status;
         transportError = error.kind;
       }
-      result = bookingTransportFailure(error, reference);
+      result = bookingTransportFailure(error, reference, httpStatus);
     }
     try {
-      this.logger.log(JSON.stringify(createOrderDiagnostic({
-        httpStatus, body: responseBody, elapsedMs: Math.round(performance.now() - startedAt), transportError, result,
-      })));
+      const diagnostic = createOrderDiagnostic({
+        shipmentId, httpStatus, body: responseBody, elapsedMs: Math.round(performance.now() - startedAt), transportError, result,
+      });
+      if (result.errorCode && httpStatus !== undefined) {
+        const { code } = diagnostic;
+        result = { ...result, apiDiagnostic: { httpStatus, responseCode: code == null || code === '[redacted]' ? null : Number(code) } };
+      }
+      this.logger.log(JSON.stringify(diagnostic));
     } catch { /* Logging failure cannot change the carrier outcome. */ }
     return result;
   }
@@ -144,22 +153,60 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
     }
   }
 
+  override async getTracking(trackingCode: string): Promise<CarrierTrackingResult> {
+    const credentials = this.sandboxCredentials();
+    if (!credentials || !trackingCode) throw new Error('GHN tracking unavailable');
+    const query = new URLSearchParams({ order_code: trackingCode });
+    const order = object(data(await this.http.requestJson(
+      `${GHN_SANDBOX_BASE_URL}/shiip/public-api/v2/shipping-order/detail?${query}`,
+      { method: 'GET', headers: credentials.headers },
+    )));
+    if (order.order_code !== trackingCode || Number(order.shop_id) !== credentials.shopId
+      || typeof order.status !== 'string' || !order.status.trim()) {
+      throw new Error('Invalid GHN tracking response');
+    }
+    const rawStatus = order.status.trim();
+    const date = typeof order.updated_date === 'string' ? new Date(order.updated_date) : null;
+    const eventTime = date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+    return {
+      carrierTrackingCode: trackingCode, rawStatus,
+      events: [{ carrierEventId: null, rawStatus, eventTime, description: null }],
+    };
+  }
+
   override async getRates(input: NormalizedRateRequest): Promise<CarrierRateResult> {
-    // Leave a small margin for QuotesService's outer10s timeout and persistence.
+    // Leave a small margin for QuotesService's outer 10s timeout.
     const signal = AbortSignal.timeout(Math.min(this.env.carrierRequestTimeoutMs, 9500));
     try {
       const base = baseUrl(this.env.ghnBaseUrl, ['https://online-gateway.ghn.vn', 'https://dev-online-gateway.ghn.vn']);
       const shopId = requestAmount(this.env.ghnShopId);
       if (!this.env.ghnToken || shopId < 1) throw new CarrierBusinessError();
       const catalog = this.catalog.load();
-      const sender = this.catalog.address(catalog, input.sender), receiver = this.catalog.address(catalog, input.receiver);
+      let sender = this.catalog.address(catalog, input.sender), receiver = this.catalog.address(catalog, input.receiver);
+      const discovery = () => ({ shop_id: shopId, ...route(sender, input.sender.address, 'from', true), ...route(receiver, input.receiver.address, 'to', true) });
       const headers = { Token: this.env.ghnToken, ShopId: String(shopId), 'Content-Type': 'application/json' };
       const call = async (endpoint: QuoteEndpoint, body: Record<string, unknown>, deadline = signal) => {
         const startedAt = performance.now();
         try {
-          return data(await this.http.requestJson(`${base}/shiip/public-api/v2/shipping-order/${endpoint}`, {
-            method: 'POST', headers, body: JSON.stringify(body), signal: deadline,
-          }));
+          const url = `${base}/shiip/public-api/v2/shipping-order/${endpoint}`;
+          const init = { method: 'POST', headers, body: JSON.stringify(body), signal: deadline };
+          if (base === GHN_SANDBOX_BASE_URL && endpoint === 'available-services' &&
+              (body.is_new_from_address || body.is_new_to_address)) {
+            const response = await this.http.requestJson(url, init, { includeHttpStatus: true });
+            if (response.status === 200) return data(response.body);
+            if (!deadline.aborted && sandboxConversionFailure(response.status, response.body)) {
+              const from = legacyQuoteAddress(catalog, sender, input.sender.address);
+              const to = legacyQuoteAddress(catalog, receiver, input.receiver.address);
+              if (from && to) {
+                // Only quote-local mappings change. Reuse the original deadline for discovery and fee.
+                sender = from;
+                receiver = to;
+                return data(await this.http.requestJson(url, { ...init, body: JSON.stringify(discovery()) }));
+              }
+            }
+            throw new CarrierTransportError('HTTP', response.status);
+          }
+          return data(await this.http.requestJson(url, init));
         } catch (error) {
           const transport = error instanceof CarrierTransportError ? error : undefined;
           const reason = transport?.kind ?? (error instanceof CarrierBusinessError ? 'REJECTED' : 'INVALID_RESPONSE');
@@ -172,7 +219,7 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
           throw error;
         }
       };
-      const available = await call('available-services', { shop_id: shopId, ...route(sender, input.sender.address, 'from', true), ...route(receiver, input.receiver.address, 'to', true) });
+      const available = await call('available-services', discovery());
       if (!Array.isArray(available)) throw new InvalidQuoteResponse();
       const type = input.parcel.weightGrams >= 20000 ? 5 : 2;
       const services = available.map(object);
@@ -196,15 +243,11 @@ export class GhnAdapter extends UnavailableCarrierAdapter {
       rate.ghnFeeBreakdown = ghnFeeBreakdown(fee, 'quote');
       // No reliable one-to-one mapping for aggregated surcharge/service columns: keep null.
       if (!('total' in fee) && !('service_fee' in fee)) throw new InvalidQuoteResponse();
-      // Leadtime currently documents legacy addresses only. Missing/failed ETA must not discard a valid fee.
-      if (sender.ghn && receiver.ghn && 'districtId' in sender.ghn && 'districtId' in receiver.ghn && !signal.aborted) {
+      // Reuse GHN's route for each address model. ETA is optional even when the fee succeeds.
+      if (!signal.aborted) {
         try {
           const etaDeadline = AbortSignal.any([signal, AbortSignal.timeout(QUOTE_LEADTIME_TIMEOUT_MS)]);
-          const eta = object(await call('leadtime', body, etaDeadline));
-          if (typeof eta.leadtime === 'number' && Number.isSafeInteger(eta.leadtime) && eta.leadtime > 0) {
-            const date = new Date(eta.leadtime * 1000);
-            if (Number.isFinite(date.getTime()) && date.getTime() > Date.now()) rate.etaExpectedAt = date.toISOString();
-          }
+          rate.etaExpectedAt = ghnLeadtimeEta(object(await call('leadtime', body, etaDeadline)));
         } catch { /* The fee response remains real; ETA was not supplied successfully. */ }
       }
       return result([rate]);

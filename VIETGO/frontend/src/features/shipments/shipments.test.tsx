@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -9,7 +9,7 @@ import { BookingFlow } from './BookingFlow'
 import { readConfirmation } from './booking-confirmation'
 import { ShipmentDetailPage } from './ShipmentDetailPage'
 import { ShipmentsPage } from './ShipmentsPage'
-import { formatMoney } from './shipment-display'
+import { formatEta, formatMoney } from './shipment-display'
 import { createPreviewQuote, makePreviewShipment } from './shipment.fixtures'
 import { shipmentApiService, type ShipmentService } from './shipment.service'
 import type { BookingInput, BookingStatus, ShipmentFilters } from './shipment.types'
@@ -53,6 +53,29 @@ function bookingView(quote: ReturnType<typeof setup>['quote'], service: Shipment
 beforeEach(() => sessionStorage.clear())
 
 describe('Booking flow', () => {
+  it.each([null, '', '0', '2033-02-30T00:00:00Z', '2033-05-06T18:30:00'])('dùng ETA báo giá khi ETA xác nhận không hợp lệ (%j)', confirmed => {
+    const { quote } = setup()
+    const rate = quote.result.rates[0]!
+    rate.etaExpectedAt = '2033-05-06T18:30:00Z'
+    expect(formatEta(rate, confirmed)).toBe('01:30 7/5/33')
+    rate.etaExpectedAt = '0'
+    expect(formatEta(rate, confirmed)).toBe('GHN chưa cung cấp thời gian giao dự kiến')
+  })
+
+  it('hiển thị thông báo của GHN khi báo giá và vận đơn đều thiếu ETA', async () => {
+    const { quote, service } = setup()
+    const rate = quote.result.rates[0]!
+    rate.etaMinDays = null
+    rate.etaMaxDays = null
+    inPortal(bookingView(quote, service, rate.id))
+
+    const unavailable = 'GHN chưa cung cấp thời gian giao dự kiến'
+    expect(screen.getByText('Dự kiến giao').nextElementSibling).toHaveTextContent(unavailable)
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận tạo vận đơn' }))
+    expect(await screen.findByText(labels.SUCCESS, { selector: 'strong' })).toBeVisible()
+    expect(screen.getByText('Dự kiến giao').nextElementSibling).toHaveTextContent(unavailable)
+  })
+
   it('hiển thị hàng hóa nhập thật và cộng phí VietGo một lần trên báo giá đã chọn', () => {
     const { quote, service } = setup()
     const rate = quote.result.rates[0]!
@@ -76,6 +99,7 @@ describe('Booking flow', () => {
     shipment.confirmedShippingFee = '20900'
     shipment.confirmedTotalFee = '20900'
     shipment.payer = 'RECEIVER'
+    shipment.selectedRate.etaExpectedAt = '2033-05-06T18:30:00Z'
     const ghnFees = vi.fn().mockRejectedValue(new ApiError('network', 'unavailable'))
     const user = userEvent.setup()
     inPortal(bookingView(quote, { ...service, ghnFees }, quote.result.rates[0]!.id))
@@ -86,6 +110,7 @@ describe('Booking flow', () => {
     expect(screen.getByText('Tổng cước GHN đã xác nhận').nextElementSibling).toHaveTextContent(/^20\.900 đ$/)
     expect(screen.getByText('Tổng chi phí sau tạo đơn').nextElementSibling).toHaveTextContent(/^21\.900 đ$/)
     expect(screen.getByText('Bên trả phí').nextElementSibling).toHaveTextContent(/^Người nhận$/)
+    expect(screen.getByText('Dự kiến giao').nextElementSibling).toHaveTextContent(/^01:30 7\/5\/33$/)
     expect(screen.queryByText('Phụ phí GHN tra cứu')).toBeNull()
     expect(service.book).toHaveBeenCalledTimes(1)
   })
@@ -131,6 +156,47 @@ describe('Booking flow', () => {
     if (state !== 'SUCCESS') expect(screen.queryByText('Tạo vận đơn thành công')).not.toBeInTheDocument()
   })
 
+  it.each([
+    { errorCode: 'RECEIVER_WARD_BLOCKED', apiDiagnostic: { httpStatus: 400, responseCode: 400 }, source: 'API GHN' },
+    { errorCode: 'BOOKING_PERSISTENCE_UNCERTAIN', apiDiagnostic: undefined, source: 'VietGo' },
+  ])('giữ UNKNOWN và phân biệt nguồn lỗi $source', async ({ errorCode, apiDiagnostic, source }) => {
+    const { quote, shipment, service } = setup('UNKNOWN')
+    Object.assign(shipment.bookingAttempts[0]!, { errorCode, apiDiagnostic, errorMessage: 'private message and password' })
+    const user = userEvent.setup()
+    inPortal(bookingView(quote, service, '31'))
+    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo vận đơn' }))
+
+    const diagnostic = (await screen.findByText(errorCode)).closest('p')
+    expect(diagnostic).toHaveTextContent(`Nguồn lỗi ${source} · Mã lỗi ${errorCode}`)
+    if (apiDiagnostic) expect(diagnostic).toHaveTextContent('HTTP 400')
+    expect(screen.getByText(labels.UNKNOWN, { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.queryByText('private message and password')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tạo đơn mới' })).not.toBeInTheDocument()
+    expect(service.book).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows safe diagnostics for each attempt in shipment detail and filters unrecognized values', async () => {
+    const { shipment, service } = setup('UNKNOWN')
+    const latest = shipment.bookingAttempts[0]!
+    shipment.bookingAttempts = [
+      { ...latest, errorCode: 'synthetic-token-do-not-render' },
+      { ...latest, id: '902', attemptNo: 2, errorCode: 'SERVER_ERROR_COMMON', apiDiagnostic: { httpStatus: 502, responseCode: 500 } },
+    ]
+    const user = userEvent.setup()
+    inPortal(<ShipmentDetailPage id={shipment.id} service={service} scope={scope} onBack={vi.fn()} />)
+    expect((await screen.findByText('SERVER_ERROR_COMMON')).closest('p')).toHaveTextContent('HTTP 502 · Mã phản hồi 500')
+    const dialog = screen.getByRole('dialog', { hidden: true })
+    Object.assign(dialog, {
+      showModal: () => dialog.setAttribute('open', ''),
+      close: () => dialog.removeAttribute('open'),
+    })
+    await user.click(screen.getByRole('button', { name: 'Xem lần gửi 1' }))
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('synthetic-token-do-not-render')
+    await user.click(screen.getByRole('button', { name: 'Đóng' }))
+    await user.click(screen.getByRole('button', { name: 'Xem lần gửi 2' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Nguồn lỗi API GHN · Mã lỗi SERVER_ERROR_COMMON · HTTP 502 · Mã phản hồi 500')
+  })
+
   it('giữ UUID và payload qua reload trước khi gửi và sau khi mất phản hồi', async () => {
     const { quote, service } = setup('UNKNOWN')
     const user = userEvent.setup()
@@ -161,7 +227,8 @@ describe('Booking flow', () => {
     const listQuery = { queryKey: ['shop-shipments', scope, 'list'] }
     expect(invalidate).toHaveBeenCalledWith(listQuery)
     invalidate.mockClear()
-    service.detail.mockResolvedValue({ ...shipment, bookingStatus: 'SUCCESS', carrierTrackingCode: 'GHN-VERIFIED' })
+    const { bookingKey } = service.book.mock.calls[0]![0]
+    service.detail.mockResolvedValue({ ...shipment, bookingKey, bookingStatus: 'SUCCESS', carrierTrackingCode: 'GHN-VERIFIED' })
     await user.click(screen.getByRole('button', { name: 'Tải lại trạng thái' }))
     expect(await screen.findByText('GHN-VERIFIED')).toBeInTheDocument()
     expect(invalidate).toHaveBeenCalledWith(listQuery)
@@ -198,13 +265,27 @@ describe('Booking flow', () => {
 })
 
 describe('Danh sách và chi tiết', () => {
+  it('lọc ngày tạo và đổi số đơn mỗi trang', async () => {
+    const { service } = setup()
+    inPortal(<ShipmentsPage service={service} scope={scope} onCreate={vi.fn()} onOpenShipment={vi.fn()} />, '/app/van-don?page=2')
+    await screen.findByText('Danh sách vận đơn')
+    fireEvent.change(screen.getByLabelText('Ngày tạo từ'), { target: { value: '2026-12-01' } })
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toMatchObject({ page: 1, createdFrom: '2026-12-01' }))
+    fireEvent.change(screen.getByLabelText('Ngày tạo đến'), { target: { value: '2026-12-19' } })
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toMatchObject({ createdTo: '2026-12-19' }))
+    await userEvent.selectOptions(screen.getByLabelText('Mỗi trang'), '50')
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toMatchObject({ page: 1, pageSize: 50, createdFrom: '2026-12-01' }))
+  })
+
   it('giữ mô tả khi thiếu mặt hàng và hiển thị phí 0 từ truy vấn đọc riêng', async () => {
     const { service, shipment } = setup()
     shipment.parcel = { weightGrams: 500, description: 'Giày dép', items: [] }
     shipment.confirmedShippingFee = '20900'
     shipment.confirmedTotalFee = '20900'
     const ghnFees = vi.fn().mockResolvedValue({ shippingFee: '20900', totalFee: '30000', breakdown: { insurance: '0' } })
+    shipment.confirmedEtaExpectedAt = '2033-05-06T18:30:00Z'
     inPortal(<ShipmentDetailPage id={shipment.id} service={{ ...service, ghnFees }} scope={scope} onBack={vi.fn()} />)
+    expect(await screen.findByText('01:30 7/5/33')).toBeVisible()
 
     expect(await screen.findByText('Giày dép')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Hàng hóa' })).toBeNull()
@@ -219,19 +300,19 @@ describe('Danh sách và chi tiết', () => {
   it('đổi trang, lọc đúng trường trong contract, tải rỗng và báo lỗi', async () => {
     const { service } = setup()
     const user = userEvent.setup()
-    service.list.mockResolvedValueOnce({ page: 1, pageSize: 20, items: [], total: 28 })
+    service.list.mockResolvedValueOnce({ page: 1, pageSize: 10, items: [], total: 28 })
     inPortal(<ShipmentsPage service={service} scope={scope} onCreate={vi.fn()} onOpenShipment={vi.fn()} />)
     await user.click(await screen.findByRole('button', { name: 'Sau' }))
-    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 2, pageSize: 20, carrier: undefined, shipmentStatus: undefined }))
-    expect(await screen.findByRole('columnheader', { name: 'Cước phí đã xác nhận' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Trạng thái vận chuyển' })).toBeInTheDocument()
-    service.list.mockResolvedValueOnce({ page: 1, pageSize: 20, items: [], total: 0 })
+    await waitFor(() => expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 2, pageSize: 10, carrier: undefined, createdFrom: undefined, createdTo: undefined }))
+    expect(await screen.findByRole('columnheader', { name: 'Vận đơn' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Ngày tạo' })).toBeInTheDocument()
+    service.list.mockResolvedValueOnce({ page: 1, pageSize: 10, items: [], total: 0 })
     await user.selectOptions(screen.getByLabelText('Hãng vận chuyển'), 'GHTK')
     expect(await screen.findByText('Không tìm thấy vận đơn phù hợp')).toBeInTheDocument()
     service.list.mockRejectedValueOnce(new ApiError('network', 'offline'))
-    await user.selectOptions(screen.getByLabelText('Trạng thái vận chuyển'), 'DELIVERED')
+    fireEvent.change(screen.getByLabelText('Ngày tạo từ'), { target: { value: '2026-12-01' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tải danh sách vận đơn')
-    expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 1, pageSize: 20, carrier: 'GHTK', shipmentStatus: 'DELIVERED' })
+    expect(service.list.mock.calls.at(-1)?.[0]).toEqual({ page: 1, pageSize: 10, carrier: 'GHTK', createdFrom: '2026-12-01', createdTo: undefined })
   })
 
   it('hiển thị dữ liệu thiếu, mở điểm nối Tracking chủ động và chuyển ID sang Khiếu nại', async () => {
@@ -239,7 +320,8 @@ describe('Danh sách và chi tiết', () => {
     const renderTrackingHistory = vi.fn(() => <p>Timeline minh họa</p>)
     const user = userEvent.setup()
     inPortal(<ShipmentDetailPage id={shipment.id} service={service} scope={scope} onBack={vi.fn()} renderTrackingHistory={renderTrackingHistory} />)
-    expect(await screen.findByRole('heading', { name: 'Lịch sử đặt vận đơn' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Theo dõi vận chuyển' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Lịch sử đặt vận đơn' })).not.toBeInTheDocument()
     expect(screen.getByText('Cập nhật trạng thái vận chuyển')).toBeInTheDocument()
     expect(screen.getByText('Cập nhật lần cuối')).toBeInTheDocument()
     expect(screen.getAllByText('Chưa có dữ liệu').length).toBeGreaterThan(3)

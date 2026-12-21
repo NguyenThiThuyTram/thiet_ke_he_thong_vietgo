@@ -15,6 +15,9 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:seed": "prisma db seed",
+    "db:seed:cod": "tsx prisma/seed-cod-demo.ts",
+    "test:cod": "node --import tsx --test src/modules/tracking/cod.test.ts",
+    "test:cod:integration": "node --import tsx --test src/modules/tracking/cod.integration.test.ts",
     "db:smoke": "tsx prisma/smoke.ts"
   },
   "dependencies": {

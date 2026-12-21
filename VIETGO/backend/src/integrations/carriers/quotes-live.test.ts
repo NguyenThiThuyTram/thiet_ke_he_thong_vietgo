@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import { EnvService } from '../../config/env.service.js';
 import { CarrierHttpClient, CarrierTransportError } from './carrier-http.client.js';
@@ -61,15 +62,53 @@ test('GHN request mapping, fee total and official ETA units', async () => {
   assert.equal(calls[1].body.cod_value, 200000); assert.equal(calls[1].body.insurance_value, 100000);
   assert.equal(calls[1].body.payment_type_id, undefined);
 });
-test('GHN new address mapping avoids forwarding VietGo codes and leaves ETA null', async () => {
-  const catalog = fixture(); catalog.addresses.forEach((a, i) => { a.ghn = { wardId: 101 + i }; }); let calls = 0;
+test('GHN sends the verified legacy and new address fields to leadtime and reads the end of the ISO window', async () => {
+  const catalog = fixture();
+  catalog.addresses[1].ghn = { wardId: 102 };
+  const endpoints: string[] = [];
   await withFetch(async () => {
-    const r = await setup(catalog).ghn.getRates(input); assert.equal(r.rates[0].etaExpectedAt, null);
-  }, async (_url, init) => {
-    const body = JSON.parse(String(init?.body)); calls++;
+    const config = { ...env, carrierRequestTimeoutMs: 5000 } as EnvService;
+    const r = await setup(catalog, config).ghn.getRates(input);
+    assert.equal(r.rates[0].etaExpectedAt, '2033-05-06T10:00:00.000Z');
+    assert.equal(r.rates[0].totalFeeVnd, '35000');
+  }, async (url, init) => {
+    const endpoint = new URL(String(url)).pathname.split('/').at(-1)!;
+    endpoints.push(endpoint);
+    const body = JSON.parse(String(init?.body));
     assert.equal(body.to_ward_id_v2, 102); assert.equal(body.to_ward_code, undefined);
-    return calls === 1 ? json({ code: 200, data: [{ service_type_id: 2, short_name: 'Synthetic' }] }) : json({ code: 200, data: { total: 35000 } });
-  }); assert.equal(calls, 2);
+    if (endpoint === 'available-services') return json({ code: 200, data: [{ service_type_id: 2, short_name: 'Synthetic' }] });
+    if (endpoint === 'fee') return json({ code: 200, data: { total: 35000 } });
+    assert.equal(body.from_district_id, 11);
+    assert.equal(body.from_ward_code, 'GA');
+    assert.equal(body.is_new_to_address, true);
+    assert.equal(body.to_address_v2, 'Synthetic delivery, Synthetic Ward B, Synthetic Province B');
+    await delay(1100, undefined, { signal: init?.signal ?? undefined });
+    return json({ code: 200, data: { leadtime: 0, leadtime_order: { to_estimate_date: '2033-05-06T17:00:00+07:00' } } });
+  });
+  assert.deepEqual(endpoints, ['available-services', 'fee', 'leadtime']);
+});
+test('GHN preserves a successful fee if leadtime rejects a new address or returns an empty estimate', async t => {
+  t.mock.method(Logger.prototype, 'warn', () => {});
+  const catalog = fixture();
+  catalog.addresses.forEach((address, i) => { address.ghn = { wardId: 101 + i }; });
+  for (const response of [
+    json({ code: 400, data: null }, 400),
+    json({ code: 200, data: { leadtime: 0, leadtime_order: {} } }),
+    json({ code: 200, data: { leadtime: null, leadtime_order: { to_estimate_date: '' } } }),
+  ]) {
+    await withFetch(async () => {
+      const r = await setup(catalog).ghn.getRates(input);
+      assert.equal(r.status, 'SUCCESS');
+      assert.equal(r.rates[0].etaExpectedAt, null);
+      assert.equal(r.rates[0].totalFeeVnd, '35000');
+    }, async url => {
+      const endpoint = new URL(String(url)).pathname.split('/').at(-1);
+      if (endpoint === 'available-services') return json({ code: 200, data: [{ service_type_id: 2, short_name: 'Synthetic' }] });
+      if (endpoint === 'fee') return json({ code: 200, data: { total: 35000 } });
+      assert.equal(endpoint, 'leadtime');
+      return response;
+    });
+  }
 });
 test('GHN keeps the real fee when optional leadtime exhausts its own budget', async t => {
   const warn = t.mock.method(Logger.prototype, 'warn', () => {});
@@ -86,7 +125,7 @@ test('GHN keeps the real fee when optional leadtime exhausts its own budget', as
     if (endpoint === 'available-services') return json({ code: 200, data: [{ service_type_id: 2, short_name: 'Synthetic' }] });
     if (endpoint === 'fee') return json({ code: 200, data: { total: 35000 } });
     return new Promise((_resolve, reject) => {
-      const guard = setTimeout(() => reject(new Error('test guard elapsed')), 3000);
+      const guard = setTimeout(() => reject(new Error('test guard elapsed')), 4500);
       init?.signal?.addEventListener('abort', () => {
         clearTimeout(guard);
         reject(init.signal?.reason);
@@ -214,10 +253,13 @@ test('catalog rejects ambiguous duplicate mappings and missing provenance', () =
   const c = fixture(); c.addresses.push(c.addresses[0]); assert.throws(() => validateCatalog(c));
   const d = fixture(); d.services[0].evidence = ''; assert.throws(() => validateCatalog(d));
 });
-test('other carrier operations remain unavailable', () => {
-  assert.throws(() => setup().ghn.getTracking('test'));
+test('GHTK booking lookup remains unavailable and tracking requires a token', async t => {
   assert.throws(() => setup().ghtk.findBooking('test'));
-  assert.throws(() => setup().ghtk.getTracking('test'));
+  const request = t.mock.method(globalThis, 'fetch', async () => json({ success: true, order: { label_id: 'test', status: 3 } }));
+  await assert.rejects(setup(fixture(), { ...env, ghtkToken: '' }).ghtk.getTracking('test'), /tracking unavailable/);
+  assert.equal(request.mock.callCount(), 0);
+  assert.equal((await setup().ghtk.getTracking('test')).rawStatus, '3');
+  assert.equal(request.mock.callCount(), 1);
 });
 
 test('HTTP status opt-in keeps default quote behavior for success, non-JSON error and structured rejection', async t => {

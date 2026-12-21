@@ -16,6 +16,8 @@ import { AuthFoundationModule } from '../../auth/auth-foundation.module.js';
 import { AdminDashboardModule } from '../../dashboard/admin-dashboard.module.js';
 import { ComplaintsModule } from '../complaints.module.js';
 import { hashPassword } from '../../auth/password.js';
+import { TrackingModule } from '../../tracking/tracking.module.js';
+import { RepeatBoxModule } from '../../repeatbox/repeatbox.module.js';
 import { ShipmentsModule } from '../../shipments/shipments.module.js';
 import { invalid } from '../../../common/pipes/contract-validation.js';
 
@@ -68,7 +70,7 @@ export async function startComplaintTestApp(databaseUrl: string, frontendOrigin?
   class TestConfigModule {}
 
   @Module({
-    imports: [TestConfigModule, DatabaseModule, AuthFoundationModule, ShipmentsModule, ComplaintsModule, AdminMonitoringModule, AdminDashboardModule],
+    imports: [TestConfigModule, DatabaseModule, AuthFoundationModule, ShipmentsModule, TrackingModule, RepeatBoxModule, ComplaintsModule, AdminMonitoringModule, AdminDashboardModule],
     providers: [
       { provide: APP_GUARD, useClass: JwtAuthGuard }, { provide: APP_GUARD, useClass: RolesGuard },
       { provide: APP_FILTER, useClass: ApiExceptionFilter }, { provide: APP_INTERCEPTOR, useClass: BigIntSerializerInterceptor },

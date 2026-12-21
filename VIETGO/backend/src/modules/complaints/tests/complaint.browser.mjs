@@ -166,7 +166,7 @@ try {
       loggedIn = userId;
     }
     const paths = { shop: '/app/khieu-nai', complaints: '/admin/khieu-nai', dashboard: '/admin',
-      shipments: '/admin/van-don', integration: '/admin/tich-hop', shipment: '/app/van-don/-12', ghtk: '/app/van-don/-14' };
+      shipments: '/admin/van-don', integration: '/admin/tich-hop', shopShipments: '/app/van-don', ghtk: '/app/van-don/-14' };
     await send('Page.navigate', { url: origin + paths[screen] });
     await waitText(title);
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -205,7 +205,9 @@ try {
   }
   let ticket;
   await stage('USER creates, loses the response, then replays the same key after page reload', async () => {
-    await open('shipment', '-11', application.owner, 'Tạo khiếu nại');
+    await open('shopShipments', '-11', application.owner, 'complaint-track-12');
+    await click('complaint-track-12');
+    await waitText('Tạo khiếu nại');
     await read(() => document.querySelector('a[href="/app/khieu-nai?shipmentId=-12"]').click());
     await waitText('Mô tả khiếu nại');
     await capture('create');

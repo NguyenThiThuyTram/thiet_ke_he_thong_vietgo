@@ -88,6 +88,8 @@ export class AdminMonitoringRepository {
     const match = { contains: q?.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
     const where: Prisma.ShipmentsWhereInput = {
       booking_status: bookingStatus, shipment_status: shipmentStatus,
+      AND: [{ OR: [{ tracking_sync_status: null }, { tracking_sync_status: { not: 'DEMO' } },
+        { relation_rate_id_carrier_id: { relation_quote_attempt_id_carrier_id: { is_mock: false } } }] }],
       ...(q && { OR: [{ vietgo_tracking_code: match }, { carrier_tracking_code: match }] }),
       ...(carrier && { relation_rate_id_carrier_id: { relation_quote_attempt_id_carrier_id: {
         relation_carrier_id: { carrier_code: carrier },
@@ -163,9 +165,10 @@ export class AdminMonitoringRepository {
         (SELECT COUNT(*) FROM complaint_tickets WHERE status = 'IN_REVIEW') AS review,
         (SELECT COUNT(*) FROM complaint_tickets WHERE status = 'WAITING_CARRIER') AS waiting,
         (SELECT COUNT(*) FROM shipments s JOIN rates r ON s.rate_id = r.rate_id
-          JOIN quote_attempts q ON q.quote_attempt_id = r.quote_attempt_id WHERE q.is_mock) AS simulated,
+          JOIN quote_attempts q ON q.quote_attempt_id = r.quote_attempt_id
+          WHERE q.is_mock AND s.tracking_sync_status IS DISTINCT FROM 'DEMO') AS simulated,
         (SELECT COUNT(*) FROM (${issuesSql}) issues WHERE is_error) AS errors
-      FROM shipments`;
+      FROM shipments WHERE tracking_sync_status IS DISTINCT FROM 'DEMO'`;
     return {
       openComplaintCount: Number(row.open), reviewComplaintCount: Number(row.review),
       waitingCarrierCount: Number(row.waiting), mockQuoteShipmentCount: Number(row.simulated),
