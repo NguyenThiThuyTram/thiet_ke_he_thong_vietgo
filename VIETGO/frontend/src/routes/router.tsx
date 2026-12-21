@@ -34,7 +34,7 @@ export const routes = [
     { path: 'van-don/:shipmentId', element: <ShipmentBrowser/> },
     { path: 'theo-doi', element: <TrackingPage key="tracking"/> },
     { path: 'cod', element: <TrackingPage cod key="cod"/> },
-    { path: 'repeatbox', element: <RepeatBoxPage/> },
+    { path: 'repeatbox/*', element: <RepeatBoxPage/> },
     { path: 'khieu-nai', element: <OperationsPage page={ComplaintsPage}/> },
     { path: 'cai-dat', element: <AccountPage/> },
     { path: '*', element: <NotFoundPage/> },

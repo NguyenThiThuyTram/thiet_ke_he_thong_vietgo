@@ -81,6 +81,19 @@ export class RepeatBoxService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  async overview(user: AuthenticatedUser) {
+    const today = vietnamToday();
+    const owner = BigInt(user.id);
+    const duePlans = await this.db.repeatPlans.findMany({ where: { user_id: owner, plan_status: 'ACTIVE', next_run_date: { lte: today } }, select: { repeat_plan_id: true } });
+    for (const plan of duePlans) await this.generate(plan.repeat_plan_id, user);
+    const [due, upcoming, paused] = await Promise.all([
+      this.db.repeatOccurrences.findMany({ where: { relation_repeat_plan_id: { user_id: owner }, occurrence_status: 'DRAFT_READY', scheduled_for: { lte: today } }, include: { relation_repeat_plan_id: true }, orderBy: { scheduled_for: 'asc' } }),
+      this.db.repeatPlans.findMany({ where: { user_id: owner, plan_status: 'ACTIVE', next_run_date: { gt: today } }, orderBy: [{ next_run_date: 'asc' }, { repeat_plan_id: 'asc' }] }),
+      this.db.repeatPlans.count({ where: { user_id: owner, plan_status: 'PAUSED' } }),
+    ]);
+    return { due: due.map(row => ({ ...occurrenceView(row), planName: row.relation_repeat_plan_id.plan_name })), upcoming: upcoming.map(planView), today: today.toISOString().slice(0,10), pausedCount: paused };
+  }
+
   async createTemplate(user: AuthenticatedUser, input: TemplateDto) {
     return templateView(await this.db.shipmentTemplates.create({ data: { user_id: BigInt(user.id), ...templateFields(input) } }));
   }

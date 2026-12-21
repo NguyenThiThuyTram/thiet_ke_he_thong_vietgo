@@ -12,7 +12,7 @@ export type Plan = Omit<PlanInput, 'endDate' | 'dayOfWeek' | 'dayOfMonth'> & {
   endDate: string | null; dayOfWeek: number | null; dayOfMonth: number | null;
 }
 export type Occurrence = { id: string; draft: Draft; planId: string; scheduledFor: string;
-  status: 'DRAFT_READY' | 'SKIPPED' | 'SHIPMENT_CREATED'; shipmentId: string | null }
+  status: 'DRAFT_READY' | 'SKIPPED' | 'SHIPMENT_CREATED'; rateRequestId: string | null; shipmentId: string | null }
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number }
 
 const base = '/repeatbox'
@@ -20,6 +20,9 @@ const json = (method: string, body: unknown) => ({ method, headers: { 'Content-T
 const path = (resource: string, id: string) => `${base}/${resource}/${encodeURIComponent(id)}`
 
 export const repeatBoxApi = {
+  overview: (signal?: AbortSignal) => apiClient.request<{due: (Occurrence & {planName: string})[]; upcoming: Plan[]; today: string; pausedCount: number}>(base + '/overview', {signal}),
+  template: (id: string, signal?: AbortSignal) => apiClient.request<Template>(path('templates', id), {signal}),
+  plan: (id: string, signal?: AbortSignal) => apiClient.request<Plan>(path('plans', id), {signal}),
   templates: (page: number, signal?: AbortSignal) => apiClient.request<Page<Template>>(base + '/templates?page=' + page, { signal }),
   plans: (page: number, signal?: AbortSignal) => apiClient.request<Page<Plan>>(base + '/plans?page=' + page, { signal }),
   occurrences: (id: string, page: number, signal?: AbortSignal) => apiClient.request<Page<Occurrence>>(path('plans', id) + '/occurrences?page=' + page, { signal }),

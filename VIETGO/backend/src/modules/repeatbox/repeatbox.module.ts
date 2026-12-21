@@ -11,6 +11,9 @@ import { RepeatBoxService } from './repeatbox.service.js';
 class RepeatBoxController {
   constructor(@Inject(RepeatBoxService) private readonly repeatBox: RepeatBoxService) {}
 
+  @Get('overview')
+  overview(@CurrentUser() user: AuthenticatedUser) { return this.repeatBox.overview(user); }
+
   @Post('templates')
   createTemplate(@CurrentUser() user: AuthenticatedUser, @Body(new ContractPipe(TemplateDto)) input: TemplateDto) {
     return this.repeatBox.createTemplate(user, input);
