@@ -240,6 +240,9 @@ model TrackingEvents {
   normalized_status String? @db.VarChar(30)
   description String? @db.Text
   details Json? @db.JsonB
+  review_reason String? @db.VarChar(40)
+  reviewed_at DateTime? @db.Timestamp(6)
+  reviewed_by String? @db.VarChar(30)
   event_time DateTime? @db.Timestamp(6)
   received_at DateTime @db.Timestamp(6) @default(now())
   relation_shipment_id Shipments @relation("tracking_events_shipment_id", fields: [shipment_id], references: [shipment_id], onDelete: NoAction, onUpdate: NoAction, map: "tracking_events_shipment_id_fkey")
@@ -247,6 +250,7 @@ model TrackingEvents {
 
   @@unique([shipment_id, event_fingerprint], map: "tracking_events_shipment_id_event_fingerprint_key")
   @@index([shipment_id, event_time], map: "tracking_events_shipment_id_event_time_idx")
+  @@index([review_reason, reviewed_at], map: "tracking_events_review_idx")
   @@map("tracking_events")
 }
 

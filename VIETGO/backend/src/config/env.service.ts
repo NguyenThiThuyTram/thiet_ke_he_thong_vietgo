@@ -27,6 +27,8 @@ export class EnvService {
   readonly ghnShopId = process.env.GHN_SHOP_ID?.trim() ?? '';
   readonly ghnSandboxBookingEnabled = process.env.GHN_SANDBOX_BOOKING_ENABLED?.trim() === 'true';
   readonly trackingManualEnabled = process.env.NODE_ENV !== 'production' && process.env.TRACKING_MANUAL_ENABLED === 'true';
+  readonly trackingPollingEnabled = process.env.TRACKING_POLLING_ENABLED === 'true';
+  readonly trackingPollingSeconds = integerInRange('TRACKING_POLLING_SECONDS', 300, 60, 86400);
   readonly ghtkBaseUrl = process.env.GHTK_BASE_URL?.trim() ?? '';
   readonly ghtkToken = process.env.GHTK_TOKEN?.trim() ?? '';
   readonly ghtkPartnerCode = process.env.GHTK_PARTNER_CODE?.trim() ?? '';

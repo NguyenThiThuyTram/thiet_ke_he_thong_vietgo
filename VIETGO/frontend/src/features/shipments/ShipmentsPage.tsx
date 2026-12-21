@@ -1,12 +1,15 @@
-import { ArrowUpRight, ListFilter, PackagePlus } from 'lucide-react'
+import { ListFilter, PackagePlus } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/common/PageHeader'
-import { CarrierBadge } from '@/components/domain'
+import { BookingStatusBadge, CarrierBadge, ShipmentStatusBadge } from '@/components/domain'
 import { Alert, Button, Card, EmptyState, Input, Label, Pagination, Select, Spinner } from '@/components/ui'
 import { formatTime } from './shipment-display'
 import { useShipments, type ShipmentContext } from './shipment.queries'
 import { shipmentErrorText } from './shipment.service'
-import type { CarrierCode, DbId, Shipment, ShipmentFilters } from './shipment.types'
+import type { CarrierCode, DbId, Shipment, ShipmentFilters, ShipmentStatus } from './shipment.types'
+import { shipmentOptions } from './shipment-status-options'
+
+const statusTabs: [string, string][] = [['', 'Tất cả'], ...Object.entries(shipmentOptions)]
 
 interface ShipmentsPageProps extends ShipmentContext {
   onOpenShipment: (id: DbId) => void
@@ -23,16 +26,18 @@ export function ShipmentsPage(props: ShipmentsPageProps) {
   const pageSize = [10, 20, 50].includes(size) ? size : 10
   const createdFrom = params.get('createdFrom') || undefined
   const createdTo = params.get('createdTo') || undefined
+  const shipmentStatus = params.get('shipmentStatus') || ''
   const filters: ShipmentFilters = {
     page,
     pageSize, createdFrom, createdTo,
     carrier: carrier === 'GHN' || carrier === 'GHTK' ? carrier : undefined,
+    shipmentStatus: Object.hasOwn(shipmentOptions, shipmentStatus) ? shipmentStatus as ShipmentStatus : undefined,
   }
   const query = useShipments(props, filters)
   const data = query.data
-  const filtered = Boolean(filters.carrier || createdFrom || createdTo)
+  const filtered = Boolean(filters.carrier || filters.shipmentStatus || createdFrom || createdTo)
 
-  function changeFilter(key: 'carrier' | 'createdFrom' | 'createdTo', value: string) {
+  function changeFilter(key: 'carrier' | 'shipmentStatus' | 'createdFrom' | 'createdTo', value: string) {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
@@ -59,7 +64,7 @@ export function ShipmentsPage(props: ShipmentsPageProps) {
 
   function clearFilters() {
     const next = new URLSearchParams(params)
-    for (const key of ['carrier', 'shipmentStatus', 'createdFrom', 'createdTo', 'page']) next.delete(key)
+    for (const key of ['carrier', 'bookingStatus', 'shipmentStatus', 'createdFrom', 'createdTo', 'page']) next.delete(key)
     setParams(next)
   }
 
@@ -70,12 +75,25 @@ export function ShipmentsPage(props: ShipmentsPageProps) {
         <h2 className="flex items-center gap-2 text-base font-semibold"><ListFilter size={18} aria-hidden="true" className="text-accent-foreground" /> Bộ lọc</h2>
         {filtered && <Button variant="ghost" onClick={clearFilters}>Xóa bộ lọc</Button>}
       </div>
-      <div className="grid gap-3 @xl:grid-cols-2">
+      <div className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
         <div><Label htmlFor="shipment-carrier">Hãng vận chuyển</Label><Select id="shipment-carrier" value={filters.carrier ?? ''} onChange={(event) => changeFilter('carrier', event.target.value as CarrierCode | '')}>
           <option value="">Tất cả hãng</option><option value="GHN">GHN</option><option value="GHTK">GHTK</option>
         </Select></div>
         <div><Label htmlFor="shipment-from">Ngày tạo từ</Label><Input id="shipment-from" type="date" value={createdFrom ?? ''} max={createdTo} onChange={event => changeFilter('createdFrom', event.target.value)} /></div>
         <div><Label htmlFor="shipment-to">Ngày tạo đến</Label><Input id="shipment-to" type="date" value={createdTo ?? ''} min={createdFrom} onChange={event => changeFilter('createdTo', event.target.value)} /></div>
+      </div>
+      <div className="space-y-2 border-t border-border pt-4">
+        <h3 id="shipment-status-label" className="text-sm font-semibold">Trạng thái đơn hàng</h3>
+        <div role="group" aria-labelledby="shipment-status-label" className="flex flex-wrap gap-2">
+          {statusTabs.map(([value, label]) => {
+            const active = (filters.shipmentStatus ?? '') === value
+            return <button key={value || 'all'} type="button" aria-pressed={active}
+              className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${active
+                ? 'border-brand-dark bg-brand-dark text-white'
+                : 'border-border bg-surface text-muted-foreground hover:border-brand hover:text-brand-dark'}`}
+              onClick={() => changeFilter('shipmentStatus', value)}>{label}</button>
+          })}
+        </div>
       </div>
     </Card>
 
@@ -89,34 +107,35 @@ export function ShipmentsPage(props: ShipmentsPageProps) {
           <p aria-live="polite" className="text-sm text-muted-foreground">{data.total.toLocaleString('vi-VN')} vận đơn</p>
         </div>
         {data.items.length ? <>
-          <div className="hidden @3xl:block overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="hidden @4xl:block overflow-hidden rounded-xl border border-border bg-surface">
             <table className="w-full table-fixed text-left text-sm">
               <thead className="bg-muted text-muted-foreground">
                 <tr>
-                  <th className="w-[50%] px-4 py-3 font-semibold">Vận đơn</th>
-                  <th className="w-[30%] px-3 py-3 font-semibold">Ngày tạo</th>
-                  <th className="w-[20%] px-3 py-3 font-semibold"><span className="sr-only">Chi tiết</span></th>
+                  <th className="w-[34%] px-4 py-3 font-semibold">Vận đơn</th>
+                  <th className="w-[24%] px-3 py-3 font-semibold">Trạng thái tạo vận đơn</th>
+                  <th className="w-[24%] px-3 py-3 font-semibold">Trạng thái đơn hàng</th>
+                  <th className="w-[18%] px-3 py-3 font-semibold">Ngày tạo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {data.items.map(row => <tr key={row.id} className="align-middle hover:bg-muted/40">
-                  <td className="px-4 py-3"><ShipmentReference row={row} /><div className="mt-1"><CarrierBadge name={row.carrier} /></div></td>
+                  <td className="px-4 py-3"><ShipmentReference row={row} onOpen={onOpenShipment} /><div className="mt-1"><CarrierBadge name={row.carrier} /></div></td>
+                  <td className="px-3 py-3"><BookingStatusBadge status={row.bookingStatus} /></td>
+                  <td className="px-3 py-3">{row.shipmentStatus ? <ShipmentStatusBadge status={row.shipmentStatus} /> : 'Chưa xác định'}</td>
                   <td className="px-3 py-3 text-muted-foreground">{formatTime(row.createdAt)}</td>
-                  <td className="px-3 py-3"><OpenDetail row={row} onOpen={onOpenShipment} /></td>
                 </tr>)}
               </tbody>
             </table>
           </div>
-          <div className="grid gap-3 @xl:grid-cols-2 @3xl:hidden">
+          <div className="grid gap-3 @xl:grid-cols-2 @4xl:hidden">
             {data.items.map(row => <Card key={row.id} className="min-w-0 space-y-3">
-              <ShipmentReference row={row} />
+              <ShipmentReference row={row} onOpen={onOpenShipment} />
               <div className="flex flex-wrap items-center gap-2">
                 <CarrierBadge name={row.carrier} />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm text-muted-foreground">{formatTime(row.createdAt)}</span>
-                <OpenDetail row={row} onOpen={onOpenShipment} />
-              </div>
+              <div className="flex flex-wrap gap-2"><BookingStatusBadge status={row.bookingStatus} />
+                {row.shipmentStatus ? <ShipmentStatusBadge status={row.shipmentStatus} /> : <span>Chưa xác định</span>}</div>
+              <span className="text-sm text-muted-foreground">{formatTime(row.createdAt)}</span>
             </Card>)}
           </div>
         </> : <Card><EmptyState title={data.total ? 'Trang này không có vận đơn' : filtered ? 'Không tìm thấy vận đơn phù hợp' : 'Chưa có vận đơn'}
@@ -136,10 +155,8 @@ export function ShipmentsPage(props: ShipmentsPageProps) {
   </div>
 }
 
-function ShipmentReference({ row }: { row: Shipment }) {
-  return <div className="min-w-0 [overflow-wrap:anywhere]"><p className="font-semibold text-foreground">{row.vietgoTrackingCode}</p></div>
-}
-
-function OpenDetail({ row, onOpen }: { row: Shipment; onOpen: (id: DbId) => void }) {
-  return <Button variant="ghost" className="text-accent-foreground" aria-label={`Xem chi tiết ${row.vietgoTrackingCode}`} onClick={() => onOpen(row.id)}>Chi tiết <ArrowUpRight size={15} aria-hidden="true" /></Button>
+function ShipmentReference({ row, onOpen }: { row: Shipment; onOpen: (id: DbId) => void }) {
+  return <div className="min-w-0 [overflow-wrap:anywhere]"><button type="button"
+    className="text-left font-semibold text-accent-foreground underline-offset-4 hover:underline focus-visible:underline"
+    onClick={() => onOpen(row.id)}>{row.vietgoTrackingCode}</button></div>
 }

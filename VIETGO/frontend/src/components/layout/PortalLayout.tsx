@@ -218,7 +218,7 @@ export function PortalLayout({ portal }: { portal: 'shop' | 'admin' }) {
             </details>
           </div>
         </header>
-        <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-7 sm:px-8 sm:py-9">
+        <main id="main-content" tabIndex={-1} className={`mx-auto px-4 py-7 sm:px-8 sm:py-9 ${location.pathname === '/app/van-don' ? 'w-full' : 'max-w-7xl'}`}>
           <Outlet />
         </main>
         <footer className="px-4 py-6 text-center text-xs text-muted-foreground">VietGo</footer>

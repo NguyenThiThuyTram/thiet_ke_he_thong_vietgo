@@ -4,7 +4,7 @@ import { UnavailableCarrierAdapter } from '../unavailable-carrier.adapter.js';
 import { EnvService } from '../../../config/env.service.js';
 import { CarrierHttpClient, CarrierTransportError } from '../carrier-http.client.js';
 import { catalogIndex, CarrierQuoteCatalog, QuoteMappingError, type QuoteCatalog } from '../quote-catalog.js';
-import type { CarrierRateResult, ContactAddress, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
+import type { CarrierRateResult, CarrierTrackingResult, ContactAddress, NormalizedRateRequest } from '../interfaces/carrier-adapter.js';
 import { GhtkResolutionCache, resolveGhtkAddress, type ParsedAddress } from './ghtk-address-resolver.js';
 import { amount, baseUrl, CarrierBusinessError, emptyRate, failure, InvalidQuoteResponse, object, result } from '../quote-transport.js';
 
@@ -27,6 +27,31 @@ export class GhtkAdapter extends UnavailableCarrierAdapter {
   constructor(@Inject(EnvService) private readonly env: EnvService,
     @Inject(CarrierHttpClient) private readonly http: CarrierHttpClient,
     @Inject(CarrierQuoteCatalog) private readonly catalog: CarrierQuoteCatalog) { super(); }
+
+  override async getTracking(trackingCode: string): Promise<CarrierTrackingResult> {
+    const base = baseUrl(this.env.ghtkBaseUrl, ['https://services.giaohangtietkiem.vn', 'https://services-staging.ghtklab.com']);
+    if (!this.env.ghtkToken || !trackingCode || trackingCode === '.' || trackingCode === '..') {
+      throw new Error('GHTK tracking unavailable');
+    }
+    const headers: Record<string, string> = { Token: this.env.ghtkToken };
+    if (this.env.ghtkPartnerCode) headers['X-Client-Source'] = this.env.ghtkPartnerCode;
+    const response = object(await this.http.requestJson(
+      `${base}/services/shipment/v2/${encodeURIComponent(trackingCode)}`, { method: 'GET', headers },
+    ));
+    if (response.success !== true) throw new InvalidQuoteResponse();
+    const order = object(response.order);
+    if (order.label_id !== trackingCode || !['string', 'number'].includes(typeof order.status)) {
+      throw new InvalidQuoteResponse();
+    }
+    const rawStatus = String(order.status);
+    if (!/^-?\d{1,4}$/.test(rawStatus)) throw new InvalidQuoteResponse();
+    const modified = typeof order.modified === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(order.modified)
+      ? new Date(order.modified.replace(' ', 'T') + '+07:00') : null;
+    const eventTime = modified && Number.isFinite(modified.getTime()) ? modified.toISOString() : null;
+    return { carrierTrackingCode: trackingCode, rawStatus, events: [
+      { carrierEventId: null, rawStatus, eventTime, description: null },
+    ] };
+  }
 
   private async resolveAddress(catalog: QuoteCatalog, contact: ContactAddress, base: string, signal: AbortSignal, scopeBase: string) {
     const mapping = this.catalog.address(catalog, contact);
