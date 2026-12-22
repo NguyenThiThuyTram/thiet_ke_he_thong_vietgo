@@ -1,1 +1,0 @@
-{"environment":"SANDBOX","status":"BLOCKED","code":"SANDBOX_CONFIGURATION_INCOMPLETE","missingKeys":["DATABASE_URL","JWT_SECRET","GHN_BASE_URL","GHN_TOKEN","GHN_SHOP_ID","GHTK_BASE_URL","GHTK_TOKEN"],"productionFallback":false,"bookingSupportedByLauncher":false}
